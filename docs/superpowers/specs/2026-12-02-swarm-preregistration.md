@@ -1,7 +1,8 @@
 # Pre-registration: the swarm modules' predictions (a), (b) and (c)
 
-Draft 2, 2026-12-02 (UTC), by Serenity, on `serenity/swarm-phase-2` at `4cd0d869`; draft 1 (`ed26879c`) went to a
-fresh reviewer, whose findings are applied and listed under "Review". Its spec is
+Registered 2026-12-02 (UTC) by Serenity, on `serenity/swarm-phase-2`; the instrument is the code at `4cd0d869`. A
+fresh reviewer read draft 1 (`ed26879c`) and draft 2 (`b368d120`) and approved draft 2; its findings are listed under
+"Review". Its spec is
 `2026-12-01-swarm-modules-design.md` ("The measure": pre-registered in its own commit before any run). A fresh
 reviewer approves it in Andy's place (station law, section 3), and the approved text is committed alone before any
 run of (b). After that commit nothing here changes, except by an amendment committed before the run it governs that
@@ -45,7 +46,7 @@ run's scored steps (`summary[counter]["mean_abs"]`).
 
 **Primary.** In each cell and for each plain counter X (walks, routes): D_X = MAE(X) - MAE(witnesses), one value per
 run; its mean over the cell's 20 runs and a 95% percentile bootstrap interval on that mean. Per cell, in the table's
-order, `random.Random(0)` is made once and draws 10,000 resamples of 20 run indices with replacement; each resample
+order, `random.Random(0)` is made once and draws 10,000 resamples of the cell's n run indices with replacement (n = 20 unless the cell is incomplete); each resample
 gives both counters' mean D, one draw for both. The p-quantile of the 10,000 sorted means is the entry at index
 min(9999, floor(p * 10000)); the 95% interval is p = 0.025 and p = 0.975. The c = 0 cells are computed the same way;
 they are only left out of the headline.
@@ -62,8 +63,9 @@ match as a copy (my judgement from the mechanism, not a count).
 - "(b) holds wherever copying is planted": every one of the 24 intervals of the 12 copying cells lies above 0 at
   95%. A conjunction (an intersection-union test), so it is at level 0.05 with no correction. It can't be claimed
   while any copying cell is incomplete.
-- "(b) fails in cell X": an interval of X lies below 0 at the corrected level 1 - 0.05/32, over all 32 intervals:
-  p = 0.05/64 and 1 - 0.05/64, which are the entries at indexes 7 and 9992. A cell below 0 at 95% only is reported as
+- "(b) fails in cell X": an interval of X lies wholly below 0 at coverage 1 - 0.05/32, over all 32 intervals:
+  p = 0.05/64 and 1 - 0.05/64, which are the entries at indexes 7 and 9992. Only the upper end is read, so each test's
+  error is 0.05/64 and the 32 together at most 0.025. A cell below 0 at 95% only is reported as
   "fails at 95%, not after correction".
 
 **Secondary, reported and not decided on.** Each counter's bias and exact share per cell; the sign of the witness
@@ -129,3 +131,9 @@ count module's. Its findings, each applied in draft 2:
    sentence.
 5. Suggested: the first look's chronology was ambiguous. It came after the rule was fixed, and its numbers are now
    disclosed.
+
+Draft 2 (`b368d120`): the same reviewer, APPROVE, with both required findings resolved and nothing left to choose
+after seeing data. It checked the intersection-union reading and the indexes 7 and 9992. It left two non-blocking
+notes, applied at registration as it resolved them:
+- an incomplete cell is resampled at its own size n (the standard bootstrap);
+- "1 - 0.05/32" is the interval's coverage. One side is read, so each failure test's error is 0.05/64.
