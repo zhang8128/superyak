@@ -12,9 +12,22 @@ to businesses. To research."
 
 ## Up next
 
-North-star test 1: one environment end to end. A frozen corpus, an answer with its sources, then a retraction and a
-revised answer that keeps the earlier belief, against a strong conventional baseline. Then tests 2 and 3. The five
-goals in [docs/goals.md](docs/goals.md) stand, now with a sixth for the north star.
+The north star's scorecard is [docs/north-star.md](docs/north-star.md). Tests 1, 2 and 7 are measured. Test 6
+stopped: the sheaf and n-category machinery earned no place on its data. In flight:
+- **Test 2b** (Rio Grande and Tardis): test 2's dense arms, pre-registered, run on the Pi and Tardis.
+- **The swarm modules** (Andy, 2026-12-01: "work on getting the swarm systems tested with the sheaf and n category
+  systems tested and optimized. cleaner more modular"). `swarm/` is on `serenity/swarm-modules`, waiting for a
+  section 2 read, and phase 2 is on `serenity/swarm-phase-2`. Measured so far:
+  - the n-category kernel gives the same routes as loop erasure, at 83 times the cost;
+  - routing over its cells (prediction (a)) and the sheaf's cost (c) are decided by construction;
+  - the witness rule (b) was falsified as registered.
+
+  Next: a plain counter for the witness rule's impossible counts. Then the sheaf's door: agents' accounts in their
+  own terms.
+- **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
+  cite has no primary record found yet.
+
+The five goals in [docs/goals.md](docs/goals.md) stand, now with a sixth for the north star.
 
 The rail is measured by the distinct things it carried between machines, never by its trips (Tardis's lesson 26).
 On 2026-11-20 it had carried 3 memories.
