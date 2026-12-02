@@ -1,0 +1,96 @@
+"""The world module: a planted graph world, written as a `swarm.ports` world table.
+
+Test 4's worlds are chains (600 of 800 have one route to arrival), so they can't test routing or independence. This
+world has many routes: a start station S fans out to every station of layer 1, each station steps to `branching`
+stations of the next layer, and every station from layer 2 on has at least two ways in, so every arrival has at least
+two routes. Steps cost 1 to 9. A share `round_trips` of stations get a side station that only leads back.
+
+Every draw is a sha256 of the seed and a key, so a world is the same on any machine and any Python version.
+"""
+from __future__ import annotations
+
+import hashlib
+from typing import Any
+
+from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError
+
+MAX_SEED = 2**63 - 1
+MAX_DEPTH = 1_000
+MAX_WIDTH = 1_000
+MAX_LAYER_STATIONS = 50_000
+COSTS = range(1, 10)
+
+
+def _whole(name: str, value: Any, low: int, high: int) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+        raise PortError(f"{name} must be a whole number from {low} to {high}, got {value!r}")
+    return value
+
+
+def _draw(seed: int, *key: object) -> int:
+    text = ":".join(str(part) for part in (seed, *key))
+    return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big")
+
+
+def _station(layer: int, index: int) -> str:
+    return f"L{layer}-{index}"
+
+
+def graph_world(*, seed: int, depth: int, width: int, branching: int, arrivals: int, round_trips: float) -> dict:
+    """Build a planted graph world table; refuse any parameter outside its range with a PortError naming it."""
+    _whole("seed", seed, 0, MAX_SEED)
+    _whole("depth", depth, 2, MAX_DEPTH)
+    _whole("width", width, 2, MAX_WIDTH)
+    _whole("branching", branching, 1, width)
+    _whole("arrivals", arrivals, 1, width)
+    if isinstance(round_trips, bool) or not isinstance(round_trips, (int, float)) or not 0 <= round_trips <= 1:
+        raise PortError(f"round_trips must be a share from 0 to 1, got {round_trips!r}")
+    if depth * width > MAX_LAYER_STATIONS:
+        raise PortError(f"depth x width is {depth * width} stations, over the cap of {MAX_LAYER_STATIONS}")
+
+    edges: dict[str, set[str]] = {"S": {_station(1, i) for i in range(width)}}
+    for layer in range(1, depth):
+        sources = [_station(layer, i) for i in range(width)]
+        targets = [_station(layer + 1, i) for i in range(width)]
+        for source in sources:
+            ranked = sorted(targets, key=lambda target: _draw(seed, "edge", source, target))
+            edges[source] = set(ranked[:branching])
+        for target in targets:
+            ways_in = [source for source in sources if target in edges[source]]
+            ranked = sorted(sources, key=lambda source: _draw(seed, "way-in", target, source))
+            for source in ranked:
+                if len(ways_in) >= 2:
+                    break
+                if source not in ways_in:
+                    edges[source].add(target)
+                    ways_in.append(source)
+    for index in range(width):
+        edges[_station(depth, index)] = set()
+
+    for station in [name for name in edges if not name.startswith(f"L{depth}-")]:
+        if _draw(seed, "round-trip", station) < round_trips * 2**64:
+            side = f"R-{station}"
+            edges[station].add(side)
+            edges[side] = {station}
+
+    states = {}
+    for station, nexts in edges.items():
+        options, step = [], {}
+        for next_station in sorted(nexts):
+            content = hashlib.sha256(f"{seed}:{station}:{next_station}".encode("utf-8")).hexdigest()[:16]
+            cost = COSTS[_draw(seed, "cost", station, next_station) % len(COSTS)]
+            options.append([f"to-{next_station}", content])
+            step[content] = [next_station, "pass", cost]
+        states[station] = {"options": options, "step": step}
+
+    last = [_station(depth, i) for i in range(width)]
+    chosen = sorted(last, key=lambda station: _draw(seed, "arrival", station))[:arrivals]
+    return {
+        "kind": WORLD_KIND,
+        "version": WORLD_VERSION,
+        "name": f"graph-s{seed}-d{depth}-w{width}-b{branching}-a{arrivals}-r{round_trips}",
+        "start": "S",
+        "budget": 3 * (depth + 1),
+        "arrivals": sorted(chosen),
+        "states": states,
+    }
