@@ -123,6 +123,51 @@ def _check_station(station: str, entry: Any, states: dict) -> None:
         _check_cost(cost, f"{where}, step {content!r}")
 
 
+def check_walks(walks: Any) -> list:
+    """Return `walks` unchanged if each is a walk record, agents numbered 0, 1, ... in order; else raise PortError.
+
+    A walk record: agent, stations (at least the start), one cost per step, and arrived (None or the last station).
+    """
+    if not isinstance(walks, list):
+        raise PortError(f"walks must be a list, got {type(walks).__name__}")
+    for index, walk in enumerate(walks):
+        where = f"walk {index}"
+        if not isinstance(walk, dict):
+            raise PortError(f"{where} must be an object")
+        if walk.get("agent") != index or not _is_whole(walk.get("agent")):
+            raise PortError(f"{where}: agent must be {index}, got {walk.get('agent')!r}")
+        stations, costs = walk.get("stations"), walk.get("costs")
+        if not isinstance(stations, list) or not stations or not all(_is_text(station) for station in stations):
+            raise PortError(f"{where}: stations must be a non-empty list of station names")
+        if not isinstance(costs, list) or len(costs) != len(stations) - 1:
+            raise PortError(f"{where}: costs must hold one cost per step, {len(stations) - 1}")
+        for cost in costs:
+            _check_cost(cost, where)
+        arrived = walk.get("arrived")
+        if arrived is not None and arrived != stations[-1]:
+            raise PortError(f"{where}: arrived must be None or its last station, got {arrived!r}")
+    return walks
+
+
+def check_exposure(exposure: Any, walks: list) -> list:
+    """Return `exposure` unchanged if it holds, for each walk in order, the distinct earlier walks it was shown."""
+    if not isinstance(exposure, list) or len(exposure) != len(walks):
+        raise PortError(f"exposure must be a list with one record per walk, {len(walks)}")
+    for index, record in enumerate(exposure):
+        where = f"exposure {index}"
+        if not isinstance(record, dict) or record.get("agent") != index or not _is_whole(record.get("agent")):
+            raise PortError(f"{where} must be an object for agent {index}")
+        shown = record.get("shown")
+        if not isinstance(shown, list):
+            raise PortError(f"{where}: shown must be a list of distinct agents")
+        for earlier in shown:  # each member first: set() of an unhashable member would crash, not refuse
+            if not _is_whole(earlier) or not 0 <= earlier < index:
+                raise PortError(f"{where}: shown {earlier!r} is not an earlier agent")
+        if len(set(shown)) != len(shown):
+            raise PortError(f"{where}: shown must be a list of distinct agents")
+    return exposure
+
+
 def _refuse_constant(name: str) -> None:
     raise ValueError(f"{name} is not a finite number")
 
