@@ -47,10 +47,38 @@ agents, 0.09), and never at radius 0.13. Pairwise checks saw none that the globa
 - **In a world of random overlapping patches, the sheaf's structural ceiling is close to a tie by construction.**
   Overlaps big enough to connect maps are mostly big enough to check pairwise. The twisted case, where every pair
   fits and the loop doesn't, needs overlaps of exactly 2 around a loop, and here it is rare.
-- **What's left is accuracy.** Under noise, the nearest global section averages over loops, where chained pairwise
-  alignments accumulate error along the chain. But the nearest global section is global least squares. A gain there
-  is least squares' gain over chaining, and `sheaf_core` against a direct least-squares solver is the same answer by
-  construction: a tie to write down, with the kernel kept as a conformance check, as the cells kernel was.
+- **What's left is accuracy.** Under noise, using every overlap at once averages over loops, where chained pairwise
+  alignments accumulate error along the chain. That is global least squares. I first wrote here that `sheaf_core`
+  against a direct least-squares solver is "the same answer by construction". The check below says it is not, and
+  that sentence was wrong; see "Gluing noisy maps".
 - **A world where landmarks are sparse could open it.** There, maps would share 2 landmarks with each neighbour by
   design, the case the controls show only the global method sees. Whether that world is Andy's picture, or one built
   to make the sheaf win, is the question to settle before any spec.
+
+## Gluing noisy maps (`glue.py`, `glue.txt`), a correction
+
+Added the same day, after the claim above was posted (`ea10c96f`). Seeds 3200 to 3202, 50 agents, radius 0.13, one
+anchor (the agent with the most 2-station partners). The error is the RMS station position after the best similarity
+to the truth, over the agents the chain places. `sheaf_core.py` is the one at `1d3680e6` (its sha256 is printed).
+
+- **Control:** at noise 0, the chain and least squares are both at about 1e-14, and `sheaf_core`'s H0 holds a frame.
+- **`sheaf_core`'s H0 holds no frame once there is any noise.** At its default tolerance, the anchor's block of the H0
+  basis has rank 2 at every noise level from 1e-6 up, in all three seeds. My reading, not checked against the basis:
+  what survives is the gauge where every scale is 0 and every offset the same, which fits any data. So `glue()`
+  and H0 answer whether maps glue exactly, and the nearest exact section. Noisy maps need the near-null space of the
+  coboundary with a gauge fixed, which is least squares on `sheaf_core`'s coboundary, not its H0.
+- **Least squares against the chain, error ratio chain / lsq per seed:**
+  - noise 1e-6: 32, 3.0, 5.6;
+  - noise 1e-4: 32, 2.3, 5.6;
+  - noise 1e-3: 6.5, 0.71, 5.8;
+  - noise 1e-2: 1.08, 0.96, 2.2.
+
+  Global least squares is better at low noise in every seed. At 1e-3 and above it loses in one seed.
+
+What it says (my judgement):
+- The sheaf's coboundary is the right structure for many partial maps: one block per shared station, built from the
+  maps themselves. Using every overlap at once gives a measured gain over chaining at low noise.
+- The solver that earns it is plain least squares. `sheaf_core`'s exact H0 can't produce it. The kernel keeps a
+  place as the coboundary's builder and the exact-gluing check; it does not glue noisy maps.
+- Anchored least squares shrinks other frames' scales toward the zero-scale gauge, which may be why it loses at
+  higher noise in one seed. Untested.
