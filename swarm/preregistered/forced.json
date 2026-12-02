@@ -1,0 +1,17 @@
+{
+  "kind": "swarm.preregistered",
+  "prediction": "forced",
+  "registered": "763c9457",
+  "rule": "forced",
+  "rule_words": "forced",
+  "counters": ["witnesses", "routes"],
+  "world": {"form": "graph", "depth": 6, "width": 10, "arrivals": 2, "round_trips": 0.2, "back_steps": 0},
+  "branching": [1, 2, 3, 5],
+  "copy_rates": [0, 0.25, 0.5, 0.75],
+  "runs": 20,
+  "swarm": {"agents": 1000, "shown": 3, "segment": 2},
+  "world_seed_offset": 400,
+  "swarm_seed_offset": 1400,
+  "watchdog": {"limit_mb": 2048, "timeout_seconds": 600},
+  "bootstrap": {"resamples": 10000, "seed": 0, "alpha": 0.05, "intervals": 32}
+}

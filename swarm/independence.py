@@ -1,16 +1,22 @@
-"""Prediction (b), independence: the registered grid and its analysis.
+"""The registered independence grids and their analysis: prediction (b), and forced finders.
 
-    python -m swarm.independence run OUT_DIR          (on the Pi: the registered N)
-    python -m swarm.independence analyze ROWS.jsonl [--json REPORT.json]
+    python -m swarm.independence run OUT_DIR [--prediction b|forced]          (on the Pi: the registered N)
+    python -m swarm.independence analyze ROWS.jsonl [--prediction b|forced] [--json REPORT.json]
 
-Registered in docs/superpowers/specs/2026-12-02-swarm-preregistration.md (3897289c). This code was written after that
-commit, is tested on synthetic rows whose answers are worked out by hand, and is committed before any run of the
-grid. Its settings are swarm/preregistered/b.json, which a test holds to the registered text.
+Each grid's settings are swarm/preregistered/<prediction>.json, which a test holds to its registered text:
+- (b): docs/superpowers/specs/2026-12-02-swarm-preregistration.md (3897289c). Rule `witnesses`, against walks and
+  routes.
+- forced: docs/superpowers/specs/2026-12-02-swarm-forced-preregistration.md (763c9457). Rule `forced`, against
+  witnesses and routes, on fresh seeds.
+
+The settings name the rule under test, the comparison counters and the seed offsets; the code is one for both. It was
+written after each registration, is tested on synthetic rows whose answers are worked out by hand, and is committed
+before that grid's run. Reanalyzing (b)'s committed rows from its settings gives its committed report exactly.
 
 A row is one run: {branching, copy_rate, run, excluded, mae}. `excluded` is None, or the reason the run was left out
 (no scored steps, killed by the watchdog, refused by a stage), and then `mae` is None. Otherwise `mae` holds each
-counter's mean absolute error over the run's scored steps (the score stage's summary). D_X = MAE(X) - MAE(witnesses),
-so D above 0 means the witness rule was closer to the planted truth than counter X.
+counter's mean absolute error over the run's scored steps (the score stage's summary). D_X = MAE(X) - MAE(rule), so
+D above 0 means the rule under test was closer to the planted truth than comparison counter X.
 
 Two readings of the registered text, fixed here before any run:
 - "Per cell, in the table's order, random.Random(0) is made once": a fresh random.Random(0) for each cell, as the
@@ -44,20 +50,33 @@ from typing import Any
 from swarm.ports import PortError, _is_text, _is_whole, read_jsonl
 from swarm.watchdog import MB, run_watched
 
-SETTINGS_PATH = Path(__file__).resolve().parent / "preregistered" / "b.json"
-RULE = "witnesses"
-COUNTERS = ("walks", "routes")
+PREREGISTERED = Path(__file__).resolve().parent / "preregistered"
 ROW_KEYS = ("branching", "copy_rate", "run", "excluded", "mae")
-MAE_KEYS = {*COUNTERS, RULE}
 ON_MAC = sys.platform == "darwin"
 MAX_AGENTS_ON_MAC = 100
 KEPT = ("errors.jsonl", "summary.jsonl")
 MAX_REASON = 256
 
 
-def load_settings() -> dict:
-    """The registered grid's settings."""
-    return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+def load_settings(prediction: str = "b") -> dict:
+    """A registered grid's settings, by its name: swarm/preregistered/<prediction>.json, the name matched exactly
+    against the files there (a Mac's file system ignores case; the Pi's doesn't) and declared by the file itself."""
+    registered = {path.stem: path for path in PREREGISTERED.glob("*.json")}
+    if not isinstance(prediction, str) or prediction not in registered:
+        raise PortError(f"no registered settings named {prediction!r}")
+    path = registered[prediction]
+    settings = json.loads(path.read_text(encoding="utf-8"))
+    if settings.get("prediction") != prediction:
+        raise PortError(f"{path.name} declares prediction {settings.get('prediction')!r}, not {prediction!r}")
+    rule, counters = settings["rule"], settings["counters"]
+    names = isinstance(counters, list) and counters and all(map(_is_text, counters)) \
+        and len(set(counters)) == len(counters)
+    if not (_is_text(rule) and _is_text(settings["rule_words"]) and names):
+        raise PortError(f"{prediction}: the rule and its words must be names, and the counters a list of distinct "
+                        "names")
+    if rule in counters:
+        raise PortError(f"{prediction}: the rule {rule} can't also be a comparison counter")
+    return settings
 
 
 def cells(settings: dict) -> list[tuple[int, float]]:
@@ -72,11 +91,13 @@ def kinds(copy_rate: float) -> dict[str, float]:
 
 
 def pipeline(settings: dict, branching: int, copy_rate: float, run: int) -> dict:
-    """One run's pipeline: world seed `run`, swarm seed offset + `run`; world, swarm, count and score."""
+    """One run's pipeline: world seed offset + `run`, swarm seed offset + `run`; world, swarm, count and score."""
     swarm = settings["swarm"]
     plan = {"agents": swarm["agents"], "kinds": kinds(copy_rate), "shown": swarm["shown"], "segment": swarm["segment"]}
-    return {"kind": "swarm.pipeline", "version": 1, "name": f"b-branching{branching}-c{copy_rate}-run{run}", "stages": [
-        {"module": "world", "params": {**settings["world"], "seed": run, "branching": branching},
+    name = f"{settings['prediction']}-branching{branching}-c{copy_rate}-run{run}"
+    return {"kind": "swarm.pipeline", "version": 1, "name": name, "stages": [
+        {"module": "world", "params": {**settings["world"], "seed": settings["world_seed_offset"] + run,
+                                       "branching": branching},
          "out": {"world": "world.jsonl"}},
         {"module": "swarm", "in": {"world": "world.jsonl"},
          "params": {"plan": plan, "seed": settings["swarm_seed_offset"] + run},
@@ -106,22 +127,23 @@ def resample_means(d: dict[str, list[float]], resamples: int, seed: int) -> dict
 
 
 def analyze_cell(d: dict[str, list[float]], settings: dict) -> dict:
-    """One cell from its runs' D per plain counter: n, each counter's mean D and two intervals, and the verdict."""
-    n = len(d[COUNTERS[0]])
+    """One cell from its runs' D per comparison counter: n, each counter's mean D and two intervals, the verdict."""
+    names = settings["counters"]
+    n = len(d[names[0]])
     if n == 0:
         return {"n": 0, "counters": None, "verdict": "no runs"}
     boot = settings["bootstrap"]
     alpha, corrected = boot["alpha"], boot["alpha"] / boot["intervals"]
-    means = resample_means({name: d[name] for name in COUNTERS}, boot["resamples"], boot["seed"])
+    means = resample_means({name: d[name] for name in names}, boot["resamples"], boot["seed"])
     counters = {name: {"mean_d": sum(d[name]) / n,
                        "ci95": [quantile(means[name], alpha / 2), quantile(means[name], 1 - alpha / 2)],
                        "ci_corrected": [quantile(means[name], corrected / 2), quantile(means[name], 1 - corrected / 2)]}
-                for name in COUNTERS}
-    if all(counters[name]["ci95"][0] > 0 for name in COUNTERS):
+                for name in names}
+    if all(counters[name]["ci95"][0] > 0 for name in names):
         verdict = "holds"
-    elif any(counters[name]["ci_corrected"][1] < 0 for name in COUNTERS):
+    elif any(counters[name]["ci_corrected"][1] < 0 for name in names):
         verdict = "fails"
-    elif any(counters[name]["ci95"][1] < 0 for name in COUNTERS):
+    elif any(counters[name]["ci95"][1] < 0 for name in names):
         verdict = "fails at 95%, not after correction"
     else:
         verdict = "undecided"
@@ -141,7 +163,8 @@ def _cell_of(row: dict, grid: list[tuple[int, float]]) -> tuple[int, float] | No
     return (branching, rate) if (branching, rate) in grid else None
 
 
-def _check_row(index: int, row: Any, grid: list[tuple[int, float]], runs: int, agents: int) -> tuple[tuple, int]:
+def _check_row(index: int, row: Any, grid: list[tuple[int, float]], runs: int, agents: int,
+               names: tuple[str, ...]) -> tuple[tuple, int]:
     """The row's cell (as the grid names it) and run number, if the row is well formed; else raise."""
     if not isinstance(row, dict):
         raise PortError(f"row {index} must be an object")
@@ -165,9 +188,9 @@ def _check_row(index: int, row: Any, grid: list[tuple[int, float]], runs: int, a
         if mae is not None:
             raise PortError(f"row {index}: an excluded run carries no mae")
     else:
-        if not isinstance(mae, dict) or set(mae) != MAE_KEYS:
-            raise PortError(f"row {index}: mae must be an object of walks, routes and witnesses")
-        for name in (*COUNTERS, RULE):
+        if not isinstance(mae, dict) or set(mae) != set(names):
+            raise PortError(f"row {index}: mae must be an object of {', '.join(names[:-1])} and {names[-1]}")
+        for name in names:
             if not _error(mae[name], agents):
                 raise PortError(f"row {index}: mae {name} must be a finite number from 0 to {agents}, "
                                 f"got {mae[name]!r}")
@@ -179,9 +202,10 @@ def check_rows(rows: Any, settings: dict) -> dict[tuple[int, float], list[dict]]
     if not isinstance(rows, list):
         raise PortError("rows must be a list of runs")
     grid, runs, agents = cells(settings), settings["runs"], settings["swarm"]["agents"]
+    names = (*settings["counters"], settings["rule"])
     by_cell: dict[tuple[int, float], dict[int, dict]] = {cell: {} for cell in grid}
     for index, row in enumerate(rows):
-        cell, number = _check_row(index, row, grid, runs, agents)
+        cell, number = _check_row(index, row, grid, runs, agents, names)
         if number in by_cell[cell]:
             raise PortError(f"row {index}: cell branching {cell[0]}, copy_rate {cell[1]} has run {number} twice")
         by_cell[cell][number] = row
@@ -199,8 +223,9 @@ def analyze(rows: Any, settings: dict) -> dict:
     for branching, rate in cells(settings):
         runs = by_cell[(branching, rate)]
         kept = [row for row in runs if row["excluded"] is None]
-        result = analyze_cell({name: [row["mae"][name] - row["mae"][RULE] for row in kept] for name in COUNTERS},
-                              settings)
+        rule = settings["rule"]
+        result = analyze_cell({name: [row["mae"][name] - row["mae"][rule] for row in kept]
+                               for name in settings["counters"]}, settings)
         report_cells.append({"branching": branching, "copy_rate": rate, "n": result["n"],
                              "incomplete": len(kept) < settings["runs"],
                              "excluded": [{"run": row["run"], "reason": row["excluded"]}
@@ -219,12 +244,16 @@ def analyze(rows: Any, settings: dict) -> dict:
 
 # --- the run driver ---------------------------------------------------------------------------------------------------
 
-def row_from_summary(cell: tuple[int, float], number: int, summary: dict) -> dict:
+def row_from_summary(settings: dict, cell: tuple[int, float], number: int, summary: dict) -> dict:
     """A run's row from its score summary: excluded as "no scored steps" when it scored none."""
     row = {"branching": cell[0], "copy_rate": cell[1], "run": number}
     if summary["steps"] == 0:
         return {**row, "excluded": "no scored steps", "mae": None}
-    return {**row, "excluded": None, "mae": {name: summary[name]["mean_abs"] for name in (*COUNTERS, RULE)}}
+    names = (*settings["counters"], settings["rule"])
+    for name in names:
+        if name not in summary:
+            raise PortError(f"the score summary has no {name}")
+    return {**row, "excluded": None, "mae": {name: summary[name]["mean_abs"] for name in names}}
 
 
 def _excluded(cell: tuple[int, float], number: int, reason: str) -> dict:
@@ -272,7 +301,7 @@ def _one_run(settings: dict, cell: tuple[int, float], number: int, folder: Path,
     for path in out.iterdir():
         if path.name not in KEPT:
             path.unlink()
-    return row_from_summary(cell, number, summary)
+    return row_from_summary(settings, cell, number, summary)
 
 
 def run_grid(settings: dict, out_dir: str | Path, *, python: str | None = None) -> list[dict]:
@@ -293,7 +322,7 @@ def run_grid(settings: dict, out_dir: str | Path, *, python: str | None = None) 
     grid, runs = cells(settings), settings["runs"]
     done: set[tuple[tuple, int]] = set()
     for index, row in enumerate(rows):
-        key = _check_row(index, row, grid, runs, agents)
+        key = _check_row(index, row, grid, runs, agents, (*settings["counters"], settings["rule"]))
         if key in done:
             raise PortError(f"{rows_path}: row {index} repeats branching {key[0][0]}, copy_rate {key[0][1]}, "
                             f"run {key[1]}")
@@ -315,10 +344,11 @@ def _interval(pair: list[float]) -> str:
     return f"{pair[0]:+.4f} to {pair[1]:+.4f}"
 
 
-def format_report(report: dict) -> str:
+def format_report(report: dict, settings: dict) -> str:
     """The whole report as text: one line per cell, the excluded runs, the headline and the claims."""
-    lines = [f"Prediction (b), registered at {report['registered']}. D = MAE(counter) - MAE(witnesses); above 0, the "
-             "witness rule was closer. Per counter: mean D, 95% interval, corrected interval."]
+    prediction, rule, words = settings["prediction"], settings["rule"], settings["rule_words"]
+    lines = [f"Prediction ({prediction}), registered at {report['registered']}. D = MAE(counter) - MAE({rule}); above "
+             f"0, {words} was closer. Per counter: mean D, 95% interval, corrected interval."]
     for cell in report["cells"]:
         where = f"branching {cell['branching']} c {cell['copy_rate']}"
         mark = ", incomplete" if cell["incomplete"] else ""
@@ -332,7 +362,7 @@ def format_report(report: dict) -> str:
                 for cell in report["cells"] for gone in cell["excluded"]]
     lines.append("Excluded runs: " + ("none" if not excluded else "; ".join(excluded)))
     head, claims = report["headline"], report["claims"]
-    lines.append(f"(b) holds in {head['holds']} of the {head['complete_copying']} complete copying cells "
+    lines.append(f"({prediction}) holds in {head['holds']} of the {head['complete_copying']} complete copying cells "
                  f"({head['copying']} planted).")
     lines.append(f"Holds wherever copying is planted: {'yes' if claims['holds_wherever_copying'] else 'no'}.")
     fails = "; ".join(f"branching {b} c {c}" for b, c in claims["fails_in"]) or "none"
@@ -342,30 +372,37 @@ def format_report(report: dict) -> str:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m swarm.independence",
-                                     description="Prediction (b): the registered grid and its analysis.")
+                                     description="The registered independence grids and their analysis.")
     commands = parser.add_subparsers(dest="command", required=True)
     analyze_command = commands.add_parser("analyze", help="analyze one row per run, as registered")
     analyze_command.add_argument("rows", help="a JSON-lines file of runs")
     analyze_command.add_argument("--json", default=None, help="also write the report here as JSON")
     run_command = commands.add_parser("run", help="run the registered grid, one row per run (resumable)")
     run_command.add_argument("out_dir", help="where the rows, the runs and run.json go")
+    for command in (analyze_command, run_command):
+        command.add_argument("--prediction", default="b", help="which registration: b (the default) or forced")
     args = parser.parse_args(argv)
+    try:
+        settings = load_settings(args.prediction)
+    except PortError as error:
+        parser.error(str(error))
     if args.command == "run":
         try:
-            rows = run_grid(load_settings(), args.out_dir)
+            rows = run_grid(settings, args.out_dir)
         except PortError as error:
             parser.error(str(error))
         excluded = sum(row["excluded"] is not None for row in rows)
         print(f"{len(rows)} rows ({excluded} excluded) in {Path(args.out_dir) / 'rows.jsonl'}. Analyze with: "
-              f"python -m swarm.independence analyze {Path(args.out_dir) / 'rows.jsonl'}")
+              f"python -m swarm.independence analyze {Path(args.out_dir) / 'rows.jsonl'} "
+              f"--prediction {args.prediction}")
         return 0
     try:
-        report = analyze(list(read_jsonl(args.rows)), load_settings())
+        report = analyze(list(read_jsonl(args.rows)), settings)
     except PortError as error:
         parser.error(str(error))
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
-    print(format_report(report))
+    print(format_report(report, settings))
     return 0
 
 

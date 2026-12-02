@@ -1,6 +1,7 @@
-"""Prediction (b)'s analysis, as registered (docs/superpowers/specs/2026-12-02-swarm-preregistration.md, 3897289c):
-settings held to the registered text, the bootstrap exactly as written, and verdicts on synthetic rows whose answers
-are worked out by hand before the code runs.
+"""The registered independence analyses: prediction (b) (docs/superpowers/specs/2026-12-02-swarm-preregistration.md,
+3897289c) and forced finders (2026-12-02-swarm-forced-preregistration.md, 763c9457). Each one's settings are held to
+its registered text; the bootstrap is exactly as written; verdicts are checked on synthetic rows whose answers are
+worked out by hand before the code runs; and (b)'s committed rows still give its committed report, byte for byte.
 """
 from __future__ import annotations
 
@@ -14,13 +15,17 @@ import pytest
 from swarm import independence as ind
 from swarm import ports, run
 
-DOC = Path(__file__).resolve().parents[2] / "docs/superpowers/specs/2026-12-02-swarm-preregistration.md"
-SETTINGS = ind.load_settings()
+ROOT = Path(__file__).resolve().parents[2]
+DOC = ROOT / "docs/superpowers/specs/2026-12-02-swarm-preregistration.md"
+FORCED_DOC = ROOT / "docs/superpowers/specs/2026-12-02-swarm-forced-preregistration.md"
+B_RESULTS = ROOT / "docs/superpowers/results/2026-12-02-swarm-b"
+SETTINGS = ind.load_settings("b")
+FORCED = ind.load_settings("forced")
 FAST = {**SETTINGS, "bootstrap": {**SETTINGS["bootstrap"], "resamples": 200}}  # grid logic only, not intervals
 
 
-def registered_text():
-    return re.sub(r"\s+", " ", DOC.read_text(encoding="utf-8"))
+def registered_text(doc=DOC):
+    return re.sub(r"\s+", " ", doc.read_text(encoding="utf-8"))
 
 
 def listed(values):
@@ -49,8 +54,111 @@ def test_the_settings_are_the_registered_grid():
         "which are the entries at indexes 7 and 9992",
     ]:
         assert phrase in doc, phrase
-    assert boot["intervals"] == len(ind.COUNTERS) * count
+    assert boot["intervals"] == len(SETTINGS["counters"]) * count
     assert SETTINGS["registered"] == "3897289c"
+    assert SETTINGS["rule"] == "witnesses" and SETTINGS["counters"] == ["walks", "routes"]
+    assert SETTINGS["world_seed_offset"] == 0
+    assert ind.load_settings() == SETTINGS  # the default is (b), which the glue ceiling script reads
+    assert "D_X = MAE(X) - MAE(witnesses)" in doc and "for each plain counter X (walks, routes)" in doc
+
+
+def test_the_forced_settings_are_its_registered_grid():
+    doc = registered_text(FORCED_DOC)
+    w, s, boot = FORCED["world"], FORCED["swarm"], FORCED["bootstrap"]
+    count, runs = len(FORCED["branching"]) * len(FORCED["copy_rates"]), FORCED["runs"]
+    for phrase in [
+        f"{count} cells, {runs} runs each, {count * runs} runs:",
+        f"`{w['form']}`, depth {w['depth']}, width {w['width']}, arrivals {w['arrivals']}, "
+        f"round_trips {w['round_trips']}, back_steps {w['back_steps']}; branching {listed(FORCED['branching'])}.",
+        f"{s['agents']:,} agents, shown {s['shown']}, segment {s['segment']}; "
+        f"copy rate c of {listed(FORCED['copy_rates'])}, split into kinds as in (b).",
+        f"for run s = 0 to {runs - 1} of a cell, world seed {FORCED['world_seed_offset']} + s and swarm seed "
+        f"{FORCED['swarm_seed_offset']} + s.",
+        f"each run under the watchdog at {FORCED['watchdog']['limit_mb'] // 1024} GB and "
+        f"{FORCED['watchdog']['timeout_seconds']} s",
+        f"a fresh `random.Random({boot['seed']})`;",
+        f"{boot['resamples']:,} resamples of the cell's n run indices",
+        f"coverage 1 - {boot['alpha']}/{boot['intervals']}, over all {boot['intervals']} intervals: entries 7 and 9992",
+        f"for each comparison counter X (`{FORCED['counters'][0]}`, `{FORCED['counters'][1]}`), "
+        f"D_X = MAE(X) - MAE({FORCED['rule']})",
+    ]:
+        assert phrase in doc, phrase
+    assert boot == SETTINGS["bootstrap"]  # "The bootstrap is (b)'s exactly"
+    assert boot["intervals"] == len(FORCED["counters"]) * count
+    assert FORCED["registered"] == "763c9457" and FORCED["prediction"] == "forced"
+    assert {key: FORCED[key] for key in ("world", "branching", "copy_rates", "runs", "swarm", "watchdog")} == {
+        key: SETTINGS[key] for key in ("world", "branching", "copy_rates", "runs", "swarm", "watchdog")}
+
+
+def test_b_reanalyzed_from_its_own_settings_gives_its_committed_report_exactly():
+    rows = list(ports.read_jsonl(B_RESULTS / "rows.jsonl"))
+    committed = json.loads((B_RESULTS / "report.json").read_text(encoding="utf-8"))
+    assert ind.analyze(rows, SETTINGS) == committed
+
+
+def test_a_forced_runs_pipeline_uses_the_fresh_seeds():
+    stages = run.check_pipeline(ind.pipeline(FORCED, 3, 0.75, 7))
+    assert stages[0]["params"]["seed"] == 407 and stages[1]["params"]["seed"] == 1407
+    assert ind.pipeline(FORCED, 3, 0.75, 7)["name"] == "forced-branching3-c0.75-run7"
+
+
+def test_under_the_forced_settings_d_is_each_comparison_counters_error_less_forced():
+    rows = [{"branching": b, "copy_rate": c, "run": r, "excluded": None,
+             "mae": {"witnesses": 2.0, "routes": 1.0 + r % 2, "forced": 0.5}}
+            for b, c in ind.cells(FORCED) for r in range(FORCED["runs"])]
+    report = ind.analyze(rows, {**FORCED, "bootstrap": {**FORCED["bootstrap"], "resamples": 200}})
+    first = report["cells"][0]["counters"]
+    assert first["witnesses"]["mean_d"] == 1.5 and first["routes"]["mean_d"] == 1.0
+    assert report["headline"]["holds"] == 12 and report["claims"]["holds_wherever_copying"]
+    walks_row = {**rows[0], "mae": {"walks": 0.0, "witnesses": 2.0, "routes": 1.0, "forced": 0.5}}
+    with pytest.raises(ports.PortError, match="mae must be an object of witnesses, routes and forced"):
+        ind.analyze([walks_row, *rows[1:]], FORCED)
+
+
+def test_a_forced_runs_row_carries_the_rule_and_the_comparison_counters():
+    summary = {"steps": 9, **{name: {"mean_abs": float(i), "bias": 0.0, "exact": 1.0}
+                              for i, name in enumerate(("walks", "routes", "witnesses", "forced"))}}
+    assert ind.row_from_summary(FORCED, (1, 0.5), 2, summary)["mae"] == {"witnesses": 2.0, "routes": 1.0,
+                                                                          "forced": 3.0}
+    with pytest.raises(ports.PortError, match="the score summary has no forced"):
+        ind.row_from_summary(FORCED, (1, 0.5), 2, {k: v for k, v in summary.items() if k != "forced"})
+
+
+@pytest.mark.parametrize("name, message", [("c", "no registered settings named 'c'"),
+                                           ("B", "no registered settings named 'B'"),
+                                           ("b.json", "no registered settings named 'b.json'"),
+                                           ("../preregistered/b", "no registered settings named '../preregistered/b'"),
+                                           ("", "no registered settings named ''"),
+                                           ("\ud800", "no registered settings named '\\ud800'"),
+                                           (5, "no registered settings named 5"),
+                                           (["b"], "no registered settings named ['b']")])
+def test_only_registered_settings_load(name, message):
+    with pytest.raises(ports.PortError, match=re.escape(message)):
+        ind.load_settings(name)
+
+
+def test_only_json_files_there_are_settings(tmp_path, monkeypatch):
+    (tmp_path / "notes.txt").write_text("not settings\n", encoding="utf-8")
+    (tmp_path / "good.json").write_text(json.dumps({**FORCED, "prediction": "good"}), encoding="utf-8")
+    monkeypatch.setattr(ind, "PREREGISTERED", tmp_path)
+    with pytest.raises(ports.PortError, match="no registered settings named 'notes'"):
+        ind.load_settings("notes")
+    assert ind.load_settings("good")["prediction"] == "good"  # the control: the same folder's settings load
+
+
+def test_settings_must_declare_the_name_they_are_filed_under(tmp_path, monkeypatch):
+    (tmp_path / "copy.json").write_text(json.dumps(FORCED), encoding="utf-8")
+    monkeypatch.setattr(ind, "PREREGISTERED", tmp_path)
+    with pytest.raises(ports.PortError, match="copy.json declares prediction 'forced', not 'copy'"):
+        ind.load_settings("copy")
+
+
+def test_settings_whose_rule_is_also_a_comparison_counter_are_refused(tmp_path, monkeypatch):
+    bad = {**FORCED, "prediction": "bad", "counters": ["forced", "routes"]}
+    (tmp_path / "bad.json").write_text(json.dumps(bad), encoding="utf-8")
+    monkeypatch.setattr(ind, "PREREGISTERED", tmp_path)
+    with pytest.raises(ports.PortError, match="the rule forced can't also be a comparison counter"):
+        ind.load_settings("bad")
 
 
 def test_cells_come_in_the_tables_order_with_kinds_from_the_copy_rate():
@@ -236,7 +344,7 @@ def test_an_mae_at_either_end_of_its_range_is_accepted():
 # --- the report and the command line --------------------------------------------------------------------------------
 
 def test_the_command_reads_rows_and_prints_the_whole_report(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(ind, "load_settings", lambda: FAST)
+    monkeypatch.setattr(ind, "load_settings", lambda prediction="b": FAST)
     path = tmp_path / "rows.jsonl"
     rows = rows_for(lambda b, c, s: (0.5, 0.25) if c else (-0.5, 0.25), {(2, 0.25, 3): "killed for memory"})
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
@@ -251,8 +359,33 @@ def test_the_command_reads_rows_and_prints_the_whole_report(tmp_path, capsys, mo
     assert json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))["headline"]["holds"] == 11
 
 
+def test_the_command_analyzes_the_forced_grid_from_its_own_settings(tmp_path, capsys):
+    path = tmp_path / "rows.jsonl"
+    rows = [{"branching": b, "copy_rate": c, "run": r, "excluded": None,
+             "mae": {"witnesses": 2.0 + r % 3, "routes": 1.0 + r % 2, "forced": 0.5}}
+            for b, c in ind.cells(FORCED) for r in range(FORCED["runs"])]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    assert ind.main(["analyze", str(path), "--prediction", "forced"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("Prediction (forced), registered at 763c9457. D = MAE(counter) - MAE(forced); above 0, "
+                          "forced was closer.")
+    assert "(forced) holds in 12 of the 12 complete copying cells (12 planted)." in out
+    assert "branching 1 c 0 (n 20): witnesses +2.4500" in out and "; routes +1.0000" in out
+
+
+def test_the_command_by_default_prints_bs_committed_report_byte_for_byte(capsys):
+    assert ind.main(["analyze", str(B_RESULTS / "rows.jsonl")]) == 0
+    assert capsys.readouterr().out == (B_RESULTS / "report.txt").read_text(encoding="utf-8")
+
+
+def test_the_command_refuses_an_unregistered_prediction(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        ind.main(["analyze", str(tmp_path / "rows.jsonl"), "--prediction", "c"])
+    assert "no registered settings named 'c'" in capsys.readouterr().err
+
+
 def test_the_command_refuses_rows_off_the_grid_with_the_reason(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(ind, "load_settings", lambda: FAST)
+    monkeypatch.setattr(ind, "load_settings", lambda prediction="b": FAST)
     path = tmp_path / "rows.jsonl"
     path.write_text("".join(json.dumps(row) + "\n" for row in good()[1:]), encoding="utf-8")
     with pytest.raises(SystemExit):
@@ -297,6 +430,41 @@ def test_the_grid_runs_each_run_once_under_the_watchdog_and_its_rows_are_the_pip
     assert (stamp["commit"], stamp["dirty"]) == (head, bool(changed.stdout.strip()))
 
 
+def test_a_forced_grid_runs_on_its_fresh_seeds_and_resumes_with_its_own_counters(tmp_path, monkeypatch):
+    tiny = {**FORCED, **{key: TINY[key] for key in ("branching", "copy_rates", "runs", "swarm", "watchdog")}}
+    rows = ind.run_grid(tiny, tmp_path / "grid")
+    for row in rows:
+        summary = in_process_summary(tiny, (row["branching"], row["copy_rate"]), row["run"], tmp_path)
+        assert row["excluded"] is None and summary["steps"] > 0
+        assert row["mae"] == {name: summary[name]["mean_abs"] for name in ("witnesses", "routes", "forced")}
+    pipeline = json.loads((tmp_path / "grid" / "runs" / "b2-c0.5-run0" / "pipeline.json").read_text("utf-8"))
+    assert pipeline["name"] == "forced-branching2-c0.5-run0"  # the folder's b is branching; the name says which grid
+    assert [stage["params"]["seed"] for stage in pipeline["stages"][:2]] == [400, 1400]
+    calls = []
+    monkeypatch.setattr(ind, "run_watched", lambda *a, **k: calls.append(a))
+    assert ind.run_grid(tiny, tmp_path / "grid") == rows and calls == []  # resumed: every row read back, none rerun
+
+
+MALFORMED = "the rule and its words must be names, and the counters a list of distinct names"
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"rule": 5}, MALFORMED),
+    ({"rule_words": ""}, MALFORMED),
+    ({"counters": "routes"}, MALFORMED),
+    ({"counters": []}, MALFORMED),
+    ({"counters": ["routes", 3]}, MALFORMED),
+    ({"counters": ["routes", "routes"]}, MALFORMED),
+])
+def test_settings_whose_rule_or_counters_are_malformed_are_refused(tmp_path, monkeypatch, change, message):
+    (tmp_path / "bad.json").write_text(json.dumps({**FORCED, "prediction": "bad", **change}), encoding="utf-8")
+    monkeypatch.setattr(ind, "PREREGISTERED", tmp_path)
+    with pytest.raises(ports.PortError, match=re.escape(f"bad: {message}")):
+        ind.load_settings("bad")
+    (tmp_path / "good.json").write_text(json.dumps({**FORCED, "prediction": "good"}), encoding="utf-8")  # control
+    assert ind.load_settings("good") == {**FORCED, "prediction": "good"}
+
+
 def test_an_interrupted_grid_resumes_where_it_stopped_and_redoes_a_half_written_run(tmp_path, monkeypatch):
     first = ind.run_grid(TINY, tmp_path / "grid")
     rows_path = tmp_path / "grid" / "rows.jsonl"
@@ -334,7 +502,8 @@ def test_a_run_a_stage_refuses_is_an_excluded_row_with_the_refusal(tmp_path):
 
 
 def test_no_scored_steps_is_an_excluded_row():
-    assert ind.row_from_summary((2, 0.5), 3, {"steps": 0, "walks": None, "routes": None, "witnesses": None}) == {
+    assert ind.row_from_summary(SETTINGS, (2, 0.5), 3, {"steps": 0, "walks": None, "routes": None,
+                                                        "witnesses": None}) == {
         "branching": 2, "copy_rate": 0.5, "run": 3, "excluded": "no scored steps", "mae": None}
 
 
@@ -366,11 +535,11 @@ def test_the_mac_refuses_the_registered_n_before_writing_anything(tmp_path, monk
 
 
 def test_the_run_command_runs_the_grid_and_says_how_to_analyze_it(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(ind, "load_settings", lambda: TINY)
+    monkeypatch.setattr(ind, "load_settings", lambda prediction="b": TINY)
     assert ind.main(["run", str(tmp_path / "grid")]) == 0
     out = capsys.readouterr().out
     assert "2 rows (0 excluded)" in out
-    assert f"python -m swarm.independence analyze {tmp_path / 'grid'}/rows.jsonl" in out
+    assert f"python -m swarm.independence analyze {tmp_path / 'grid'}/rows.jsonl --prediction b" in out
 
 
 def fake_python(tmp_path, code, said):
