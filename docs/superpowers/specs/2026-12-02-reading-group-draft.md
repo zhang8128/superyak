@@ -1,10 +1,11 @@
-# Draft 3: a reading group that gets better at reading, as a test and a Superyak demo
+# Draft 4: a reading group that gets better at reading, as a test and a Superyak demo
 
-Draft 3, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. A fresh reviewer approved draft 1 (`6daa0b82`)
+Draft 4, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. A fresh reviewer approved draft 1 (`6daa0b82`)
 with changes, all taken in draft 2 (`e4c66b2f`); its verdict is kept whole in `2026-12-02-reading-group-review-1.md`.
-Draft 3 changes the texts on Andy's word (below) and goes to a fresh reviewer of its own. This draft governs the
-build and the ceiling count. The claims are registered later, with their own fresh review, before any test text
-counted toward them is read.
+Draft 3 (`39e6322e`) changed the texts on Andy's word (below); a second fresh reviewer approved it with changes, all
+taken here; its verdict is kept whole in `2026-12-02-reading-group-review-2.md`. This draft governs the build and
+the ceiling count. The claims are registered later, with their own fresh review, before any test text counted toward
+them is read.
 
 ## Where it comes from
 
@@ -56,14 +57,27 @@ texts. Synthetic stories are dropped.
 - **Source:** Project Gutenberg. The harness fetches a text by its ebook number and strips Gutenberg's header,
   footer and license, which are not the work. It records the ebook number, the edition's URL and the sha256 of the
   stripped text.
-- **For the ceiling count:** 3 short works of fiction, 2,500 to 8,000 words, in at least 30 paragraphs. The harness
-  refuses a text that yields fewer than 10 passages. They come from a candidate list committed before any key is
-  written. The list's rule: lesser-known works, such as the 1950s and 1960s magazine fiction Gutenberg holds, drawn by
-  a fixed seed from the list.
+- **For the ceiling count:** 3 short works of fiction, drawn by this rule, which no person or ship applies by hand:
+  - *Population:* every row of Gutenberg's catalog (`pg_catalog.csv`, from gutenberg.org or an official mirror, its
+    URL and sha256 recorded) with Type `Text`, Language `en`, and Subjects containing both "Science fiction" and
+    "Short stories" (case ignored), less ebook 1080. Their ebook numbers, sorted, are committed in a file with the
+    catalog's sha256, before any key is written. "Lesser-known" is no longer a selection criterion: the no-text
+    control is its operational test.
+  - *Order:* the sorted list shuffled by Python's `random.Random(20261202).shuffle`.
+  - *Draw:* in that order. A text is skipped before keying, with the reason recorded, if its stripped text is under
+    2,500 or over 8,000 words, has fewer than 30 paragraphs, or yields fewer than 10 passages. The first 3 not skipped
+    go to the key-writer. A keyed text is replaced by the next in order if the key-writer declines it, if fewer than 8
+    of its traps are both supported (below) and validated, or if the no-text control flags it.
+  - *Stop:* if 15 texts have been keyed and 3 have not passed, the ceiling count stops and that is written down.
+  - *If the population holds fewer than 30 texts,* the rule is amended before any key is written, with the reason.
+    Gutenberg was down for maintenance when this draft was written, so the count is not yet known.
 - **The contamination control text:** Swift's *A Modest Proposal* (Gutenberg 1080), which every reader surely knows,
-  is keyed the same way. The no-text control must flag it. If it does not, the control is broken and nothing runs.
-- **Then books:** a novel read chapter by chapter, with questions per chapter. The novel is the reading group's demo,
-  and its chapters give the "over time" axis within one book as well as across books.
+  is keyed the same way. It is an essay, exempt from the list's rule, and never one of the three. The no-text control
+  must flag it. If it does not, the control is broken and nothing runs.
+- **Then books:** a novel read chapter by chapter, with questions per chapter, as the reading group's demo. No
+  comprehension claim is made on it in this design. A later registration may make claims on its chapters only if
+  they pass the same gates: the novel chosen by a committed rule, each chapter's key written with evidence and checked,
+  its traps validated, and the no-text control run on each chapter's questions.
 - **Andy's own writing,** if he offers it later, needs two separate yeses: one to use it as a test text, and another
   before any of it, or any note or score drawn from it, reaches the demo page.
 
@@ -77,15 +91,29 @@ texts. Synthetic stories are dropped.
   text. It writes `questions.json` (stems and options), which is public, and `key.json`, which stays in
   `~/.superyak/private/reading-key/` on Tardis. Tardis posts only the files' sha256 and counts. The key's sha256 is
   committed before any reader starts. The key-writer may decline a text that can't carry 12 traps; that is recorded.
-- **The boundary:**
+- **Evidence, because the texts are human-written:** for Gutenberg texts the key-writer did not author the meaning, so
+  "correct" is an interpretation. For each question the key gives `evidence`: one or more quotes, each an exact
+  substring of the stripped text (the harness checks this), supporting the correct letter; and for a trap, one
+  sentence on why the `literal` letter is wrong. A **key-checker**, a second fresh `claude -p` session on Tardis that
+  did not write the key, sees the text, each question, its keyed letter and evidence, and marks it `supported`,
+  `contested` (another option is about as defensible from the text) or `unsupported`. Only supported questions are
+  scored; the rest are reported and dropped. The checker is Claude too, and it judges whether the text supports a
+  given answer, not whether it would answer it cold. Interpretation stays a judgement: every report of trap results
+  says so, gives the contested and unsupported counts, and the keys are published when a text's test closes.
+- **Grading, on Tardis:** the harness on the Mac writes each condition's answers to the branch, with their sha256,
+  before any grading. Tardis pulls them, checks the sha256, grades with `reading.grade` at the same commit, and
+  commits the scores (per question, reader and condition: correct, and whether the literal letter was chosen). Only
+  answers travel to Tardis and only scores travel back. When every condition on a text is graded, its test is closed:
+  Tardis publishes `key.json` with its evidence, so anyone can recompute the scores and audit the key.
+- **The boundary, as it is:** the Mac reaches Tardis by SSH as its user without a password (checked 2026-12-02), so
+  the orchestrating ship could read `key.json`. The design does not rest on its not doing so:
   - Every reader is a model call with no tools. The Claude reader runs as `claude -p --tools ""` with no MCP servers;
     the local readers are calls to Ollama. So no reader can read a file.
-  - A reader receives exactly what the harness sends: passages, its own notes and, after reading, the questions. The
-    harness is committed before any run, and it reads `key.json` only in its grading function.
-  - Every prompt and reply is logged. Answers are hashed and the hash committed before grading.
-  - So a leak would have to appear in the committed code or the logged prompts, where a reviewer can check for it.
-- **The orchestrating ship never answers questions** and never opens `key.json`. The harness and the logs, not its
-  word, are the check.
+  - Every prompt a reader receives is built by committed code from public files only (the text, the questions, the
+    reader's own earlier replies, other readers' notes in C2, and, for lessons, the published keys of closed texts),
+    and logged with the reply. A checker rebuilds every logged prompt from those inputs and compares byte for byte,
+    so a key that reached a reader would show as a mismatch.
+  - The orchestrating ship never answers, so its own reading of a key cannot score.
 
 ## Readers
 
@@ -120,8 +148,9 @@ Each reader answers alone in every condition, and every answer is recorded per r
 
 Before any test reader answers, a **surface reader** (Claude, told to answer from the most literal reading of the
 words and nothing else) answers every text's questions. A trap counts as validated only if the surface reader picks
-its `literal` letter. Traps that fail are reported and left out of every trap measure. If fewer than 8 of a text's
-traps validate, the text is replaced. The rule is fixed here, before any answers exist.
+its `literal` letter; its answers are graded on Tardis like every other reader's. Traps that fail are reported and
+left out of every trap measure. If fewer than 8 of a text's traps are both supported and validated, the text is
+replaced, as the draw rule says. The rule is fixed here, before any answers exist.
 
 ## The no-text control
 
@@ -136,16 +165,18 @@ with no text. Readers see the title and author when they read, so the control gi
   the harness sends), so seeing the questions in this control cannot carry into a later condition.
 - *A Modest Proposal* must be flagged (above). The no-text scores of every text are reported.
 - Memory below this bar may still help a reader that has the text. Because every comparison is paired within a text,
-  memory adds to every condition alike; what it can do is push all of them toward the ceiling, which the ceiling
-  count measures.
+  and every condition gives the whole text at the moment of answering, memory adds to every condition alike; what it
+  can do is push all of them toward the ceiling, which the ceiling count measures.
+- An open risk the control does not cover: a reader may write notes from memory on early passages, and C1's notes
+  feed C2's discussion and the lessons. It is named here, not assumed away.
 
 ## The ceiling count, first
 
 The ceiling count runs C0, C0m and C1 for the Claude reader on the 3 Gutenberg short works that pass the no-text
 control: 60 questions, 36 traps or more before validation.
 - **Too easy:** if C0 answers at least 86% of the validated traps (31 of 36), traps of this kind are too easy, and the
-  design needs harder texts first. With 36 traps, this rule says "too easy" with probability 0.86 if the true rate is
-  0.90, and 0.02 if it is 0.70 (binomial).
+  design needs harder texts first. With 36 traps, this rule says "too easy" with probability 0.85 if the true rate is
+  0.90, and 0.02 if it is 0.70 (binomial). With fewer validated traps, the share is kept and the count scaled.
 - **Otherwise:** the count reports C0, C0m and C1, their trap accuracies, and the literal share of wrong answers, as
   numbers with no claim attached.
 - **Local readers:** the same three conditions for Qwen and Gemma, so the registration can size the group conditions.
@@ -187,10 +218,13 @@ A `reading/` module in this repository:
 - `key`: the schema and its checks;
 - `readers`: the three model calls, with no tools, logged;
 - `conditions`;
-- `grade`: the only reader of `key.json`;
+- `candidates`: the population from the catalog, the seeded order and the draw, with every skip's reason;
+- `grade`: the only reader of `key.json`, run on Tardis;
+- `replay`: rebuilds every logged prompt from public inputs and compares it byte for byte;
 - `lessons`.
 
-Each module has tests, including a test that the harness never reads the key outside `grade`, and a mutation pass.
+Each module has tests, including a test that the harness never reads the key outside `grade`, a test that `replay`
+finds a prompt with one character changed, and a mutation pass.
 
 ## Review
 
@@ -217,3 +251,18 @@ lessons teach the key-writer's recipe (draft 2 said real texts would check this;
   Proposal* as the case it must flag.
 - The key-writer runs on Tardis, so the key never exists on the Mac where the readers run.
 - Books: a novel chapter by chapter, after the ceiling count, as the demo and the within-book "over time" axis.
+
+### Draft 4's changes: every change of review 2 taken
+
+1. The candidate list: a mechanical population from the catalog, its ebook numbers committed with the catalog's
+   sha256, the seed 20261202, a draw-and-replace order and a stop at 15 keyed texts. "Lesser-known" is dropped as a
+   criterion; the no-text control tests it.
+2. Grading runs on Tardis; answers go there by the branch with their sha256, scores come back, and the key is
+   published at close. The Mac's SSH reach to Tardis is stated, and the boundary rests on prompts rebuilt and
+   compared from public inputs, not on the orchestrator's restraint.
+3. Evidence quotes checked as exact substrings, a key-checker marking supported, contested or unsupported, only
+   supported questions scored, and interpretation flagged wherever trap results are reported.
+4. The novel is the demo with no comprehension claim, unless a later registration gates its chapters the same way.
+
+The optional ones taken: 0.85, not 0.86; *A Modest Proposal* exempt from the list and never one of the three; the
+risk of notes written from memory named.
