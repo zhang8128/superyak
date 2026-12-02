@@ -67,25 +67,27 @@ def test_the_errors_are_each_counter_less_the_truth():
     labels = [label(0), label(1, "whole", 0, [("S", "A"), ("A", "G")]), label(2, "ignores")]  # 2: a chance match
     rows = {tuple(r["step"]): r for r in score.count_errors(walks, labels, count.count_steps(walks, exposure))}
     assert rows[("S", "A")] == {"step": ["S", "A"], "truth": 2,
-                                "errors": {"walks": 1, "routes": 0, "witnesses": -1}}
+                                "errors": {"walks": 1, "routes": 0, "witnesses": -1, "forced": -1}}
 
 
 def test_the_summary_gives_each_counters_mean_absolute_error_bias_and_exact_share():
-    rows = [{"step": ["S", "A"], "truth": 2, "errors": {"walks": 1, "routes": 0, "witnesses": -1}},
-            {"step": ["A", "G"], "truth": 1, "errors": {"walks": 3, "routes": 0, "witnesses": 0}}]
+    rows = [{"step": ["S", "A"], "truth": 2, "errors": {"walks": 1, "routes": 0, "witnesses": -1, "forced": 0}},
+            {"step": ["A", "G"], "truth": 1, "errors": {"walks": 3, "routes": 0, "witnesses": 0, "forced": 2}}]
     assert score.summarize(rows) == {
         "steps": 2,
         "walks": {"mean_abs": 2.0, "bias": 2.0, "exact": 0.0},
         "routes": {"mean_abs": 0.0, "bias": 0.0, "exact": 1.0},
         "witnesses": {"mean_abs": 0.5, "bias": -0.5, "exact": 0.5},
+        "forced": {"mean_abs": 1.0, "bias": 1.0, "exact": 0.5},
     }
-    assert score.summarize([]) == {"steps": 0, "walks": None, "routes": None, "witnesses": None}
+    assert score.summarize([]) == {"steps": 0, "walks": None, "routes": None, "witnesses": None, "forced": None}
 
 
 def test_the_counted_steps_and_the_truths_steps_must_be_the_same():
     walks = [walk(0, ["S", "A", "G"])]
     with pytest.raises(ports.PortError, match="not the steps"):
-        score.count_errors(walks, [label(0)], [{"step": ["S", "A"], "walks": 1, "routes": 1, "witnesses": 1}])
+        score.count_errors(walks, [label(0)], [{"step": ["S", "A"], "walks": 1, "routes": 1, "witnesses": 1,
+                                                "forced": 1}])
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -96,6 +98,20 @@ def test_on_planted_worlds_with_no_chance_and_all_copies_shown_the_witness_rule_
     rows = score.count_errors(walks, labels, count.count_steps(walks, exposure))
     assert any(r["errors"]["walks"] > 0 for r in rows)  # the control: copying happened and walks over-counts
     assert all(r["errors"]["witnesses"] == 0 for r in rows)
+    assert all(r["errors"]["forced"] == 0 for r in rows)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_where_every_copy_shows_forced_never_counts_more_finders_than_the_truth(seed):
+    # No round trips: a walk never revisits a station, so loop erasure removes nothing and every copied step shows.
+    table = world.graph_world(seed=seed, depth=5, width=5, branching=2, arrivals=2, round_trips=0.0)
+    plan = {"agents": 100, "kinds": {"own": 1, "ignores": 1, "whole": 1, "partial": 1}, "shown": 3, "segment": 2}
+    walks, exposure, labels = agents.run_swarm(table, plan, seed=seed)
+    assert all(ports.loop_erase(w["stations"]) == w["stations"] for w in walks)  # the premise, checked
+    counted = count.count_steps(walks, exposure)
+    rows = score.count_errors(walks, labels, counted)
+    assert any(c["forced"] > c["witnesses"] for c in counted)  # the control: the floor differs from the rule here
+    assert all(r["errors"]["forced"] <= 0 for r in rows)
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -172,6 +188,9 @@ def test_a_later_labels_source_and_copied_steps_must_agree_with_its_walk(second,
     ([{"step": ["S", "A"], "walks": -1, "routes": 1, "witnesses": 1}], "counted step 0: walks must be a whole number"),
     ([{"step": ["S", "A"], "walks": 1.5, "routes": 1, "witnesses": 1}], "counted step 0: walks must be a whole number"),
     ([{"step": ["S", "A"], "walks": True, "routes": 1, "witnesses": 1}], "counted step 0: walks must be a whole number"),
+    ([{"step": ["S", "A"], "walks": 1, "routes": 1, "witnesses": 1}], "counted step 0: forced must be a whole number"),
+    ([{"step": ["S", "A"], "walks": 1, "routes": 1, "witnesses": 1, "forced": -1}], "forced must be a whole number"),
+    ([{"step": ["S", "A"], "walks": 1, "routes": 1, "witnesses": 1, "forced": True}], "forced must be a whole number"),
 ])
 def test_malformed_counted_steps_are_refused_by_the_port(bad, message):
     with pytest.raises(ports.PortError, match=message):

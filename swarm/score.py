@@ -12,7 +12,8 @@ loop-erased route of a walk that arrived. Each arrived taker's step is followed 
 source, while the step was copied, to the walk that took it on its own (arrived or not, as the count module also
 counts a copied source that never arrived once). The truth is how many such finders there are; each counter's error
 is its count less the truth. The witness rule's two named errors show up here: a chance match after exposure counts
-low, and copying the record doesn't show counts high.
+low, and copying the record doesn't show counts high. `forced` is a floor every explanation meets, so where every
+copy shows in the record it never counts more finders than the truth.
 
 A label lists copied steps as a set, without their places in the walk. So a copied step that a walk took more than once
 is refused when the truth follows it: which occurrence was copied is not recorded, and the truth would be a guess. In
@@ -29,7 +30,7 @@ from swarm.ports import (GROUPS, PortError, _is_text, _is_whole, check_groups, c
                          check_walks, loop_erase)
 
 PORTS = {"in": ("walks", "labels", "steps"), "out": ("errors", "summary")}
-COUNTERS = ("walks", "routes", "witnesses")
+COUNTERS = ("walks", "routes", "witnesses", "forced")
 
 
 def planted_witnesses(walks: list[dict], labels: list[dict]) -> list[dict]:
