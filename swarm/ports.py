@@ -39,6 +39,13 @@ def _is_whole(value: Any) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def whole(name: str, value: Any, low: int, high: int) -> int:
+    """Return `value` if it is a whole number (not a bool) from `low` to `high`; otherwise raise a PortError naming it."""
+    if not _is_whole(value) or not low <= value <= high:
+        raise PortError(f"{name} must be a whole number from {low} to {high}, got {value!r}")
+    return value
+
+
 def _check_cost(cost: Any, where: str) -> None:
     if isinstance(cost, bool) or not isinstance(cost, (int, float)):
         raise PortError(f"{where}: cost must be a number, got {type(cost).__name__}")

@@ -12,21 +12,15 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Iterator
 
-from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError
+from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError, whole
 
 MAX_SEED = 2**63 - 1
 MAX_DEPTH = 1_000
 MAX_WIDTH = 1_000
 MAX_LAYER_STATIONS = 50_000
 COSTS = range(1, 10)
-
-
-def _whole(name: str, value: Any, low: int, high: int) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
-        raise PortError(f"{name} must be a whole number from {low} to {high}, got {value!r}")
-    return value
 
 
 def _draw(seed: int, *key: object) -> int:
@@ -40,11 +34,11 @@ def _station(layer: int, index: int) -> str:
 
 def graph_world(*, seed: int, depth: int, width: int, branching: int, arrivals: int, round_trips: float) -> dict:
     """Build a planted graph world table; refuse any parameter outside its range with a PortError naming it."""
-    _whole("seed", seed, 0, MAX_SEED)
-    _whole("depth", depth, 2, MAX_DEPTH)
-    _whole("width", width, 2, MAX_WIDTH)
-    _whole("branching", branching, 1, width)
-    _whole("arrivals", arrivals, 1, width)
+    whole("seed", seed, 0, MAX_SEED)
+    whole("depth", depth, 2, MAX_DEPTH)
+    whole("width", width, 2, MAX_WIDTH)
+    whole("branching", branching, 1, width)
+    whole("arrivals", arrivals, 1, width)
     if isinstance(round_trips, bool) or not isinstance(round_trips, (int, float)) or not 0 <= round_trips <= 1:
         raise PortError(f"round_trips must be a share from 0 to 1, got {round_trips!r}")
     if depth * width > MAX_LAYER_STATIONS:
