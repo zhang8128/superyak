@@ -23,8 +23,8 @@ from swarm.ports import PortError
 ROOT = Path(__file__).resolve().parents[2]
 ROWS = ROOT / "docs/superpowers/results/2026-12-02-maps-glue-grid/grid/rows.jsonl"
 CASES = ((9200, 150, 1e-2), (9201, 450, 1e-3), (9203, 50, 1e-4))
-OFFSETS = {"tree": st.offsets_tree, "tree_refit": st.offsets_tree_refit,
-           "global": st.offsets_global}  # every implementation of the offsets port, by its declared name
+OFFSETS = {"tree": st.offsets_tree, "tree_refit": st.offsets_tree_refit, "global": st.offsets_global,
+           "global_pairs": st.offsets_global_pairs}  # every implementation of the offsets port, by its declared name
 TOLERANCE = 1e-9  # optimality, as a share of scale; measured at most 2.1e-13 (port_check.py)
 
 
@@ -81,8 +81,8 @@ def test_scales_are_positive_reals_and_exactly_1_at_the_anchor(case, name):
 
 def test_every_offsets_implementation_declares_its_edges_and_range():
     assert set(fits.OFFSET_EDGES) == set(fits.OFFSET_RANGE) == set(OFFSETS)
-    assert fits.OFFSET_EDGES == {"tree": "tree", "tree_refit": "tree", "global": "shared"}
-    assert fits.OFFSET_RANGE == {"tree": {("tree", "tree")}, "tree_refit": None, "global": None}
+    assert fits.OFFSET_EDGES == {"tree": "tree", "tree_refit": "tree", "global": "shared", "global_pairs": "shared"}
+    assert fits.OFFSET_RANGE == {"tree": {("tree", "tree")}, "tree_refit": None, "global": None, "global_pairs": None}
     assert set(fits.OFFSETS) <= set(OFFSETS) and all(fits.OFFSETS[n] is OFFSETS[n] for n in fits.OFFSETS)
 
 

@@ -70,3 +70,27 @@ u = sum conj(f - mean f)(n - mean n) / sum |f - mean f|^2, and v = mean n - u me
   in all nine cases, at 150, 450 and 1350 agents on seeds 9300 to 9302. At 1350 agents that is 1.31-1.34 s against
   0.66-0.67 s. The earlier, unpinned run gave 1.96 to 2.10. It keeps its place by that gain, as a second
   implementation. Nothing registered uses it yet.
+
+## A second implementation of the global offsets (built after this profile)
+
+`stages.offsets_global_pairs` solves `offsets_global`'s normal equations summed per pair, not per shared station: a
+pair sharing k stations adds k to the Laplacian and z_b sum p_b - z_a sum p_a to the right-hand side. The matrix is
+the same, built in arrays the size of the pairs. The right-hand side sums in another order, so it agrees to rounding,
+not bit for bit. It is declared on the offsets port (`fits.OFFSET_EDGES` "shared", `OFFSET_RANGE` any frames) and not
+registered: no fit uses it, and the grid's rows are unchanged.
+- **It passes the offsets port's whole conformance suite** (`tests/swarm/test_maps_ports.py`): the least-squares
+  optimum over every shared pair for every frames, exactly 0 at the anchor, and refusing frames that aren't frames.
+- **Held to the registered stage** (`tests/swarm/test_maps_fast_offsets.py`): within 1e-12 of scale on four
+  development worlds and three kinds of frames, with a control that the offsets aren't all near 0. A tracemalloc test
+  holds its peak below a quarter of the registered stage's at 450 agents.
+- **11 mutants, all caught,** among them `rhs[a] += c` for `np.add.at`, which drops every repeat of an agent, and
+  the registered stage returned under the new name, which only the memory test catches.
+- **Hostile graphs:** on seven (one agent; nothing shared; an agent cut off; a NaN, a huge or a missing station; a
+  pair with no stations) it does exactly what `offsets_global` does. In five of them that is NaN offsets, four with a
+  warning, and the missing station raises a bare KeyError, where rule 4 asks for a refusal with a message. That gap
+  is the registered stage's too; graphs built by `graph` hold only placed agents, so the grid never met it. Closing
+  it in both stages is separate work.
+- **Measured gain** (`offsets_gain.py`, `offsets_gain.out`, one thread, sync's frames): 4.0 to 4.7 times faster and
+  6.5 to 7.8 times less peak traced memory in all nine cases (150, 450 and 1350 agents; seeds 9300 to 9302). At 1350
+  agents: 0.72-0.73 s and 222-237 MiB against 0.17-0.18 s and 31 MiB. The largest gap between the two was 2.2e-14.
+  It keeps its place by that gain, as a second implementation.

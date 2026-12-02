@@ -27,8 +27,8 @@ OFFSETS = {"tree": st.offsets_tree, "global": st.offsets_global}
 # The offsets port (spec 2026-12-02-maps-stage-contracts.md): each stage's declared edges ("tree": the tree's edges;
 # "shared": every pair sharing a station) and the frames it takes, as (rotations, scales) names, None for any.
 # tree_refit is an implementation of the port but in no fit until a pre-registration uses it.
-OFFSET_EDGES = {"tree": "tree", "tree_refit": "tree", "global": "shared"}
-OFFSET_RANGE = {"tree": {("tree", "tree")}, "tree_refit": None, "global": None}
+OFFSET_EDGES = {"tree": "tree", "tree_refit": "tree", "global": "shared", "global_pairs": "shared"}
+OFFSET_RANGE = {"tree": {("tree", "tree")}, "tree_refit": None, "global": None, "global_pairs": None}
 
 # The registered A4 (sheaf, log, tree) lies outside offsets_tree's range. It keeps its registered arithmetic,
 # unchecked, so its rows still reproduce; it is the only fit allowed here (the spec above, test_maps_ports.py).

@@ -1,0 +1,9 @@
+agents 150 seed 9300: time     9.8 ->    2.1 ms ( 4.7x), peak    3.3 ->   0.4 MiB ( 7.8x), largest gap 3.8e-15
+agents 150 seed 9301: time     8.7 ->    1.9 ms ( 4.6x), peak    2.6 ->   0.4 MiB ( 6.6x), largest gap 1.0e-15
+agents 150 seed 9302: time     8.6 ->    2.0 ms ( 4.3x), peak    2.8 ->   0.4 MiB ( 6.5x), largest gap 8.9e-16
+agents 450 seed 9300: time    81.4 ->   19.2 ms ( 4.2x), peak   26.0 ->   3.5 MiB ( 7.5x), largest gap 2.0e-15
+agents 450 seed 9301: time    74.4 ->   18.4 ms ( 4.0x), peak   23.7 ->   3.4 MiB ( 7.0x), largest gap 2.4e-15
+agents 450 seed 9302: time    76.4 ->   18.3 ms ( 4.2x), peak   25.3 ->   3.6 MiB ( 7.1x), largest gap 4.7e-15
+agents 1350 seed 9300: time   732.9 ->  177.0 ms ( 4.1x), peak  236.8 ->  30.5 MiB ( 7.8x), largest gap 1.5e-14
+agents 1350 seed 9301: time   715.1 ->  174.1 ms ( 4.1x), peak  222.3 ->  30.8 MiB ( 7.2x), largest gap 3.7e-15
+agents 1350 seed 9302: time   725.2 ->  181.7 ms ( 4.0x), peak  222.4 ->  31.3 MiB ( 7.1x), largest gap 2.2e-14

@@ -241,6 +241,25 @@ def offsets_global(g: Graph, z: Any) -> np.ndarray:
     return _anchored_solve(n, g.anchor, rows, cols, vals, rhs)
 
 
+def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
+    """offsets_global's normal equations summed per pair, not per shared station: a pair sharing k stations adds k to
+    the Laplacian and z_b sum p_b - z_a sum p_a to the right-hand side. The same matrix, built in arrays the size of
+    the pairs; the right-hand side sums in another order, so it agrees to rounding, not bit for bit. A second
+    implementation of the offsets port (fits.OFFSET_EDGES); nothing registered uses it."""
+    z = _frames(g, z)
+    n, m = len(g.agents), len(g.shared)
+    a = np.fromiter((i for i, _, _ in g.shared), dtype=np.intp, count=m)
+    b = np.fromiter((j for _, j, _ in g.shared), dtype=np.intp, count=m)
+    k = np.fromiter((len(stations) for _, _, stations in g.shared), dtype=float, count=m)
+    c = np.fromiter((z[j] * sum(g.maps[j][s] for s in stations) - z[i] * sum(g.maps[i][s] for s in stations)
+                     for i, j, stations in g.shared), dtype=complex, count=m)
+    rhs = np.zeros(n, dtype=complex)
+    np.add.at(rhs, a, c)
+    np.add.at(rhs, b, -c)
+    rows, cols = np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a])
+    return _anchored_solve(n, g.anchor, rows, cols, np.concatenate([k, k, -k, -k]), rhs)
+
+
 def offsets_global_dense(g: Graph, z: Any) -> np.ndarray:
     """The development scripts' dense solve of the same system, one row per shared station. Check-only."""
     z = _frames(g, z)
