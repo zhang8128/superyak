@@ -123,6 +123,20 @@ def test_each_inner_station_steps_to_at_least_branching_stations(branching):
     assert any(len(table["states"][name]["options"]) == branching for name in inner)
 
 
+def test_branching_is_a_floor_because_the_ways_in_rule_adds_steps_above_it():
+    """Rio Grande's follow-up 1 (f19dafa4). Two ways into each of a layer's `width` stations force at least 2 x width
+    steps into it, so at branching 1 the mean step count to the next layer is at least 2 (measured 2.07 at depth 6,
+    width 8, seeds 0-19)."""
+    table = world.graph_world(seed=4, depth=6, width=8, branching=1, arrivals=2, round_trips=0.0)
+    to_next = []
+    for name, entry in table["states"].items():
+        if name.startswith("L") and not name.startswith("L6-"):
+            following = f"L{int(name[1:name.index('-')]) + 1}-"
+            to_next.append(sum(1 for nxt, _v, _c in entry["step"].values() if nxt.startswith(following)))
+    assert len(to_next) == 5 * 8 and min(to_next) >= 1
+    assert max(to_next) > 1 and sum(to_next) >= 2 * 8 * 5
+
+
 def test_a_round_trip_share_of_one_half_gives_about_half_the_inner_stations_one():
     table = world.graph_world(seed=5, depth=10, width=20, branching=3, arrivals=2, round_trips=0.5)
     inner = [name for name in table["states"] if not name.startswith(("R-", "L10-"))]

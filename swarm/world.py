@@ -1,9 +1,11 @@
 """The world module: a planted graph world, written as a `swarm.ports` world table.
 
 Test 4's worlds are chains (600 of 800 have one route to arrival), so they can't test routing or independence. This
-world has many routes: a start station S fans out to every station of layer 1, each station steps to `branching`
-stations of the next layer, and every station from layer 2 on has at least two ways in, so every arrival has at least
-two routes. Steps cost 1 to 9. A share `round_trips` of stations get a side station that only leads back.
+world has many routes: a start station S fans out to every station of layer 1, each station steps to at least
+`branching` stations of the next layer, and every station from layer 2 on has at least two ways in, so every arrival
+has at least two routes. `branching` is a floor, not the count: the ways-in rule adds steps, so the mean step count to
+the next layer is at least 2 (measured at depth 6, width 8, seeds 0-19: 2.07, 2.50, 3.16 and 5.00 for branching 1, 2,
+3 and 5). Steps cost 1 to 9. A share `round_trips` of stations get a side station that only leads back.
 
 Every draw is a sha256 of the seed and a key, so a world is the same on any machine and any Python version.
 """
