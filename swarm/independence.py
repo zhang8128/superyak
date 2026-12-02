@@ -2,6 +2,7 @@
 
     python -m swarm.independence run OUT_DIR [--prediction b|forced]          (on the Pi: the registered N)
     python -m swarm.independence analyze ROWS.jsonl [--prediction b|forced] [--json REPORT.json]
+    python -m swarm.independence secondary OUT_DIR [--prediction b|forced]   (reported, not decided on)
 
 Each grid's settings are swarm/preregistered/<prediction>.json, which a test holds to its registered text:
 - (b): docs/superpowers/specs/2026-12-02-swarm-preregistration.md (3897289c). Rule `witnesses`, against walks and
@@ -47,6 +48,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from swarm import score
 from swarm.ports import PortError, _is_text, _is_whole, read_jsonl
 from swarm.watchdog import MB, run_watched
 
@@ -340,6 +342,71 @@ def run_grid(settings: dict, out_dir: str | Path, *, python: str | None = None) 
     return rows
 
 
+# --- the secondary measures (reported, not decided on) ---------------------------------------------------------------
+
+def secondary(out_dir: str | Path, settings: dict) -> list[dict]:
+    """Per cell, the mean over its kept runs of each run's own value: every score counter's bias and exact share (from
+    the run's summary); the share of its scored steps where the rule counts above the truth (from its errors); and the
+    rule's bias less the first comparison counter's, with the share of that counter's undercount it closes when that
+    counter undercounts. Fixed before the forced grid ran (its registration's "Secondary")."""
+    out = Path(out_dir)
+    rule, first = settings["rule"], settings["counters"][0]
+    report = []
+    for cell, rows in check_rows(list(read_jsonl(out / "rows.jsonl")), settings).items():
+        runs = []
+        for row in rows:
+            if row["excluded"] is not None:
+                continue
+            folder = out / "runs" / _run_name(cell, row["run"]) / "out"
+            try:
+                summary = next(read_jsonl(folder / "summary.jsonl"))
+                errors = list(read_jsonl(folder / "errors.jsonl"))
+            except (OSError, StopIteration) as error:
+                raise PortError(f"{folder}: no summary.jsonl or errors.jsonl to read ({error})") from error
+            if not errors:
+                raise PortError(f"{folder}: a kept run with no scored steps")
+            if summary["steps"] != len(errors):
+                raise PortError(f"{folder}: the summary counts {summary['steps']} steps but errors.jsonl holds "
+                                f"{len(errors)}")
+            runs.append((summary, sum(row["errors"][rule] > 0 for row in errors) / len(errors)))
+        n = len(runs)
+        result = {"branching": cell[0], "copy_rate": cell[1], "n": n, "steps": None, "counters": None, "above": None,
+                  "closes": None, "closes_share": None}
+        if n:
+            def mean(values: list[float]) -> float:
+                return sum(values) / n
+            counters = {name: {"bias": mean([summary[name]["bias"] for summary, _ in runs]),
+                               "exact": mean([summary[name]["exact"] for summary, _ in runs])}
+                        for name in score.COUNTERS}
+            closes = counters[rule]["bias"] - counters[first]["bias"]
+            result.update(steps=mean([summary["steps"] for summary, _ in runs]), counters=counters,
+                          above=mean([above for _, above in runs]), closes=closes,
+                          closes_share=closes / -counters[first]["bias"] if counters[first]["bias"] < 0 else None)
+        report.append(result)
+    return report
+
+
+def format_secondary(cells: list[dict], settings: dict) -> str:
+    """The secondary measures as text, one line per cell."""
+    rule, first = settings["rule"], settings["counters"][0]
+    lines = [f"Secondary measures ({settings['prediction']}), reported and not decided on. Per cell, the mean over its "
+             "kept runs of each run's value: each counter's bias (its count less the truth) and exact share; the share "
+             f"of scored steps where {rule} counts above the truth; {rule} less {first}, and the share of {first}'s "
+             "undercount that closes."]
+    for cell in cells:
+        where = f"branching {cell['branching']} c {cell['copy_rate']} (n {cell['n']}"
+        if not cell["n"]:
+            lines.append(f"{where}): no kept runs")
+            continue
+        bias = ", ".join(f"{name} {c['bias']:+.3f}" for name, c in cell["counters"].items())
+        exact = ", ".join(f"{name} {c['exact']:.3f}" for name, c in cell["counters"].items())
+        share = "n/a (no undercount)" if cell["closes_share"] is None else f"{cell['closes_share']:.3f}"
+        lines.append(f"{where}, steps {cell['steps']:.1f}): bias {bias} | exact {exact} | {rule} above the truth on "
+                     f"{cell['above']:.3f} of steps | {rule} - {first} {cell['closes']:+.3f}, closing {share} of "
+                     f"{first}'s undercount")
+    return "\n".join(lines)
+
+
 def _interval(pair: list[float]) -> str:
     return f"{pair[0]:+.4f} to {pair[1]:+.4f}"
 
@@ -379,13 +446,21 @@ def main(argv: list[str]) -> int:
     analyze_command.add_argument("--json", default=None, help="also write the report here as JSON")
     run_command = commands.add_parser("run", help="run the registered grid, one row per run (resumable)")
     run_command.add_argument("out_dir", help="where the rows, the runs and run.json go")
-    for command in (analyze_command, run_command):
+    secondary_command = commands.add_parser("secondary", help="the secondary measures of a finished grid")
+    secondary_command.add_argument("out_dir", help="the grid's folder: rows.jsonl and the runs' kept files")
+    for command in (analyze_command, run_command, secondary_command):
         command.add_argument("--prediction", default="b", help="which registration: b (the default) or forced")
     args = parser.parse_args(argv)
     try:
         settings = load_settings(args.prediction)
     except PortError as error:
         parser.error(str(error))
+    if args.command == "secondary":
+        try:
+            print(format_secondary(secondary(args.out_dir, settings), settings))
+        except PortError as error:
+            parser.error(str(error))
+        return 0
     if args.command == "run":
         try:
             rows = run_grid(settings, args.out_dir)

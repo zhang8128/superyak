@@ -594,3 +594,118 @@ def test_the_code_record_names_the_commit_and_whether_the_folder_has_changes(tmp
     outside = tmp_path / "outside"
     outside.mkdir()
     assert ind._code(outside) == {"commit": "unknown", "dirty": True}
+
+
+# --- the secondary measures (reported, not decided on) -----------------------------------------------------------
+
+def write_run(out, cell, number, errors):
+    """A kept run's files as the grid leaves them: errors.jsonl, and summary.jsonl made from it by the score module."""
+    from swarm import score
+    rows = [{"step": ["s", str(i)], "truth": 5, "errors": {name: values[i] for name, values in errors.items()}}
+            for i in range(len(errors["forced"]))]
+    folder = out / "runs" / ind._run_name(cell, number) / "out"
+    folder.mkdir(parents=True)
+    (folder / "errors.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    (folder / "summary.jsonl").write_text(json.dumps(score.summarize(rows)) + "\n", encoding="utf-8")
+
+
+SMALL = {**FORCED, "branching": [2], "copy_rates": [0.5], "runs": 3}
+
+
+def small_grid(tmp_path):
+    out = tmp_path / "grid"
+    write_run(out, (2, 0.5), 0, {"walks": [0, 2, 1, 0], "routes": [-3, -1, -2, -4], "witnesses": [-2, -1, -3, -2],
+                                 "forced": [1, 0, -2, 0]})
+    write_run(out, (2, 0.5), 1, {"walks": [5, 3], "routes": [-1, -1], "witnesses": [-4, -2], "forced": [-1, -1]})
+    mae = {"witnesses": 1.0, "routes": 1.0, "forced": 1.0}
+    rows = [{"branching": 2, "copy_rate": 0.5, "run": 0, "excluded": None, "mae": mae},
+            {"branching": 2, "copy_rate": 0.5, "run": 1, "excluded": None, "mae": mae},
+            {"branching": 2, "copy_rate": 0.5, "run": 2, "excluded": "killed by the watchdog for time", "mae": None}]
+    (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return out
+
+
+def test_secondary_measures_are_each_cells_mean_of_its_kept_runs_values(tmp_path):
+    # Run 0: bias walks 0.75, routes -2.5, witnesses -2, forced -0.25; exact walks and forced 0.5; forced above on 1/4.
+    # Run 1: bias walks 4, routes -1, witnesses -3, forced -1; nothing exact; forced above on none. Run 2 is excluded.
+    [cell] = ind.secondary(small_grid(tmp_path), SMALL)
+    assert (cell["branching"], cell["copy_rate"], cell["n"], cell["steps"]) == (2, 0.5, 2, 3.0)
+    assert {name: c["bias"] for name, c in cell["counters"].items()} == {
+        "walks": 2.375, "routes": -1.75, "witnesses": -2.5, "forced": -0.625}
+    assert {name: c["exact"] for name, c in cell["counters"].items()} == {
+        "walks": 0.25, "routes": 0.0, "witnesses": 0.0, "forced": 0.25}
+    assert cell["above"] == 0.125
+    assert (cell["closes"], cell["closes_share"]) == (1.875, 0.75)  # -0.625 - (-2.5), over the rule's 2.5
+
+
+def test_secondary_measures_print_one_line_per_cell(tmp_path):
+    text = ind.format_secondary(ind.secondary(small_grid(tmp_path), SMALL), SMALL)
+    assert text.splitlines()[1] == (
+        "branching 2 c 0.5 (n 2, steps 3.0): bias walks +2.375, routes -1.750, witnesses -2.500, forced -0.625 | "
+        "exact walks 0.250, routes 0.000, witnesses 0.000, forced 0.250 | forced above the truth on 0.125 of steps | "
+        "forced - witnesses +1.875, closing 0.750 of witnesses's undercount")
+    assert text.startswith("Secondary measures (forced), reported and not decided on.")
+
+
+@pytest.mark.parametrize("witnesses", [1, 0])
+def test_where_the_first_counter_does_not_undercount_no_share_closed_is_claimed(tmp_path, witnesses):
+    out = tmp_path / "grid"
+    write_run(out, (2, 0.5), 0, {"walks": [1], "routes": [0], "witnesses": [witnesses], "forced": [2]})
+    row = {"branching": 2, "copy_rate": 0.5, "run": 0, "excluded": None,
+           "mae": {"witnesses": float(witnesses), "routes": 0.0, "forced": 2.0}}
+    (out / "rows.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+    [cell] = ind.secondary(out, {**SMALL, "runs": 1})
+    assert (cell["closes"], cell["closes_share"]) == (2.0 - witnesses, None)
+    assert f"forced - witnesses +{2 - witnesses:.3f}, closing n/a (no undercount)" in ind.format_secondary([cell],
+                                                                                                         SMALL)
+
+
+def test_a_cell_with_every_run_excluded_has_no_secondary_measures(tmp_path):
+    out = tmp_path / "grid"
+    out.mkdir()
+    row = {"branching": 2, "copy_rate": 0.5, "run": 0, "excluded": "no scored steps", "mae": None}
+    (out / "rows.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+    [cell] = ind.secondary(out, {**SMALL, "runs": 1})
+    assert cell == {"branching": 2, "copy_rate": 0.5, "n": 0, "steps": None, "counters": None, "above": None,
+                    "closes": None, "closes_share": None}
+    assert ind.format_secondary([cell], SMALL).splitlines()[1] == "branching 2 c 0.5 (n 0): no kept runs"
+
+
+def test_a_kept_run_whose_files_are_missing_or_disagree_is_refused(tmp_path):
+    out = small_grid(tmp_path)
+    errors = out / "runs" / "b2-c0.5-run1" / "out" / "errors.jsonl"
+    errors.write_text(errors.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    with pytest.raises(ports.PortError, match="b2-c0.5-run1/out: the summary counts 2 steps but errors.jsonl holds 1"):
+        ind.secondary(out, SMALL)
+    errors.write_text("", encoding="utf-8")
+    with pytest.raises(ports.PortError, match="b2-c0.5-run1/out: a kept run with no scored steps"):
+        ind.secondary(out, SMALL)
+    errors.unlink()
+    with pytest.raises(ports.PortError, match="b2-c0.5-run1/out: no summary.jsonl or errors.jsonl to read"):
+        ind.secondary(out, SMALL)
+    (out / "runs" / "b2-c0.5-run0" / "out" / "summary.jsonl").write_text("", encoding="utf-8")
+    with pytest.raises(ports.PortError, match="b2-c0.5-run0/out: no summary.jsonl or errors.jsonl to read"):
+        ind.secondary(out, SMALL)
+
+
+def test_secondary_measures_of_a_real_forced_grid_are_its_own_files_numbers(tmp_path):
+    tiny = {**FORCED, **{key: TINY[key] for key in ("branching", "copy_rates", "runs", "swarm", "watchdog")}}
+    out = tmp_path / "grid"
+    ind.run_grid(tiny, out)
+    for cell in ind.secondary(out, tiny):
+        folder = out / "runs" / ind._run_name((cell["branching"], cell["copy_rate"]), 0) / "out"
+        summary = next(ports.read_jsonl(folder / "summary.jsonl"))
+        errors = list(ports.read_jsonl(folder / "errors.jsonl"))
+        assert cell["n"] == 1 and cell["steps"] == summary["steps"] == len(errors) > 0
+        assert all(cell["counters"][name]["bias"] == summary[name]["bias"] for name in ("walks", "routes",
+                                                                                         "witnesses", "forced"))
+        assert cell["above"] == sum(row["errors"]["forced"] > 0 for row in errors) / len(errors)
+
+
+def test_the_secondary_command_prints_the_measures(tmp_path, capsys):
+    out = small_grid(tmp_path)
+    (tmp_path / "small.json").write_text(json.dumps({**SMALL, "prediction": "small"}), encoding="utf-8")
+    import unittest.mock
+    with unittest.mock.patch.object(ind, "PREREGISTERED", tmp_path):
+        assert ind.main(["secondary", str(out), "--prediction", "small"]) == 0
+    assert "forced above the truth on 0.125 of steps" in capsys.readouterr().out
