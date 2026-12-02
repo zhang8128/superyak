@@ -82,6 +82,8 @@ run; it reads its settings from a JSON block it shares with this file's grid, an
 
 ## (c) Cost: pre-registered later
 
+Amended: (c) is decided by construction, not run. See Amendment 1 below.
+
 (c) waits on the glue module over `sheaf_core.py` reaching main. Its instance sizes, its cost unit (CPU seconds and
 peak bytes from `wait4`, per stage, as `swarm.bench` measures them) and its equality check against `plain_count` are
 pre-registered in their own commit once the glue module exists, before any (c) run.
@@ -137,3 +139,39 @@ after seeing data. It checked the intersection-union reading and the indexes 7 a
 notes, applied at registration as it resolved them:
 - an incomplete cell is resampled at its own size n (the standard bootstrap);
 - "1 - 0.05/32" is the interval's coverage. One side is read, so each failure test's error is 0.05/64.
+
+## Amendment 1 (2026-12-02): (c) is decided by construction, not run
+
+**What changed.** (c) is no longer pre-registered for a later run, and no glue module is built over this swarm.
+
+**Why.** The glue design (`2026-12-02-swarm-glue-design.md`, draft 1 at `16fa0c28`, after a fresh reviewer approved
+draft 0 with changes) rests on two things, which aren't the same kind of evidence:
+- **No constraint links two agents: an argument from the mechanism, my judgement.** It was read against
+  `swarm/agents.py` by two fresh readers and not refuted. It was not checked by building and running a glue module.
+  In the stand-in swarm, every constraint on an agent's copy story is decided by
+  data alone: its own walk, the order of what it was shown, and those walks. A `whole` copier replays the first
+  shown walk that arrived; a `partial` copier copies one segment, once, from one shown arrived walk; a source is an
+  earlier walk. So each constraint narrows one agent's stalk, and no edge between two agents can fail. A set-valued
+  sheaf of explanations therefore has a section count equal to the product of its stalk sizes.
+- **Both counters enumerate: measured.** `count_sections` counts sections one at a time, with no factoring over
+  disconnected parts. With no edges and two elements per stalk, it returned 2^18 in 0.17 s and refused from 2^19 at
+  its 1,000,000-step budget. `plain_count` is an `itertools.product` enumeration. Test 6 shows the two tie on 500
+  instances of identity data.
+
+So at equal answers both cost at least the number of sections, and the product is arithmetic. (c) as worded ("past
+some number of agents it is cheaper") could at best tie `plain_count`, and would lose to the product. It is written
+down as a tie by construction, as (a) was. The sheaf's door in a swarm is a world where agents report their walks in
+their own terms, so that reports can disagree around a loop. That is a later spec.
+
+**Seen before this.** No run of (c) was made. The checks above are:
+- the sheaf core's cost on synthetic sheaves;
+- counts from walks and exposure only, with labels never read, on world seeds 200 to 204 and swarm seeds 1200 to
+  1204, outside (b)'s.
+
+**Review.** A fresh reader read this amendment, uncommitted, with the glue design's argument at `16fa0c28`. Verdict:
+APPROVE WITH CHANGES.
+- It traced the three ways two agents could be coupled: what each is shown, the arrived split, and the finder
+  chain. None is an edge.
+- It reran `count_sections`: 2^18 in 0.177 s; 2^19 refused.
+- It found the diff adds only the pointer and this section.
+- Required, and taken: "found" stated the argument as settled fact, so the hedge now travels with it.
