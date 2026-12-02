@@ -14,6 +14,7 @@ RESEARCH_POC_ARGS ?=
 RESEARCH_POC_PYTHON ?= $(CURDIR)/engram/.venv/bin/python
 RESEARCH_TASK_ARGS ?= --help
 RESEARCH_TASK_PYTHON ?= $(CURDIR)/engram/.venv/bin/python
+SWARM_PYTHON ?= $(RESEARCH_TASK_PYTHON)
 LEAD_PROBE_ARGS ?= --help
 ATLAS_PYTHON ?= $(CURDIR)/atlas/.venv/bin/python
 ATLAS_PROJECT ?= $(CURDIR)/.engram/atlas/project
@@ -83,7 +84,7 @@ TUNING_EXTRA ?= train
 
 PEER_BUNDLE ?= $(CURDIR)/superyak-peer-source.tar.gz
 
-.PHONY: merge-sitting imprint-plan imprint-read imprint-send imprint-status imprint-withdraw imprint-shorten imprint-verify station-imprints station-imprint-admit station-imprint-use station-imprint-use-run station-imprint-delete dock kick install-hooks station-share-link station-pending station-approve station-deny station-rooms station-trust-list station-trust-grant station-pair-trusted station-bridge station-unbridge station-add-ship station-open-room station-moderate station-unmoderate station-backup station-restore-test station-restore-reconcile station-journal station-carry-nonces station-alerts station-units station-units-remove embedder-keep-loaded federation-units federation-units-remove wormhole-personas wormhole-key setup-agent check-agent setup-team check-team setup-tuning check-tuning tuning setup-peer check-peer home home-demo peer-bundle help setup setup-engram setup-lighthouse setup-atlas check check-engram check-lighthouse check-atlas check-integration check-research-tasks atlas atlas-demo chat serve sessions adna status stampede-config stampede-plan stampede-deploy stampede-simulate stampede research-poc research-task lead-probe station-lessons-room station-lessons-add lessons-room lessons-where lessons-ship lessons-check lessons-lay lessons-list lessons-own-shown lesson-receipts lesson-segments lessons-units lessons-units-remove lessons-prompt-near lessons-timing lesson-repeat lesson-repeats join-machine-plan mutants lesson-outcome lesson-outcomes
+.PHONY: merge-sitting imprint-plan imprint-read imprint-send imprint-status imprint-withdraw imprint-shorten imprint-verify station-imprints station-imprint-admit station-imprint-use station-imprint-use-run station-imprint-delete dock kick install-hooks station-share-link station-pending station-approve station-deny station-rooms station-trust-list station-trust-grant station-pair-trusted station-bridge station-unbridge station-add-ship station-open-room station-moderate station-unmoderate station-backup station-restore-test station-restore-reconcile station-journal station-carry-nonces station-alerts station-units station-units-remove embedder-keep-loaded federation-units federation-units-remove wormhole-personas wormhole-key setup-agent check-agent setup-team check-team setup-tuning check-tuning tuning setup-peer check-peer home home-demo peer-bundle help setup setup-engram setup-lighthouse setup-atlas check check-engram check-lighthouse check-atlas check-integration check-research-tasks check-swarm atlas atlas-demo chat serve sessions adna status stampede-config stampede-plan stampede-deploy stampede-simulate stampede research-poc research-task lead-probe station-lessons-room station-lessons-add lessons-room lessons-where lessons-ship lessons-check lessons-lay lessons-list lessons-own-shown lesson-receipts lesson-segments lessons-units lessons-units-remove lessons-prompt-near lessons-timing lesson-repeat lesson-repeats join-machine-plan mutants lesson-outcome lesson-outcomes
 
 help:
 	@echo "make setup-tuning / check-tuning  Install/check clinical and biotech LoRA tools"
@@ -168,7 +169,7 @@ setup-lighthouse:
 	cd lighthouse && pnpm install --frozen-lockfile
 	cd lighthouse && pnpm build
 
-check: check-engram check-lighthouse check-atlas check-integration check-research-tasks check-peer check-tuning check-team check-agent
+check: check-engram check-lighthouse check-atlas check-integration check-research-tasks check-swarm check-peer check-tuning check-team check-agent
 
 check-engram:
 	cd engram && LIGHTHOUSE_REPO="$(CURDIR)/lighthouse" uv run --locked --extra dev python -m pytest -q -ra --tb=short
@@ -178,6 +179,13 @@ check-atlas:
 
 check-research-tasks:
 	"$(RESEARCH_TASK_PYTHON)" -m pytest tests/research_tasks -q -ra --tb=short
+
+# The swarm modules (docs/superpowers/specs/2026-12-01-swarm-modules-design.md): the suite, then the tiny pipeline
+# (3 agents, 1 world) end to end under the memory watchdog. Its few KB of output stay in a fresh mktemp directory.
+check-swarm:
+	PYTHONDONTWRITEBYTECODE=1 "$(SWARM_PYTHON)" -m pytest tests/swarm -q -ra --tb=short -p no:cacheprovider
+	out=$$(mktemp -d) && "$(SWARM_PYTHON)" -m swarm.watchdog --limit-mb 2048 --timeout 60 -- \
+		"$(SWARM_PYTHON)" -m swarm.run swarm/pipelines/tiny.json "$$out/run"
 
 check-lighthouse:
 	cd lighthouse && pnpm check && pnpm proof && pnpm recall:proof

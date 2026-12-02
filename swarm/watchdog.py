@@ -125,7 +125,8 @@ def main(argv: list[str]) -> int:
     except OSError as error:
         print(f"swarm.watchdog: cannot run {command[0]}: {error}", file=sys.stderr)
         return 127
-    print(f"swarm.watchdog: peak resident memory {result.peak_bytes / MB:.0f} MB, {result.seconds:.1f} s",
+    # polled, so a run shorter than a poll or two reads low; the child's true peak needs wait4's ru_maxrss
+    print(f"swarm.watchdog: polled peak resident memory {result.peak_bytes / MB:.0f} MB, {result.seconds:.1f} s",
           file=sys.stderr)
     if result.killed == "memory":
         print(f"swarm.watchdog: killed: resident memory over {args.limit_mb} MB", file=sys.stderr)
