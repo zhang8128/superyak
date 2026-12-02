@@ -53,3 +53,39 @@ It also records Spearman's rank correlation between the count and w over each ca
    as uneven as the partner counts.
 5. **Rule for keeping a structure:** C (or B) earns a stage of its own only if its error is below A's by at least 5%
    in at least 10 of 12 cases. Otherwise the difference is written down as a tie.
+
+## Results (written after the run)
+
+`weights_dev.py` wrote `weights_dev.jsonl` (12 rows) on one thread on the Mac, in 121 s with a peak of 490 MB.
+**Control:** unweighted, the script's rotations and scales equal the registered stages exactly (gap 0) in 12 of 12.
+Errors below are each arm's over A's, all pairs unweighted.
+
+| arm | what | error / A's, over 12 cases |
+|---|---|---|
+| B | all pairs, weighted by shared stations | 0.795 to 0.942 |
+| C | all pairs, weighted by w | 0.664 to 0.904 |
+| D | the count cap, k = 20 | 0.733 to 1.028 |
+| E | the cap by w, k = 20 | 0.658 to 0.939 |
+
+**The predictions:**
+1. **Held: the accuracy belongs to the weights.** C's error was at most D's in 10 of 12 cases. The two exceptions
+   were seed 9322 at 1350 agents, by 1.8% and 2.2%.
+2. **Held.** C's error was below B's in 12 of 12 (the spread beats the count), and B's below A's in 12 of 12.
+3. **Half held.** The count and w rank the pairs alike (Spearman's 0.907 to 0.919, 12 of 12), but **the "so" was
+   wrong**. E was within 5% of D in only 6 of 12, and E's error was below D's in all 12 (0.898 to 0.995 of it). Ranked
+   over all pairs, the two orders agree. Each agent's top 20 is a different question, and there w chose better.
+4. **Held.** With either weighting, every F case was still refused (24 of 24: 6 cases, k = 5 and 10, two
+   weightings), and so was the unweighted control (12 of 12). Weighting made the partner sums more uneven, not less.
+   The largest over the smallest at k = 5 was 5.0 to 8.4 unweighted, 24.7 to 54.2 by count, and 84.4 to 446.8 by w.
+5. **C passes the rule:** its error was at least 5% below A's in 12 of 12 (the smallest gain 9.6%). B passes too (12
+   of 12), but C beat B in every case. So the weight w keeps its place, on development seeds only.
+
+**Not predicted: C and E are close.** Weighting every pair by w and capping by w without weights: neither won
+consistently. C had the smaller error in 5 of the 12 cases and E in 7 (E 0.658 to 0.939 of A, C 0.664 to 0.904). The
+cap by w keeps 0.7% to 7.6% more pairs than the count cap, which took the three stages 4x faster at 1350 agents in
+the partners run. So it should keep most of that speed, but this run timed nothing. Neither weighting fixes the
+refusals at k = 5 and 10.
+
+**Next:** a confirmatory run on fresh seeds, pre-registered before it runs, of A against C, E and the two together
+(cap by w and weight by w). After that, w becomes a stage only through test-first work. It changes the answer, so it
+would be a new fit beside sync, not a second implementation of sync's stages.
