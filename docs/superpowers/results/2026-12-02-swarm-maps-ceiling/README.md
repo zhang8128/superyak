@@ -81,4 +81,30 @@ What it says (my judgement):
 - The solver that earns it is plain least squares. `sheaf_core`'s exact H0 can't produce it. The kernel keeps a
   place as the coboundary's builder and the exact-gluing check; it does not glue noisy maps.
 - Anchored least squares shrinks other frames' scales toward the zero-scale gauge, which may be why it loses at
-  higher noise in one seed. Untested.
+  higher noise in one seed. Untested when written; tested in the next section.
+
+## The shrink guess, tested (`shrink.py`, `shrink.txt`)
+
+This is a diagnosis on the same seeds and world as `glue.py`, not a registration. All fits use the agents the chain
+places. A second global fit, `eig`, has no anchor: it eliminates the offsets and takes the smallest eigenvector of the
+scales' quadratic form, with the scales normalized so the zero-scale gauge is excluded. Scale ratio = fitted scale
+over true scale after the best similarity to the truth, as a geometric mean over agents 1 hop from the anchor and
+over agents 3 or more hops away.
+
+- **Control:** at noise 0, every ratio is 1.000 and every error is below 1e-11.
+- **The guess holds at noise 1e-2.** Anchored least squares shrinks far agents and inflates near ones. Ratios
+  (1 hop, 3+ hops): 1.33 and 0.15; 1.76 and 0.28; 1.12 and 0.88. At 1e-3 the gradient is small (1.06 and 0.97;
+  1.06 and 0.98; 1.00 and 1.00), and at 1e-4 it is absent.
+- **At noise 1e-3, the anchor-free fit beats chaining in all three seeds:** 13, 1.7 and 5.1 times lower error. That
+  includes seed 3201, where anchored least squares lost to the chain. Against anchored least squares, it is 2.0 and
+  2.4 times lower in two seeds, and 1.14 times higher in the third. Its scale ratios are within 2% of 1.
+- **At noise 1e-2, the anchor-free fit is the worst of the three in every seed** (0.236, 0.390, 0.177 against the
+  chain's 0.227, 0.179, 0.091). Its scales collapse too (as low as 0.009 in seed 3201).
+
+What it says (my judgement):
+- Both global fits minimize residuals measured in the glued frame, so shrinking scales buys a smaller residual. The
+  anchor puts that shrink on far agents; normalizing the scales moves it but doesn't remove it at high noise. The
+  chain fits each pair's scale on its own, so it has no such trade.
+- So "all overlaps at once" gains up to noise 1e-3 with the right gauge, and at 1e-2 neither linear global fit is
+  safe. A fit whose residual can't shrink with scale is the next candidate, untested.
+- A design that adopts `eig` or any later fit must register on fresh seeds. These seeds now hold the fits' choice.
