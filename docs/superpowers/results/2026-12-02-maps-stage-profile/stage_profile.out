@@ -1,40 +1,40 @@
 agents 50: placed 50, pairs 185, shared pairs 202, shared stations 1479
-   setup (world + graph)          6.78 ms      0.14 MiB
+   setup (world + graph)          6.66 ms      0.14 MiB
    rotations_tree                 0.01 ms      0.00 MiB
    rotations_sheaf                0.40 ms      0.08 MiB
    scales_tree                    0.00 ms      0.00 MiB
    scales_log                     0.27 ms      0.04 MiB
    offsets_tree                   0.03 ms      0.00 MiB
-   offsets_tree_refit             0.18 ms      0.01 MiB
-   offsets_global                 1.23 ms      0.33 MiB
-   error                          0.21 ms      0.11 MiB
+   offsets_tree_refit             0.19 ms      0.01 MiB
+   offsets_global                 1.22 ms      0.33 MiB
+   error                          0.22 ms      0.11 MiB
 agents 150: placed 150, pairs 1432, shared pairs 1632, shared stations 12410
-   setup (world + graph)         26.29 ms      0.70 MiB
+   setup (world + graph)         26.44 ms      0.70 MiB
    rotations_tree                 0.01 ms      0.00 MiB
-   rotations_sheaf                4.05 ms      0.69 MiB
+   rotations_sheaf                4.00 ms      0.69 MiB
    scales_tree                    0.01 ms      0.00 MiB
-   scales_log                     1.42 ms      0.29 MiB
+   scales_log                     1.34 ms      0.29 MiB
    offsets_tree                   0.08 ms      0.01 MiB
-   offsets_tree_refit             0.57 ms      0.01 MiB
-   offsets_global                 9.68 ms      3.30 MiB
-   error                          0.23 ms      0.11 MiB
+   offsets_tree_refit             0.55 ms      0.01 MiB
+   offsets_global                 9.49 ms      3.30 MiB
+   error                          0.21 ms      0.11 MiB
 agents 450: placed 450, pairs 12152, shared pairs 13970, shared stations 97462
-   setup (world + graph)        163.56 ms      5.97 MiB
+   setup (world + graph)        162.67 ms      5.97 MiB
    rotations_tree                 0.04 ms      0.01 MiB
-   rotations_sheaf               49.55 ms      6.20 MiB
+   rotations_sheaf               56.81 ms      6.20 MiB
    scales_tree                    0.03 ms      0.00 MiB
-   scales_log                    11.60 ms      2.44 MiB
-   offsets_tree                   0.24 ms      0.02 MiB
-   offsets_tree_refit             1.60 ms      0.02 MiB
-   offsets_global                78.89 ms     26.04 MiB
-   error                          0.22 ms      0.13 MiB
+   scales_log                    11.55 ms      2.44 MiB
+   offsets_tree                   0.25 ms      0.02 MiB
+   offsets_tree_refit             1.59 ms      0.02 MiB
+   offsets_global                78.42 ms     26.04 MiB
+   error                          0.24 ms      0.13 MiB
 agents 1350: placed 1350, pairs 107258, shared pairs 123881, shared stations 864848
-   setup (world + graph)       1389.93 ms     58.29 MiB
-   rotations_tree                 0.21 ms      0.02 MiB
-   rotations_sheaf              598.16 ms     55.68 MiB
-   scales_tree                    0.16 ms      0.01 MiB
-   scales_log                   118.86 ms     22.08 MiB
-   offsets_tree                   0.80 ms      0.06 MiB
-   offsets_tree_refit             5.10 ms      0.05 MiB
-   offsets_global               732.02 ms    236.85 MiB
+   setup (world + graph)       1348.13 ms     58.29 MiB
+   rotations_tree                 0.20 ms      0.02 MiB
+   rotations_sheaf             1153.76 ms     55.68 MiB
+   scales_tree                    0.17 ms      0.01 MiB
+   scales_log                   117.33 ms     22.08 MiB
+   offsets_tree                   0.78 ms      0.06 MiB
+   offsets_tree_refit             5.09 ms      0.05 MiB
+   offsets_global               716.93 ms    236.85 MiB
    error                          0.39 ms      0.17 MiB

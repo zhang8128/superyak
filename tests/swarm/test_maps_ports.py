@@ -161,6 +161,15 @@ def test_composes_by_value_and_a4_is_the_only_registered_exception():
     assert {n for n in every if not fits.composes(n)} == set(fits.REGISTERED_EXCEPTIONS)
 
 
+def test_composes_reads_a_range_as_rotations_then_scales(monkeypatch):
+    # The registered range, ("tree", "tree"), is symmetric, so it can't show the order (Rio Grande's survivor,
+    # 915dff9f).
+    monkeypatch.setitem(fits.OFFSET_RANGE, "tree", {("sheaf", "log")})
+    monkeypatch.setitem(fits.FITS, "X", ("sheaf", "log", "tree"))
+    monkeypatch.setitem(fits.FITS, "Y", ("tree", "tree", "tree"))
+    assert fits.composes("X") is True and fits.composes("Y") is False
+
+
 def test_composes_refuses_a_name_that_is_not_a_fit():
     for bad in ("A5", "", None, 3, "x" * 100_000):
         with pytest.raises(PortError) as refused:
@@ -180,20 +189,21 @@ def test_each_fit_s_offsets_come_from_its_own_stage_and_only_a4_runs_unchecked(n
 
 
 def test_the_registered_rows_of_seed_6000_at_50_agents_reproduce():
-    """Exactly on the grid's own setup (the Pi: Linux aarch64, the stamp's versions, one thread); elsewhere to 1e-9,
-    since another BLAS sums in another order (the Mac: up to 4.1e-13 relative, on one thread too)."""
+    """Exactly on the grid's own setup (the Pi: Linux aarch64, the stamp's versions); elsewhere to 1e-9, since another
+    BLAS sums in another order (the Mac: up to 4.1e-13 relative). The thread count isn't set here: in-process,
+    drive.one_thread() comes after numpy has loaded. Rio Grande ran this test alone on the Pi with
+    OPENBLAS_NUM_THREADS at 1, 2 and 4, and it took the exact path each time (915dff9f)."""
     stamp = json.loads((ROWS.parent / "run.json").read_text())
     exact = (platform.system(), platform.machine()) == ("Linux", "aarch64") and drive.versions() == stamp["versions"]
     committed = [json.loads(line) for line in ROWS.read_text().splitlines()]
     mine = [r for r in committed if r["seed"] == 6000 and r["agents"] == 50]
     assert [r["noise"] for r in mine] == [1e-4, 1e-3, 1e-2] and len(mine[0]["errors"]) == 5
-    with drive.one_thread():
-        for row in mine:
-            got = drive.run(6000, 50, row["noise"])
-            if exact:
-                assert got == row
-            else:
-                rest = {k: v for k, v in row.items() if k != "errors"}
-                assert {k: v for k, v in got.items() if k != "errors"} == rest
-                assert got["errors"].keys() == row["errors"].keys()
-                assert all(abs(got["errors"][f] - e) <= 1e-9 * e for f, e in row["errors"].items())
+    for row in mine:
+        got = drive.run(6000, 50, row["noise"])
+        if exact:
+            assert got == row
+        else:
+            rest = {k: v for k, v in row.items() if k != "errors"}
+            assert {k: v for k, v in got.items() if k != "errors"} == rest
+            assert got["errors"].keys() == row["errors"].keys()
+            assert all(abs(got["errors"][f] - e) <= 1e-9 * e for f, e in row["errors"].items())
