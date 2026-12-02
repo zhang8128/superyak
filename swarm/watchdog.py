@@ -19,12 +19,14 @@ the group (setsid) is not seen; and SIGKILL waits for a process stuck in an unin
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import signal
 import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from swarm.ports import PortError, whole
@@ -44,17 +46,18 @@ class Watched:
     killed: str | None  # None, "memory" or "time"
     seconds: float
     child_peak_bytes: int  # exact, from wait4
+    child_cpu_seconds: float  # exact, from wait4: user plus system time, not time spent waiting
 
 
 RU_MAXRSS_UNIT = 1 if sys.platform == "darwin" else 1024  # ru_maxrss counts bytes on macOS, kilobytes on Linux
 
 
-def _reap(pid: int, flags: int) -> tuple[int, int] | None:
-    """(return code, peak resident bytes) once `pid` has ended and is reaped; None while it runs (os.WNOHANG)."""
+def _reap(pid: int, flags: int) -> tuple[int, int, float] | None:
+    """(return code, peak resident bytes, CPU seconds) once `pid` has ended and is reaped; None while it runs."""
     reaped, status, usage = os.wait4(pid, flags)
     if reaped == 0:
         return None
-    return os.waitstatus_to_exitcode(status), usage.ru_maxrss * RU_MAXRSS_UNIT
+    return os.waitstatus_to_exitcode(status), usage.ru_maxrss * RU_MAXRSS_UNIT, usage.ru_utime + usage.ru_stime
 
 
 def group_rss(pgid: int) -> int:
@@ -96,16 +99,25 @@ def _kill_group(pgid: int) -> None:
 
 
 def run_watched(argv: list[str], *, limit_bytes: int = DEFAULT_LIMIT, poll: float = 0.1,
-                timeout: float | None = None) -> Watched:
-    """Run `argv` in a group of its own; kill the group above `limit_bytes` resident or past `timeout` seconds."""
+                timeout: float | None = None, output: str | Path | None = None) -> Watched:
+    """Run `argv` in a group of its own; kill the group above `limit_bytes` resident or past `timeout` seconds.
+
+    With `output`, the command's stdout and stderr both go to that file instead of this process's own.
+    """
     _check_argv(argv)
     whole("limit_bytes", limit_bytes, 1, MAX_LIMIT)
     _number("poll", poll, MIN_POLL, MAX_POLL)
     if timeout is not None:
         _number("timeout", timeout, 0, MAX_TIMEOUT, open_low=True)
 
+    with contextlib.ExitStack() as files:
+        sink = files.enter_context(open(output, "wb")) if output is not None else None
+        return _watch(argv, limit_bytes, poll, timeout, sink)
+
+
+def _watch(argv: list[str], limit_bytes: int, poll: float, timeout: float | None, sink: Any) -> Watched:
     started = time.monotonic()
-    child = subprocess.Popen(argv, start_new_session=True)
+    child = subprocess.Popen(argv, start_new_session=True, stdout=sink, stderr=sink)
     peak, killed, ended = 0, None, None
     try:
         while (ended := _reap(child.pid, os.WNOHANG)) is None:
@@ -125,7 +137,7 @@ def run_watched(argv: list[str], *, limit_bytes: int = DEFAULT_LIMIT, poll: floa
             assert ended is not None  # a blocking wait4 returns only once the child is reaped
         # reaped here, so Popen must not wait on the pid again: by then it may be another child of this process
         child.returncode = ended[0]
-    return Watched(ended[0], peak, killed, time.monotonic() - started, ended[1])
+    return Watched(ended[0], peak, killed, time.monotonic() - started, ended[1], ended[2])
 
 
 def main(argv: list[str]) -> int:

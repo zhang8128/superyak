@@ -5,10 +5,11 @@ each stage's in-ports to files that earlier stages wrote. Every stage reads its 
 port is exactly what JSON lines can carry. The whole file is checked before any stage runs; if a stage refuses its
 input, the files this run wrote are removed.
 
-    python -m swarm.run PIPELINE.json OUT_DIR
+    python -m swarm.run [--stage I] PIPELINE.json OUT_DIR
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -102,28 +103,44 @@ def check_pipeline(pipeline: Any) -> list[dict]:
     return stages
 
 
-def run_pipeline(pipeline_path: str | Path, out_dir: str | Path) -> dict[str, int]:
-    """Run a pipeline file into `out_dir` (absent or empty); return each file written with its record count."""
+def run_pipeline(pipeline_path: str | Path, out_dir: str | Path, *, stage: int | None = None) -> dict[str, int]:
+    """Run a pipeline file into `out_dir`; return each file written with its record count.
+
+    With no `stage`, every stage runs and `out_dir` must be absent or empty. With `stage`, only that stage runs: its
+    inputs must already be in `out_dir` from earlier stages, and none of its outputs may be there yet.
+    """
     stages = check_pipeline(load_pipeline(pipeline_path))
     out = Path(out_dir)
     if out.exists() and not out.is_dir():
         raise PortError(f"{out} is not a directory")
-    if out.is_dir() and any(out.iterdir()):
-        raise PortError(f"{out} is not empty")
+    if stage is None:
+        if out.is_dir() and any(out.iterdir()):
+            raise PortError(f"{out} is not empty")
+        chosen = list(enumerate(stages))
+    else:
+        if not _is_whole(stage) or not 0 <= stage < len(stages):
+            raise PortError(f"stage must be a whole number from 0 to {len(stages) - 1}, got {stage!r}")
+        for name in stages[stage]["in"].values():
+            if not (out / name).is_file():
+                raise PortError(f"stage {stage} needs {name} from an earlier stage in {out}")
+        for name in stages[stage]["out"].values():
+            if (out / name).exists():
+                raise PortError(f"{out} already holds {name}; a stage never writes over a file")
+        chosen = [(stage, stages[stage])]
     out.mkdir(parents=True, exist_ok=True)
 
     written: dict[str, int] = {}
     try:
-        for index, stage in enumerate(stages):
-            module = MODULES[stage["module"]]
-            inputs = {port: list(read_jsonl(out / name)) for port, name in stage["in"].items()}
+        for index, entry in chosen:
+            module = MODULES[entry["module"]]
+            inputs = {port: list(read_jsonl(out / name)) for port, name in entry["in"].items()}
             try:
-                outputs = module.stage(inputs, stage["params"])
+                outputs = module.stage(inputs, entry["params"])
             except PortError as error:
-                raise PortError(f"stage {index} ({stage['module']}): {error}") from None
+                raise PortError(f"stage {index} ({entry['module']}): {error}") from None
             if set(outputs) != set(module.PORTS["out"]):
-                raise PortError(f"stage {index} ({stage['module']}) wrote {sorted(outputs)}, not its out-ports")
-            for port, name in stage["out"].items():
+                raise PortError(f"stage {index} ({entry['module']}) wrote {sorted(outputs)}, not its out-ports")
+            for port, name in entry["out"].items():
                 write_jsonl(out / name, outputs[port])
                 written[name] = len(outputs[port])
     except BaseException:
@@ -134,11 +151,13 @@ def run_pipeline(pipeline_path: str | Path, out_dir: str | Path) -> dict[str, in
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("usage: python -m swarm.run PIPELINE.json OUT_DIR", file=sys.stderr)
-        return 2
+    parser = argparse.ArgumentParser(prog="python -m swarm.run", description="Run a swarm pipeline file.")
+    parser.add_argument("--stage", type=int, default=None, help="run only this stage (inputs already in OUT_DIR)")
+    parser.add_argument("pipeline", help="the pipeline file (JSON)")
+    parser.add_argument("out_dir", help="where each stage writes its JSON-lines files")
+    args = parser.parse_args(argv)
     try:
-        written = run_pipeline(argv[0], argv[1])
+        written = run_pipeline(args.pipeline, args.out_dir, stage=args.stage)
     except PortError as error:
         print(f"swarm.run: {error}", file=sys.stderr)
         return 2

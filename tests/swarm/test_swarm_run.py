@@ -330,3 +330,70 @@ def test_params_that_are_not_an_object_are_refused_by_the_check_not_a_crash(para
     for names in [("plan", "seed"), ()]:
         with pytest.raises(ports.PortError, match="params must be an object"):
             ports.check_params(params, names)
+
+
+# --- one stage at a time (the benchmark runs each stage in a process of its own) ------------------------------------
+
+def test_running_the_stages_one_at_a_time_writes_the_same_bytes_as_the_whole_pipeline(tmp_path):
+    run.run_pipeline(TINY, tmp_path / "whole")
+    for index in range(3):
+        run.run_pipeline(TINY, tmp_path / "staged", stage=index)
+    for name in sorted(p.name for p in (tmp_path / "whole").iterdir()):
+        assert (tmp_path / "whole" / name).read_bytes() == (tmp_path / "staged" / name).read_bytes(), name
+
+
+def test_a_stage_alone_writes_only_its_own_out_ports(tmp_path):
+    written = run.run_pipeline(TINY, tmp_path / "out", stage=0)
+    assert written == {"world.jsonl": 1}
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["world.jsonl"]
+
+
+def test_a_stage_alone_needs_its_inputs_from_earlier_stages(tmp_path):
+    with pytest.raises(ports.PortError, match="needs world.jsonl"):
+        run.run_pipeline(TINY, tmp_path / "out", stage=1)
+
+
+def test_a_stage_alone_never_writes_over_a_file_already_there(tmp_path):
+    out = tmp_path / "out"
+    run.run_pipeline(TINY, out, stage=0)
+    before = (out / "world.jsonl").read_bytes()
+    with pytest.raises(ports.PortError, match="already holds world.jsonl"):
+        run.run_pipeline(TINY, out, stage=0)
+    assert (out / "world.jsonl").read_bytes() == before
+
+
+@pytest.mark.parametrize("stage", [-1, 3, True, 1.0, "0", 10**30])
+def test_a_stage_index_outside_the_pipeline_is_refused(tmp_path, stage):
+    with pytest.raises(ports.PortError, match="stage must be"):
+        run.run_pipeline(TINY, tmp_path / "out", stage=stage)
+
+
+def test_a_stage_alone_still_checks_the_whole_pipeline_first(tmp_path):
+    with pytest.raises(ports.PortError, match="module"):
+        run.run_pipeline(write(tmp_path, stage_at(2, module="ncat")), tmp_path / "out", stage=0)
+
+
+def test_a_stage_alone_that_fails_removes_only_what_it_wrote(tmp_path):
+    out = tmp_path / "out"
+    pipeline = write(tmp_path, stage_at(2, params={"x": 1}))
+    run.run_pipeline(pipeline, out, stage=0)
+    run.run_pipeline(pipeline, out, stage=1)
+    with pytest.raises(ports.PortError, match="stage 2"):
+        run.run_pipeline(pipeline, out, stage=2)
+    assert sorted(p.name for p in out.iterdir()) == ["exposure.jsonl", "labels.jsonl", "walks.jsonl", "world.jsonl"]
+
+
+def test_the_command_line_runs_one_stage(tmp_path):
+    out = tmp_path / "out"
+    for index in ("0", "1"):
+        done = subprocess.run([PYTHON, "-m", "swarm.run", "--stage", index, str(TINY), str(out)], cwd=ROOT,
+                              capture_output=True, text=True, timeout=60)
+        assert done.returncode == 0, done.stderr
+    assert (out / "walks.jsonl").is_file() and not (out / "steps.jsonl").exists()
+
+
+@pytest.mark.parametrize("stage", ["x", "-1", "9"])
+def test_the_command_line_refuses_a_bad_stage_with_a_message(tmp_path, stage):
+    done = subprocess.run([PYTHON, "-m", "swarm.run", "--stage", stage, str(TINY), str(tmp_path / "out")], cwd=ROOT,
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 2 and "Traceback" not in done.stderr

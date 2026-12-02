@@ -229,3 +229,28 @@ def test_the_popen_object_learns_the_return_code_so_it_never_waits_on_the_pid_ag
     monkeypatch.setattr(watchdog.subprocess, "Popen", capture)
     result = watchdog.run_watched([PYTHON, "-c", "import sys; sys.exit(4)"], limit_bytes=500 * MB, poll=0.05)
     assert result.returncode == 4 and made[0].returncode == 4
+
+
+# --- the command's exact CPU time, from the same wait4, and its output kept in a file -------------------------------
+
+def test_the_exact_cpu_time_counts_work_and_not_waiting():
+    spin = "import time\nend = time.process_time() + 0.3\nwhile time.process_time() < end:\n    pass\n"
+    busy = watchdog.run_watched([PYTHON, "-c", spin], limit_bytes=500 * MB, poll=0.05)
+    idle = watchdog.run_watched([PYTHON, "-c", "import time; time.sleep(0.5)"], limit_bytes=500 * MB, poll=0.05)
+    assert 0.25 <= busy.child_cpu_seconds <= 2.0
+    assert 0 < idle.child_cpu_seconds < 0.25
+
+
+def test_the_output_file_holds_the_commands_stdout_and_stderr(tmp_path):
+    out = tmp_path / "output.txt"
+    code = "import sys; print('to stdout'); print('to stderr', file=sys.stderr)"
+    result = watchdog.run_watched([PYTHON, "-c", code], limit_bytes=500 * MB, poll=0.05, output=out)
+    assert result.returncode == 0
+    text = out.read_text(encoding="utf-8")
+    assert "to stdout" in text and "to stderr" in text
+
+
+def test_the_exact_cpu_time_counts_system_time_too():
+    syscalls = "import os, time\nend = time.process_time() + 0.4\nwhile time.process_time() < end:\n    os.stat('.')\n"
+    result = watchdog.run_watched([PYTHON, "-c", syscalls], limit_bytes=500 * MB, poll=0.05)
+    assert result.child_cpu_seconds >= 0.35  # user time alone is well short of this for a loop of system calls
