@@ -15,9 +15,13 @@ The unit is a step, one station to the next, on the loop-erased route of a walk 
 truth than the witness rule in all 12 copying cells, and in the 4 no-copying cells by construction (results
 2026-12-02-swarm-forced; spec amendment of 2026-12-02). The others stay as baselines the score module scores.
 
-The rule errs in two named ways: a chance match after exposure counts as a copy, and copying the record doesn't show
-is missed. A count of 1 is one finder or many copiers, which is why `walks` travels with it. The planted labels are
-never read here.
+"Took the step" means the step is on that walk's loop-erased route, here and in `forced`. The rule errs in three named
+ways: a chance match after exposure counts as a copy; copying the record doesn't show is missed; and a step a shown
+walk took only inside a loop it later closed is off that walk's route, so a walk that copied it and kept it counts as
+having found it (Rio Grande's follow-up 3). The third needs a loop with a way out, so not round trips alone: measured
+on the forced grid's settings at copy rate 0.5, 0 of 32,494 kept copied steps with no back steps, 8 of 33,550 at back
+steps 0.1, 28 of 36,682 at 0.3 (results 2026-12-02-witness-closed-loops). A count of 1 is one finder or many copiers,
+which is why `walks` travels with it. The planted labels are never read here.
 """
 from __future__ import annotations
 

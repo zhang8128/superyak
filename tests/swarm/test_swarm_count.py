@@ -64,6 +64,18 @@ def test_a_step_inside_an_erased_loop_is_not_counted():
     assert set(rows) == {("S", "A"), ("A", "G")}
 
 
+def test_a_step_its_source_took_only_inside_a_closed_loop_counts_as_found_by_each_copier():
+    """Rio Grande's follow-up 3 (f19dafa4), run by hand there: "took the step" means on the loop-erased route. The
+    source went A to R and back, so A to R is off its route; two walks shown it keep A to R and are two witnesses, and
+    both are forced finders. This is the rule's third named error, pinned so a change to it is a decision."""
+    walks = [walk(0, ["S", "A", "R", "A", "G"]), walk(1, ["S", "A", "R", "G"]), walk(2, ["S", "A", "R", "G"])]
+    exposure = [shown(0), shown(1, [0]), shown(2, [0])]
+    rows = by_step(count.count_steps(walks, exposure))
+    assert rows[("A", "R")]["walks"] == 2
+    assert rows[("A", "R")]["witnesses"] == 2 and rows[("A", "R")]["forced"] == 2
+    assert rows[("S", "A")]["witnesses"] == 1  # control: a step on the source's route joins its copiers to it
+
+
 def test_walks_that_did_not_arrive_give_no_counts_of_their_own():
     walks = [walk(0, ["S", "A", "D"], arrived=False), walk(1, ["S", "A", "G"])]
     rows = by_step(count.count_steps(walks, [shown(0), shown(1)]))
