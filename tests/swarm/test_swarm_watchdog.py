@@ -539,7 +539,8 @@ def kills_only_own_children(monkeypatch):
     return sent
 
 
-@pytest.mark.parametrize("first", [b"\xff\xfe\n", b"pid \xd9\xa3\n", b"x" * 300_000])
+@pytest.mark.parametrize("first", [b"\xff\xfe\n", b"pid \xd9\xa3\n", b"x" * 300_000],
+                         ids=["not-utf8", "arabic-indic-digit", "300k-no-newline"])  # short: test_swarm_test_ids.py
 def test_a_first_line_that_is_not_a_short_ascii_pid_is_a_fault(first, tmp_path, monkeypatch):
     broken = tmp_path / "noisy_launcher.py"
     broken.write_text(f"import os, sys, time\nos.write(int(sys.argv[1]), {first!r})\ntime.sleep(20)\n")
