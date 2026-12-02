@@ -409,7 +409,7 @@ def test_the_cells_pipeline_writes_routes_equal_to_the_direct_call(tmp_path):
     out = tmp_path / "out"
     written = run.run_pipeline(CELLS, out)
     assert set(written) == {"world.jsonl", "walks.jsonl", "exposure.jsonl", "labels.jsonl", "steps.jsonl",
-                            "routes.jsonl"}
+                            "routes.jsonl", "route.jsonl", "route-cells.jsonl"}
     routes = lines(out / "routes.jsonl")
     assert routes == cells.route_cells(lines(out / "walks.jsonl"))
     assert routes and all(row["certified"] for row in routes)
@@ -417,3 +417,15 @@ def test_the_cells_pipeline_writes_routes_equal_to_the_direct_call(tmp_path):
 
 def test_the_tiny_ci_pipeline_stays_free_of_the_kernel():
     assert "cells" not in {stage["module"] for stage in tiny()["stages"]}  # its one-second bound can't wait on cc
+
+
+def test_the_cells_pipeline_routes_both_ways_from_the_start_and_each_equals_the_direct_call(tmp_path):
+    from swarm import cells, route
+    out = tmp_path / "out"
+    written = run.run_pipeline(CELLS, out)
+    assert written["route.jsonl"] == written["route-cells.jsonl"] == 1
+    walks = lines(out / "walks.jsonl")
+    start = lines(out / "world.jsonl")[0]["start"]
+    assert lines(out / "route.jsonl") == [route.shortest(walks, start)]
+    assert lines(out / "route-cells.jsonl") == [route.over_cells(cells.route_cells(walks), start)]
+    assert lines(out / "route.jsonl")[0]["route"] is not None  # the control: there was a route to find

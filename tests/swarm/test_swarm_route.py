@@ -136,3 +136,88 @@ def test_a_start_that_is_not_text_is_refused(start):
 def test_malformed_walks_are_refused_by_the_port(bad):
     with pytest.raises(ports.PortError, match="walk"):
         route.shortest(bad, "S")
+
+
+# --- over cells: the same out-port and search, over the kernel's certified routes ------------------------------------------
+
+from swarm import cells  # noqa: E402  (the tests below need the kernel; the plain tests above don't)
+
+
+def certified(*specs):
+    return cells.route_cells(walks(*specs))
+
+
+def as_walks(routes):
+    """The certified routes as arrived walks, so the plain method searches the same graph over_cells does."""
+    kept = [r for r in routes if r["certified"]]
+    return [{"agent": i, "stations": r["route"], "costs": r["costs"], "arrived": r["route"][-1]}
+            for i, r in enumerate(kept)]
+
+
+def test_over_cells_searches_only_the_certified_routes_steps():
+    routes = certified((["S", "A", "M", "G"], [1, 1, 9]), (["S", "B", "M", "H"], [5, 5, 1]))
+    found = route.over_cells(routes, "S")
+    assert found == {"start": "S", "method": "cells", "route": ["S", "A", "M", "H"], "cost": 3}
+
+
+def test_a_round_trips_steps_are_not_in_the_cells_graph_so_over_cells_can_be_dearer_than_plain():
+    records = walks((["S", "A", "R", "A", "G"], [1, 1, 1, 9]), (["S", "R", "H"], [5, 1]))
+    assert route.shortest(records, "S")["route"] == ["S", "A", "R", "H"]  # A -> R lives only in walk 0's round trip
+    found = route.over_cells(cells.route_cells(records), "S")
+    assert found["route"] == ["S", "R", "H"] and found["cost"] == 6
+
+
+def test_an_uncertified_route_gives_no_steps():
+    routes = certified(["S", "A", "G"])
+    routes[0]["certified"] = False
+    assert route.over_cells(routes, "S")["route"] is None
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_on_planted_worlds_routes_rows_and_walks_give_the_same_graph_and_cells_is_never_cheaper_than_plain(seed):
+    table = world.graph_world(seed=seed, depth=5, width=5, branching=3, arrivals=2, round_trips=0.4)
+    plan = {"agents": 40, "kinds": {"own": 1, "ignores": 1, "whole": 1, "partial": 1}, "shown": 3, "segment": 2}
+    records, _exposure, _labels = agents.run_swarm(table, plan, seed=seed)
+    routes = cells.route_cells(records)
+    same_graph = as_walks(routes)
+    stations = {s for w in records for s in w["stations"]}
+    assert len(stations) > 5  # the control: many starts to check
+    for start in sorted(stations):
+        star = route.over_cells(routes, start)  # read as rows
+        plain_there = route.shortest(same_graph, start)
+        assert (star["route"], star["cost"]) == (plain_there["route"], plain_there["cost"])
+        plain = route.shortest(records, start)
+        if star["route"] is not None:
+            assert plain["cost"] <= star["cost"]
+
+
+def test_the_cells_stage_reads_routes_and_writes_one_route_record():
+    out = route.CELLS.stage({"routes": certified(["S", "A", "G"])}, {"start": "S"})
+    assert out == {"route": [{"start": "S", "method": "cells", "route": ["S", "A", "G"], "cost": 2}]}
+    assert route.CELLS.PORTS == {"in": ("routes",), "out": ("route",)} and route.PORTS["out"] == ("route",)
+
+
+@pytest.mark.parametrize("bad, message", [
+    ("routes", "routes must be a list"),
+    ([3], "route row 0 must be an object"),
+    ([{"route": [], "costs": [], "certified": True}], "route row 0: route must be"),
+    ([{"route": ["S", chr(0xD800)], "costs": [1], "certified": True}], "route row 0: route must be"),
+    ([{"route": ["S", "G"], "costs": [], "certified": True}], "one cost per step"),
+    ([{"route": ["S", "G"], "costs": [float("nan")], "certified": True}], "cost must be finite"),
+    ([{"route": ["S", "G"], "costs": [1], "certified": 1}], "certified must be true or false"),
+])
+def test_malformed_routes_are_refused_by_the_port(bad, message):
+    with pytest.raises(ports.PortError, match=message):
+        route.over_cells(bad, "S")
+
+
+@pytest.mark.parametrize("params, message", [({}, "missing start"), ({"start": "S", "x": 1}, "unknown x")])
+def test_the_cells_stage_takes_exactly_a_start(params, message):
+    with pytest.raises(ports.PortError, match=message):
+        route.CELLS.stage({"routes": []}, params)
+
+
+@pytest.mark.parametrize("start", [None, 3, "", "x" * 300, chr(0xD800), ["S"]])
+def test_over_cells_refuses_a_start_that_is_not_text(start):
+    with pytest.raises(ports.PortError, match="start must be text"):
+        route.over_cells(certified(["S", "G"]), start)

@@ -162,6 +162,27 @@ def check_walks(walks: Any) -> list:
     return walks
 
 
+def check_routes(routes: Any) -> list:
+    """Return `routes` unchanged if each row has a route of stations, one cost per step and a certified flag."""
+    if not isinstance(routes, list):
+        raise PortError("routes must be a list of route rows")
+    for index, row in enumerate(routes):
+        where = f"route row {index}"
+        if not isinstance(row, dict):
+            raise PortError(f"{where} must be an object")
+        stations = row.get("route")
+        if not isinstance(stations, list) or not stations or not all(_is_text(station) for station in stations):
+            raise PortError(f"{where}: route must be a non-empty list of station names")
+        costs = row.get("costs")
+        if not isinstance(costs, list) or len(costs) != len(stations) - 1:
+            raise PortError(f"{where}: costs must hold one cost per step, {len(stations) - 1}")
+        for cost in costs:
+            _check_cost(cost, where)
+        if not isinstance(row.get("certified"), bool):
+            raise PortError(f"{where}: certified must be true or false")
+    return routes
+
+
 def check_exposure(exposure: Any, walks: list) -> list:
     """Return `exposure` unchanged if it holds, for each walk in order, the distinct earlier walks it was shown."""
     if not isinstance(exposure, list) or len(exposure) != len(walks):

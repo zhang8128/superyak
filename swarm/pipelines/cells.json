@@ -17,6 +17,14 @@
      "out": {"steps": "steps.jsonl"}},
     {"module": "cells",
      "in": {"walks": "walks.jsonl"},
-     "out": {"routes": "routes.jsonl"}}
+     "out": {"routes": "routes.jsonl"}},
+    {"module": "route",
+     "in": {"walks": "walks.jsonl"},
+     "params": {"start": "S"},
+     "out": {"route": "route.jsonl"}},
+    {"module": "route-cells",
+     "in": {"routes": "routes.jsonl"},
+     "params": {"start": "S"},
+     "out": {"route": "route-cells.jsonl"}}
   ]
 }

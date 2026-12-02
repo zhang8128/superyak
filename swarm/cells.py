@@ -117,7 +117,8 @@ class _Category:
 
 
 def route_cells(walks: list[dict]) -> list[dict]:
-    """One row per arrived walk: agent, route, key, walk_cost, route_cost, certified (and refusal when it isn't)."""
+    """One row per arrived walk: agent, route, key, costs (one per route step), walk_cost, route_cost, certified (and
+    refusal when it isn't)."""
     check_walks(walks)
     arrived = [walk for walk in walks if walk["arrived"] is not None]
     if not arrived:
@@ -139,8 +140,9 @@ def route_cells(walks: list[dict]) -> list[dict]:
         except (_Uncertifiable, category.refused) as reason:
             route, _erased = _erasures(stations)
             row.update(route=route, key=category.path(route).key(), certified=False, refusal=str(reason))
+        row["costs"] = [cost_of[pair] for pair in zip(route, route[1:])]
         row["walk_cost"] = sum(walk["costs"])
-        row["route_cost"] = sum(cost_of[pair] for pair in zip(route, route[1:]))
+        row["route_cost"] = sum(row["costs"])
         rows.append(row)
     return rows
 

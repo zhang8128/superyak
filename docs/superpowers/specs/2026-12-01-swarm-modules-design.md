@@ -194,3 +194,10 @@ arrived walk tested (four planted graph worlds at 60% round trips, 40 of test 4'
 would need the refused 2-cell; it comes back uncertified, with the reason. Measured (Mac, in process, 478 arrived
 walks of 1,000 agents): the same answers at 83 times loop erasure's CPU, 17.4 ms against 0.21 ms. So the kernel keeps
 no place as a route method; it stays a conformance check, and step 7 stays its open door.
+
+Found by the author while building the route module (phase 2): the table's "A* over cells" was built and measured, then
+removed. The cells side searches the certified, loop-erased routes' steps with the plain method's own search, so the
+graph is the only difference prediction (a) tests. An estimate of fewest steps to an arrival times the least step cost
+(consistent, so the same answers) popped 38% fewer stations on the bench world at N=1,000, but cost 3.2 to 3.5 times
+Dijkstra's search per call, since it is a backward search of the whole graph; it gained (0.72x CPU) only when one
+estimate served many starts, and the search was under 3% of a call either way. No gain where the stage runs it.

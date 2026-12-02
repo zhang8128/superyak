@@ -52,7 +52,7 @@ def test_keys_do_not_depend_on_the_order_of_the_walks():
 
 def test_costs_are_kept_beside_the_route_the_walks_and_the_erased_routes():
     [row] = cells.route_cells([walk(0, ["S", "A", "R", "A", "G"], costs=[2, 5, 5, 3])])
-    assert row["walk_cost"] == 15 and row["route_cost"] == 5
+    assert row["walk_cost"] == 15 and row["route_cost"] == 5 and row["costs"] == [2, 3]
 
 
 def test_walks_that_did_not_arrive_give_no_route():
@@ -62,7 +62,8 @@ def test_walks_that_did_not_arrive_give_no_route():
 
 def test_a_row_holds_the_agent_route_key_both_costs_and_whether_the_kernel_certified_it():
     [row] = routes(["S", "A", "G"])
-    assert set(row) == {"agent", "route", "key", "walk_cost", "route_cost", "certified"}
+    assert set(row) == {"agent", "route", "key", "costs", "walk_cost", "route_cost", "certified"}
+    assert len(row["costs"]) == len(row["route"]) - 1 and sum(row["costs"]) == row["route_cost"]
     assert isinstance(row["key"], str) and len(row["key"]) == 32
 
 

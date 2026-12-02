@@ -16,12 +16,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from swarm import agents, cells, count, world
+from swarm import agents, cells, count, route, world
 from swarm.ports import PortError, _is_text, _is_whole, read_jsonl, write_jsonl
 
 PIPELINE_KIND = "swarm.pipeline"
 PIPELINE_VERSION = 1
-MODULES = {"world": world, "swarm": agents, "count": count, "cells": cells}
+MODULES = {"world": world, "swarm": agents, "count": count, "cells": cells, "route": route,
+           "route-cells": route.CELLS}
 MAX_PIPELINE_BYTES = 1_000_000
 MAX_STAGES = 100
 PIPELINE_KEYS = {"kind", "version", "name", "stages"}
