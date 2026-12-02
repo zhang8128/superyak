@@ -1,4 +1,4 @@
-"""The count module: three plain counters per step, from walks and the exposure record only (spec, step 5).
+"""The count module: four plain counters per step, from walks and the exposure record only (spec, step 5).
 
 The unit is a step, one station to the next, on the loop-erased route of a walk that arrived. For each such step:
 - `walks`: how many arrived walks take it;
@@ -6,6 +6,10 @@ The unit is a step, one station to the next, on the loop-erased route of a walk 
 - `witnesses`: independent witnesses by the rule fixed in the spec. Every walk whose loop-erased route takes the step
   is a node, arrived or not; each node is joined to every walk it was shown that took the step too; a component counts
   when it holds an arrived walk. So two walks that copied one source are one witness even if the source never arrived.
+- `forced`: per component that counts, its arrived walks that were shown no walk taking the step, or 1 if it has none;
+  summed. Such a walk can't have copied the step, so it found it: every explanation in which walks copy only steps
+  they were shown has at least this many finders. The witness rule can merge two of them (both shown nobody, a third
+  shown both), so `forced` is never below `witnesses`, nor above `walks` (glue design, 2026-12-02).
 
 The rule errs in two named ways: a chance match after exposure counts as a copy, and copying the record doesn't show
 is missed. A count of 1 is one finder or many copiers, which is why `walks` travels with it. The planted labels are
@@ -29,7 +33,7 @@ def _find(parent: dict[int, int], node: int) -> int:
 
 
 def count_steps(walks: list[dict], exposure: list[dict]) -> list[dict]:
-    """One row per step on an arrived walk's loop-erased route: step, walks, routes, witnesses; sorted by step."""
+    """One row per step on an arrived walk's loop-erased route: step, walks, routes, witnesses, forced; by step."""
     check_walks(walks)
     check_exposure(exposure, walks)
     routes = [loop_erase(walk["stations"]) for walk in walks]
@@ -45,13 +49,20 @@ def count_steps(walks: list[dict], exposure: list[dict]) -> list[dict]:
         if not arrived:
             continue
         parent = {agent: agent for agent in takers[step]}
+        shown_a_taker = set()
         for agent in takers[step]:
             for earlier in exposure[agent]["shown"]:
                 if step in steps[earlier]:
                     parent[_find(parent, agent)] = _find(parent, earlier)
-        witnesses = len({_find(parent, agent) for agent in arrived})
+                    shown_a_taker.add(agent)
+        components = {_find(parent, agent) for agent in arrived}
+        forced = defaultdict(int)
+        for agent in arrived:
+            if agent not in shown_a_taker:
+                forced[_find(parent, agent)] += 1
         rows.append({"step": list(step), "walks": len(arrived),
-                     "routes": len({tuple(routes[agent]) for agent in arrived}), "witnesses": witnesses})
+                     "routes": len({tuple(routes[agent]) for agent in arrived}), "witnesses": len(components),
+                     "forced": sum(max(1, forced[root]) for root in components)})
     return rows
 
 
