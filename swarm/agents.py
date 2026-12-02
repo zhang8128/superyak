@@ -11,7 +11,7 @@ A frame is a preference: at a station, an agent takes the option with the least 
 how many times it has stood there, so a round trip is taken sometimes and then left.
 
 Three outputs, kept apart (spec, step 5): the walks; the exposure record, which earlier walks each agent was shown,
-arrived ones first, sampled by draws; and the planted labels, which steps each agent took by copying. Detection reads the first two;
+arrived ones first, sampled by draws; and the planted labels, which steps each agent took by copying and from which walk. Detection reads the first two;
 only the score module reads the labels.
 """
 from __future__ import annotations
@@ -20,10 +20,9 @@ import collections
 import hashlib
 from typing import Any
 
-from swarm.ports import PortError, check_params, check_world, whole
+from swarm.ports import KINDS, PortError, check_params, check_world, whole
 
 PORTS = {"in": ("world",), "out": ("walks", "exposure", "labels")}
-KINDS = ("own", "ignores", "whole", "partial")
 MAX_SEED = 2**63 - 1
 MAX_AGENTS = 10_000
 MAX_SEGMENT = 1_000
@@ -85,12 +84,14 @@ def _option_to(entry: dict, target: str) -> str:
     raise AssertionError(f"no option leads to {target!r}")  # a shown walk took this step, so one exists
 
 
-def _walk(world: dict, seed: int, agent: int, kind: str, sources: list[dict], segment: int) -> tuple[dict, list]:
+def _walk(world: dict, seed: int, agent: int, kind: str, sources: list[dict],
+          segment: int) -> tuple[dict, list, int | None]:
     states, arrivals = world["states"], set(world["arrivals"])
     station = world["start"]
     stations, costs, copied = [station], [], []
     visits = collections.Counter({station: 1})
     follow: list[str] = list(sources[0]["stations"][1:]) if kind == "whole" and sources else []
+    chosen = sources[0]["agent"] if follow else None
     segment_used = False
     while station not in arrivals and len(costs) < world["budget"]:
         entry = states[station]
@@ -103,6 +104,7 @@ def _walk(world: dict, seed: int, agent: int, kind: str, sources: list[dict], se
                     follow = list(source["stations"][at + 1:at + 1 + segment])
                     segment_used = bool(follow)
                     if segment_used:
+                        chosen = source["agent"]
                         break
         if follow:
             target = follow.pop(0)
@@ -117,7 +119,7 @@ def _walk(world: dict, seed: int, agent: int, kind: str, sources: list[dict], se
         visits[station] += 1
     walk = {"agent": agent, "stations": stations, "costs": costs,
             "arrived": station if station in arrivals else None}
-    return walk, copied
+    return walk, copied, chosen  # chosen only with a route to follow, whose first step is copied at once
 
 
 def run_swarm(world: dict, plan: dict, *, seed: int) -> tuple[list[dict], list[dict], list[dict]]:
@@ -137,11 +139,11 @@ def run_swarm(world: dict, plan: dict, *, seed: int) -> tuple[list[dict], list[d
             shown = _sample(seed, agent, arrived, shown_count, "arrived")
             shown += _sample(seed, agent, not_arrived, shown_count - len(shown), "other")
         sources = [walks[earlier] for earlier in shown if walks[earlier]["arrived"] is not None]
-        walk, copied = _walk(world, seed, agent, kind, sources, segment)
+        walk, copied, source = _walk(world, seed, agent, kind, sources, segment)
         (arrived if walk["arrived"] is not None else not_arrived).append(agent)
         walks.append(walk)
         exposure.append({"agent": agent, "shown": shown})
-        labels.append({"agent": agent, "kind": kind, "copied_steps": copied})
+        labels.append({"agent": agent, "kind": kind, "source": source, "copied_steps": copied})
     return walks, exposure, labels
 
 

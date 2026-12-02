@@ -16,25 +16,9 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from swarm.ports import check_exposure, check_params, check_walks
+from swarm.ports import check_exposure, check_params, check_walks, loop_erase
 
 PORTS = {"in": ("walks", "exposure"), "out": ("steps",)}
-
-
-def loop_erase(stations: list[str]) -> list[str]:
-    """Chronological loop erasure: when a station comes again, drop the loop since it was last on the route."""
-    route: list[str] = []
-    at: dict[str, int] = {}
-    for station in stations:
-        if station in at:
-            cut = at[station]
-            for gone in route[cut + 1:]:
-                del at[gone]
-            del route[cut + 1:]
-        else:
-            at[station] = len(route)
-            route.append(station)
-    return route
 
 
 def _find(parent: dict[int, int], node: int) -> int:

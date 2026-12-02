@@ -104,7 +104,7 @@ def test_the_command_line_needs_exactly_two_arguments(tmp_path):
 
 # --- rule 1: modules stay apart -------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name", ["world", "agents", "count", "cells", "route"])
+@pytest.mark.parametrize("name", ["world", "agents", "count", "cells", "route", "score"])
 def test_a_module_imports_nothing_from_another_module_only_the_ports(name):
     tree = ast.parse((ROOT / "swarm" / f"{name}.py").read_text(encoding="utf-8"))
     imported = set()
@@ -409,7 +409,7 @@ def test_the_cells_pipeline_writes_routes_equal_to_the_direct_call(tmp_path):
     out = tmp_path / "out"
     written = run.run_pipeline(CELLS, out)
     assert set(written) == {"world.jsonl", "walks.jsonl", "exposure.jsonl", "labels.jsonl", "steps.jsonl",
-                            "routes.jsonl", "route.jsonl", "route-cells.jsonl"}
+                            "routes.jsonl", "route.jsonl", "route-cells.jsonl", "errors.jsonl", "summary.jsonl"}
     routes = lines(out / "routes.jsonl")
     assert routes == cells.route_cells(lines(out / "walks.jsonl"))
     assert routes and all(row["certified"] for row in routes)
@@ -429,3 +429,13 @@ def test_the_cells_pipeline_routes_both_ways_from_the_start_and_each_equals_the_
     assert lines(out / "route.jsonl") == [route.shortest(walks, start)]
     assert lines(out / "route-cells.jsonl") == [route.over_cells(cells.route_cells(walks), start)]
     assert lines(out / "route.jsonl")[0]["route"] is not None  # the control: there was a route to find
+
+
+def test_the_cells_pipeline_scores_the_counters_against_the_labels_as_the_direct_call_does(tmp_path):
+    from swarm import score
+    out = tmp_path / "out"
+    run.run_pipeline(CELLS, out)
+    errors = lines(out / "errors.jsonl")
+    assert errors == score.count_errors(lines(out / "walks.jsonl"), lines(out / "labels.jsonl"),
+                                        lines(out / "steps.jsonl"))
+    assert lines(out / "summary.jsonl") == [score.summarize(errors)] and errors  # the control: steps were scored

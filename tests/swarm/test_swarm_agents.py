@@ -125,7 +125,24 @@ def test_walks_and_exposure_carry_no_planted_label():
     walks, exposure, labels = run()
     assert all(set(walk) == {"agent", "stations", "costs", "arrived"} for walk in walks)
     assert all(set(record) == {"agent", "shown"} for record in exposure)
-    assert all(set(label) == {"agent", "kind", "copied_steps"} for label in labels)
+    assert all(set(label) == {"agent", "kind", "source", "copied_steps"} for label in labels)
+
+
+def test_a_label_names_the_walk_each_copier_copied_from():
+    walks, exposure, labels = run()
+    copiers = [label for label in labels if label["copied_steps"]]
+    assert {label["kind"] for label in copiers} == {"whole", "partial"}  # the control: both kinds copied something
+    for label in labels:
+        source = label["source"]
+        assert (source is None) == (label["copied_steps"] == [])
+        if source is None:
+            continue
+        assert source in exposure[label["agent"]]["shown"] and walks[source]["arrived"] is not None
+        taken = set(zip(walks[source]["stations"], walks[source]["stations"][1:]))
+        assert all(tuple(step) in taken for step in label["copied_steps"])
+        if label["kind"] == "whole":
+            first = next(e for e in exposure[label["agent"]]["shown"] if walks[e]["arrived"] is not None)
+            assert source == first
 
 
 def test_round_trips_get_taken_and_left_rather_than_looping_to_the_budget():

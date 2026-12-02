@@ -162,6 +162,57 @@ def check_walks(walks: Any) -> list:
     return walks
 
 
+def loop_erase(stations: list[str]) -> list[str]:
+    """Chronological loop erasure: when a station comes again, drop the loop since it was last on the route."""
+    route: list[str] = []
+    at: dict[str, int] = {}
+    for station in stations:
+        if station in at:
+            cut = at[station]
+            for gone in route[cut + 1:]:
+                del at[gone]
+            del route[cut + 1:]
+        else:
+            at[station] = len(route)
+            route.append(station)
+    return route
+
+
+KINDS = ("own", "ignores", "whole", "partial")
+
+
+def check_labels(labels: Any, walks: list) -> list:
+    """Return `labels` unchanged if they are one planted label per walk: kind, the walk copied from, the steps copied."""
+    if not isinstance(labels, list):
+        raise PortError("labels must be a list of labels")
+    if len(labels) != len(walks):
+        raise PortError(f"one label per walk: {len(labels)} labels for {len(walks)} walks")
+    for index, label in enumerate(labels):
+        where = f"label {index}"
+        if not isinstance(label, dict):
+            raise PortError(f"{where} must be an object")
+        if not _is_whole(label.get("agent")) or label.get("agent") != index:
+            raise PortError(f"{where}: agent must be {index}")
+        if label.get("kind") not in KINDS:
+            raise PortError(f"{where}: kind must be one of {', '.join(KINDS)}")
+        source = label.get("source")
+        if source is not None and (not _is_whole(source) or not 0 <= source < index):
+            raise PortError(f"{where}: source must be None or an earlier agent")
+        copied = label.get("copied_steps")
+        if not isinstance(copied, list) or not all(
+                isinstance(step, list) and len(step) == 2 and all(_is_text(station) for station in step)
+                for step in copied):
+            raise PortError(f"{where}: each copied step must be a pair of station names")
+        if (source is None) != (copied == []):
+            raise PortError(f"{where}: copied steps need a source, and a source needs copied steps")
+        stations = walks[index]["stations"]
+        taken = set(zip(stations, stations[1:]))
+        for step in copied:
+            if tuple(step) not in taken:
+                raise PortError(f"{where}: copied step {step} is not a step of walk {index}")
+    return labels
+
+
 def check_routes(routes: Any) -> list:
     """Return `routes` unchanged if each row has a route of stations, one cost per step and a certified flag."""
     if not isinstance(routes, list):

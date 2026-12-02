@@ -25,6 +25,9 @@
     {"module": "route-cells",
      "in": {"routes": "routes.jsonl"},
      "params": {"start": "S"},
-     "out": {"route": "route-cells.jsonl"}}
+     "out": {"route": "route-cells.jsonl"}},
+    {"module": "score",
+     "in": {"walks": "walks.jsonl", "labels": "labels.jsonl", "steps": "steps.jsonl"},
+     "out": {"errors": "errors.jsonl", "summary": "summary.jsonl"}}
   ]
 }
