@@ -1,8 +1,9 @@
-# Draft 1: a reading group that gets better at reading, as a test and a Superyak demo
+# Draft 2: a reading group that gets better at reading, as a test and a Superyak demo
 
-Draft 1, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. Not approved: a fresh reviewer reads it first
-(station law, section 3), and nothing is run before that except the ceiling count named below, which decides whether
-the rest is worth running.
+Draft 2, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. A fresh reviewer approved draft 1 (`6daa0b82`)
+with changes, all taken here; its verdict is kept whole in `2026-12-02-reading-group-review-1.md`. This draft governs
+the build and the ceiling count. The real texts' claims are registered later, with their own fresh review, before
+any real text is read.
 
 ## Where it comes from
 
@@ -14,13 +15,12 @@ superyak."
 - **The north star's claim:** "The right environment can change what a finite intelligence accomplishes"
   (`docs/north-star.md`). Reading is a place where a person can follow the claim: the same reader, with notes, a
   group and lessons kept, either reads better or does not.
-- **What exists:** the reader in `~/Projects/reader`, from March to May 2026:
-  - it serves an epub's passages one at a time and stores each reaction in Engram;
-  - a companion model reads each passage without seeing the reaction;
-  - a second reader marks instinct notes "grounded" or "projected".
-
-  It has served about 168 of 1,419 passages of *The Final Empire*, 127 of 132 of *Perfect State* and 6 of *Little
-  Women*. The companion was asked 6 times, and no note was ever reviewed. Nothing was scored.
+- **What exists:** the reader in `~/Projects/reader` (March to May 2026) serves an epub's passages one at a time,
+  stores reactions in Engram, and has a companion and a second reader. It has served about 168 of 1,419 passages of
+  *The Final Empire*, 127 of 132 of *Perfect State* and 6 of *Little Women*, and scored nothing. It holds one reading
+  position per book for the whole system, and its chunker returns a chapter of 4 or fewer paragraphs as one passage.
+  So the test does not run on its server: it has its own harness (below), and the reader stays the tool for open
+  reading in the demo.
 - **Its tie to the maps work:** each reader's understanding of a passage is a partial map in its own terms, and the
   group's reading is their gluing. The maps work found that structure gains only where pairwise checks can't see the
   fault. In reading, my judgement is that this is irony, subtext, an unreliable narrator and a motive left unsaid:
@@ -28,83 +28,154 @@ superyak."
 
 ## The questions
 
-1. Does reading passage by passage with notes answer better than the same model given the whole text at once?
-2. Does a group that reads alone and then compares answer better than one reader?
-3. Over time: does a second text read better because of lessons kept from the first, against a reader that keeps
-   none?
-4. Andy's observation, measured: what share of wrong answers takes the literal reading, and does any condition lower
-   it?
+1. Does reading passage by passage with notes answer better than the whole text at once, with the compute matched?
+2. Does a group of three different models, reading alone and then discussing, answer better than its own vote taken
+   without discussion?
+3. Over time: does a second text read better with lessons kept from the first than without them?
+4. Andy's observation, measured: what share of wrong answers on validated traps takes the literal option, and does
+   any condition lower it?
 
 ## Why it can fail, and how
 
-- **Contamination.** On a book in the model's training, it answers from memory, not from reading. Mistborn, *Perfect
-  State* and *Little Women* are almost certainly in training. Test texts must be unseen (below).
-- **A leaked key.** If the reader, or the ship that runs it, sees the questions' answers, the scores mean nothing.
-- **Copying.** Readers who see each other's notes before reading alone stop being independent, as the swarm's
-  witness counts found.
-- **A soft judge.** Free-text answers graded by a model reward fluency. Multiple choice avoids the judge.
-- **Traps the writer can't see.** A model that writes literal traps may plant only the ones models already catch.
+- **Contamination:** on a text in a model's training, it answers from memory. Test texts must be unseen (below).
+- **A leaked key:** the boundary below is enforced by construction and checkable from the record, not promised.
+- **Copying:** readers read and answer alone before they see each other's notes.
+- **Compute:** passage-by-passage reading makes many more model calls than one cold read. The comparison is matched.
+- **Traps that aren't traps:** a hard or ambiguous question is not a literal trap. A positive control validates each.
+- **Traps the writer can't see:** a model that writes traps may plant only the kinds models catch. Catch rates are
+  reported per trap kind, and real texts follow.
 
 ## Texts
 
-Test texts are texts no model here can have read:
-- **First, for the ceiling count:** short fiction written for this test by a fresh agent that never takes part as a
-  reader. About 3,000 words each, with non-literal meaning planted on purpose (irony, an unreliable narrator, a motive
-  shown and never said). It is synthetic and labelled so.
-- **Then real texts, chosen by Andy or with him:** writing published after the models' training cutoff (mid-2026 for
-  Serenity), or unpublished writing he chooses to share. His own writing is the strongest case: he is its answer key,
-  and it is where literal reading costs the work. Nothing from his private folders goes in without his yes.
+- **For the ceiling count:** 3 short stories, written for this test by a fresh Claude session that never reads as a
+  test reader. Each is 3,000 to 4,000 words in at least 30 paragraphs, with non-literal meaning planted on purpose.
+  The harness refuses a text that yields fewer than 10 passages.
+- **Then real texts, chosen with Andy:** writing published after the models' training cutoff (mid-2026 for the Claude
+  reader), or unpublished writing he chooses to share.
+- **Two separate yeses from Andy, for any of his own writing:** one to use it as a test text, and another before any
+  of it, or any note or score drawn from it, reaches the demo page.
+- The demo may read known books in the open for people to follow; no comprehension claim is made on them.
 
-The demo may also read known books in the open, for people to follow, but no comprehension claim is made on them.
+## The key: questions, answers and the boundary
 
-## The key, kept hidden
+- **Schema, per question:** an id; a stem; options A to D; the correct letter; `trap` (a kind such as irony, unreliable
+  narrator, unsaid motive or figurative, or none); and for a trap, `literal` (the letter a face-value reading picks,
+  never the correct one). Each text has 20 questions, at least 12 of them traps.
+- **Writing:** a script runs the key-writer as a non-interactive Claude session, `claude -p`. It writes three files:
+  `story.md` and `questions.json` (stems and options) are public, and `key.json` stays private. The script prints only
+  the files' sha256 and counts, so no answer passes through the ship that runs the test. The key's sha256 is
+  committed before any reader starts.
+- **The boundary:**
+  - Every reader is a model call with no tools. The Claude reader runs as `claude -p --tools ""` with no MCP servers;
+    the local readers are calls to Ollama. So no reader can read a file.
+  - A reader receives exactly what the harness sends: passages, its own notes and, after reading, the questions. The
+    harness is committed before any run, and it reads `key.json` only in its grading function.
+  - Every prompt and reply is logged. Answers are hashed and the hash committed before grading.
+  - So a leak would have to appear in the committed code or the logged prompts, where a reviewer can check for it.
+- **The orchestrating ship never answers questions** and never opens `key.json`. The harness and the logs, not its
+  word, are the check.
 
-- A **key-writer** agent, started fresh for each text, writes 20 multiple-choice questions with 4 options. At least 8
-  are **literal traps**, where the face-value option is a distractor, each tagged with the kind (irony, unreliable
-  narrator, unsaid motive, figurative language, and so on).
-- The key goes to `~/.superyak/private/reading-key/<text>/`, a path no reader is given. The ship that runs the test
-  never opens it; a **grader** agent reads the key and the answers and writes only the scores, per question and
-  condition, after every condition has answered.
-- A reader sees the questions only after it has finished reading, in every condition alike.
+## Readers
+
+Three distinct model families:
+- Claude: `claude-opus-5-5`, through `claude -p --tools ""`;
+- Qwen 3.6 27B (`qwen3.6:27b-mlx-bf16`, Ollama);
+- Gemma 4 31B (`gemma4:31b`, Ollama).
+
+The local models run one at a time (the Mac has 128 GB; Qwen in bf16 takes about 56 GB). A call that fails or times
+out is retried once, then recorded as an exclusion by reader, text, passage or question, never dropped silently.
 
 ## Conditions
 
-Each condition must beat the one before it to keep its place. A tie is written down.
-- **C0, cold:** the whole text at once, then the questions. The plain method.
-- **C1, one reader:** passage by passage with the reader tool, a note per passage, then the questions with the text
-  and its own notes.
-- **C2, a group of three:** each reads alone as in C1 (Serenity, the companion's local model, and a third model).
-  Then they see each other's notes, discuss, and answer as a group.
-- **C3, the group with a gluing step:** as C2, plus a step that lists where the readers agree pair by pair but their
-  readings don't fit together, and settles those first.
-- **Over time:** C1 and C2 on a second text, with the lessons each reader wrote after the first, against the same
-  conditions with no lessons kept.
+Each reader answers alone in every condition, and every answer is recorded per reader.
+- **C0, cold:** the whole text, then the questions.
+- **C0m, cold with matched compute:** the whole text, asked k independent times, with the majority answer per question
+  (ties broken by a fixed seed). k is set from C1's total generated tokens, so the two spend about the same.
+- **C1, one reader:** the harness's own passages, consecutive paragraphs up to about 300 words each. A note per passage
+  sees the passage and the reader's earlier notes, not the earlier text. Then the questions, with its notes and the
+  whole text.
+- **C2v, the group's vote:** the majority of the three readers' C1 answers, ties broken by a fixed seed. The plain
+  group method.
+- **C2, the group with discussion:** each reader sees the other two readers' notes and C1 answers, may revise its own,
+  and the group's answer is the majority of the revised answers, ties broken as in C2v. No reader writes for the group.
+- **C3, the group with a gluing step:** designed after the ceiling count, from what C2's disagreements look like, and
+  registered before it runs. Not in the ceiling count.
+- **Over time:** after a text is graded, each reader sees its own graded answers on that text (right or wrong, and the
+  trap kind) and writes lessons of at most 300 words. On the next text, C1 with those lessons runs against C1 without
+  them, in fresh sessions, so neither run sees the other.
+
+## The positive control for traps
+
+Before any test reader answers, a **surface reader** (Claude, told to answer from the most literal reading of the
+words and nothing else) answers every text's questions. A trap counts as validated only if the surface reader picks
+its `literal` letter. Traps that fail are reported and left out of every trap measure. If fewer than 8 of a text's
+traps validate, the text is replaced. The rule is fixed here, before any answers exist.
 
 ## The ceiling count, first
 
-Before any registration: C0 and C1 on 3 synthetic texts (60 questions, 24 or more of them traps), scored by the
-grader. If C0 already answers 90% of the traps, the traps are too easy and the design needs harder texts before
-anything else. If C1 and C0 tie on traps, passage-by-passage reading is not where the gain is. Either result is
-written down.
+The ceiling count runs C0, C0m and C1 for the Claude reader on the 3 synthetic texts: 60 questions, 36 traps or more
+before validation.
+- **Too easy:** if C0 answers at least 86% of the validated traps (31 of 36), traps of this kind are too easy, and the
+  design needs harder texts first. With 36 traps, this rule says "too easy" with probability 0.86 if the true rate is
+  0.90, and 0.02 if it is 0.70 (binomial).
+- **Otherwise:** the count reports C0, C0m and C1, their trap accuracies, and the literal share of wrong answers, as
+  numbers with no claim attached.
+- **Local readers:** the same three conditions for Qwen and Gemma, so the registration can size the group conditions.
 
-## Measures
+## Measures and the registration to come
 
-Per condition and text: accuracy, accuracy on literal traps, and the share of wrong answers that took the literal
-option. Comparisons are paired by question, with the bootstrap of `swarm/independence.py`. The registration fixes the
-claims, the predictions and the correction before any test text is read.
+Per condition, reader and text:
+- accuracy;
+- accuracy on validated traps;
+- the share of wrong answers on validated traps that chose the `literal` letter;
+- catch rates per trap kind.
+
+The registration for real texts fixes:
+- the number of texts and questions;
+- the claims, each as a paired comparison over questions, with the bootstrap of `swarm/independence.py` and a corrected
+  interval above 0;
+- the predictions;
+- the exclusions.
+
+It is committed before any real text is read, and a tie or a loss is written down.
 
 ## The demo
 
-A page per text: each passage, each reader's note, where readers disagreed, and the scores per condition as texts
-accumulate. People reading along add their own notes, which a later version can count as more partial maps. The
-private key and the scores' raw answers stay out of the page until a text's test is closed.
+A page per text, once its test is closed:
+- each passage;
+- each reader's note;
+- where the readers disagreed;
+- the scores per condition, as texts accumulate.
 
-## Not in this
+People reading along may add notes; a later version can count them as more partial maps. Nothing of Andy's own
+writing appears without his second yes.
 
-- Human readers in the scored conditions (later, with people who choose to join).
-- Cost and latency accounting (recorded, not claimed).
-- Any text from Andy's private notes without his yes.
+## Build, test-first, before the ceiling count
+
+A `reading/` module in this repository:
+- `texts`: splits text into passages, with the 10-passage floor;
+- `key`: the schema and its checks;
+- `readers`: the three model calls, with no tools, logged;
+- `conditions`;
+- `grade`: the only reader of `key.json`;
+- `lessons`.
+
+Each module has tests, including a test that the harness never reads the key outside `grade`, and a mutation pass.
 
 ## Review
 
-Pending: a fresh reviewer, started for this draft, who took no part in writing it.
+Draft 1 was approved with changes; this draft takes all eleven required changes and all three optional ones:
+1. Multi-reader state: the test has its own harness with per-reader state; the reader stays for open reading.
+2. Grading, key schema and lessons are built, with the `literal` letter in the key.
+3. The key boundary: readers have no tools, the harness is committed, and prompts are logged and answers hashed.
+4. Three distinct model families, named.
+5. Group rules fixed: a vote (C2v), discussion then a vote (C2), fixed-seed ties, no scribe.
+6. Compute matched by C0m.
+7. Thresholds and a stopping rule for the ceiling count; the registration fixes corrected intervals.
+8. The surface reader as the traps' positive control.
+9. Catch rates per trap kind.
+10. The harness's own passages, with a floor of 10.
+11. Two separate yeses for Andy's writing.
+
+The optional ones taken: fresh sessions for the lessons arms, failures as recorded exclusions, and the risk that
+lessons teach the key-writer's recipe, which real texts check.
