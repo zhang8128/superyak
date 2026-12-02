@@ -397,3 +397,23 @@ def test_the_command_line_refuses_a_bad_stage_with_a_message(tmp_path, stage):
     done = subprocess.run([PYTHON, "-m", "swarm.run", "--stage", stage, str(TINY), str(tmp_path / "out")], cwd=ROOT,
                           capture_output=True, text=True, timeout=60)
     assert done.returncode == 2 and "Traceback" not in done.stderr
+
+
+# --- the cells pipeline: the kernel's stage after count -------------------------------------------------------------
+
+CELLS = ROOT / "swarm" / "pipelines" / "cells.json"
+
+
+def test_the_cells_pipeline_writes_routes_equal_to_the_direct_call(tmp_path):
+    from swarm import cells
+    out = tmp_path / "out"
+    written = run.run_pipeline(CELLS, out)
+    assert set(written) == {"world.jsonl", "walks.jsonl", "exposure.jsonl", "labels.jsonl", "steps.jsonl",
+                            "routes.jsonl"}
+    routes = lines(out / "routes.jsonl")
+    assert routes == cells.route_cells(lines(out / "walks.jsonl"))
+    assert routes and all(row["certified"] for row in routes)
+
+
+def test_the_tiny_ci_pipeline_stays_free_of_the_kernel():
+    assert "cells" not in {stage["module"] for stage in tiny()["stages"]}  # its one-second bound can't wait on cc

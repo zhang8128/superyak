@@ -1,0 +1,22 @@
+{
+  "kind": "swarm.pipeline",
+  "version": 1,
+  "name": "cells",
+  "stages": [
+    {"module": "world",
+     "params": {"form": "graph", "seed": 1, "depth": 3, "width": 3, "branching": 2, "arrivals": 2, "round_trips": 0.4},
+     "out": {"world": "world.jsonl"}},
+    {"module": "swarm",
+     "in": {"world": "world.jsonl"},
+     "params": {"plan": {"agents": 12, "kinds": {"own": 1, "ignores": 1, "whole": 1, "partial": 1}, "shown": 2,
+                         "segment": 2},
+                "seed": 7},
+     "out": {"walks": "walks.jsonl", "exposure": "exposure.jsonl", "labels": "labels.jsonl"}},
+    {"module": "count",
+     "in": {"walks": "walks.jsonl", "exposure": "exposure.jsonl"},
+     "out": {"steps": "steps.jsonl"}},
+    {"module": "cells",
+     "in": {"walks": "walks.jsonl"},
+     "out": {"routes": "routes.jsonl"}}
+  ]
+}

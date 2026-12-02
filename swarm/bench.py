@@ -6,6 +6,9 @@ Each stage runs alone (`python -m swarm.run --stage I`) in a process of its own 
 own and not the stage before it. The first row is the baseline, a process that only imports the modules: every stage's
 time and peak include it, so a stage's own share is its row less the baseline. CPU seconds are user plus system time
 from wait4, exact and blind to waiting. The Mac runs N of 100 or less (spec, memory); larger N run on the Pi.
+
+Before anything is measured, one unmeasured process loads ncat's kernel, which compiles it into the user's cache on a
+machine that has not built it yet; so no row holds a compile, and the cells row holds only loading it.
 """
 from __future__ import annotations
 
@@ -27,7 +30,7 @@ WORLD = {"form": "graph", "seed": 1, "depth": 8, "width": 10, "branching": 3, "a
 PLAN = {"kinds": {"own": 1, "ignores": 1, "whole": 1, "partial": 1}, "shown": 3, "segment": 3}
 SEED = 1
 OUT_PORTS = {"world": ("world.jsonl",), "swarm": ("walks.jsonl", "exposure.jsonl", "labels.jsonl"),
-             "count": ("steps.jsonl",)}
+             "count": ("steps.jsonl",), "cells": ("routes.jsonl",)}
 
 
 def check_agents(agents: Any) -> list[int]:
@@ -53,6 +56,7 @@ def _pipeline(agents: int) -> dict:
          "out": {"walks": "walks.jsonl", "exposure": "exposure.jsonl", "labels": "labels.jsonl"}},
         {"module": "count", "in": {"walks": "walks.jsonl", "exposure": "exposure.jsonl"},
          "out": {"steps": "steps.jsonl"}},
+        {"module": "cells", "in": {"walks": "walks.jsonl"}, "out": {"routes": "routes.jsonl"}},
     ]}
 
 
@@ -72,6 +76,7 @@ def run_bench(agents: list[int]) -> list[dict]:
     rows = []
     with tempfile.TemporaryDirectory(prefix="swarm-bench-") as scratch:
         root = Path(scratch)
+        _measure([python, "-c", "from swarm import cells; cells._ncat()"], "kernel build", root / "kernel.log")
         cpu, peak = _measure([python, "-c", "import swarm.run"], "baseline", root / "baseline.log")
         rows.append({"module": "baseline", "agents": 0, "cpu_seconds": cpu, "peak_bytes": peak, "records": 0})
         for count in agents:

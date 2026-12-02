@@ -21,8 +21,8 @@ def rows():
 
 def test_each_stage_is_measured_at_each_n_beside_a_baseline(rows):
     measured = [(row["module"], row["agents"]) for row in rows]
-    assert measured == [("baseline", 0), ("world", 3), ("swarm", 3), ("count", 3),
-                        ("world", 6), ("swarm", 6), ("count", 6)]
+    assert measured == [("baseline", 0), ("world", 3), ("swarm", 3), ("count", 3), ("cells", 3),
+                        ("world", 6), ("swarm", 6), ("count", 6), ("cells", 6)]
 
 
 def test_every_row_holds_a_time_and_an_exact_peak(rows):
@@ -41,6 +41,7 @@ def test_the_records_column_counts_what_each_stage_wrote(rows):
     by = {(row["module"], row["agents"]): row["records"] for row in rows}
     assert by[("world", 3)] == 1 and by[("swarm", 3)] == 9 and by[("swarm", 6)] == 18
     assert by[("count", 6)] > 0 and by[("baseline", 0)] == 0
+    assert 0 < by[("cells", 6)] <= 6  # one route per arrived walk
 
 
 def test_more_than_100_agents_is_refused_on_the_mac_and_points_to_the_pi(monkeypatch):
@@ -73,7 +74,7 @@ def test_the_command_line_writes_json_lines_and_prints_a_table(tmp_path):
     done = subprocess.run([sys.executable, "-m", "swarm.bench", "--agents", "3", "--out", str(out)], cwd=ROOT,
                           capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
-    assert len(list(ports.read_jsonl(out))) == 4
+    assert len(list(ports.read_jsonl(out))) == 5
     assert "swarm" in done.stdout and "MB" in done.stdout
 
 
@@ -87,3 +88,19 @@ def test_the_command_line_refuses_bad_agents_with_a_message(args):
 def test_exactly_100_agents_is_allowed_on_the_mac(monkeypatch):
     monkeypatch.setattr(bench, "ON_MAC", True)
     assert bench.check_agents([100]) == [100]
+
+
+def test_the_kernel_is_built_before_anything_is_measured_so_no_row_holds_a_compile(monkeypatch):
+    calls = []
+    real = bench._measure
+
+    def recording(argv, what, log):
+        calls.append((what, argv))
+        return real(argv, what, log)
+
+    monkeypatch.setattr(bench, "_measure", recording)
+    rows = bench.run_bench([3])
+    first_what, first_argv = calls[0]
+    assert "cells._ncat()" in first_argv[-1] and "kernel" in first_what
+    assert [row["module"] for row in rows][0] == "baseline"  # the build is not a row
+    assert len(calls) == len(rows) + 1
