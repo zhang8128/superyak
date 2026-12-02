@@ -15,6 +15,11 @@ def grad(g, z, w, edges):
     out[g.anchor] = 0
     return np.abs(out).max()
 
+def range_gap(g, z):
+    """How far frames are from the tree's own, per tree edge: max |z_child - z_parent u| / |z_parent u|."""
+    return max(abs(z[c] - z[p] * u) / abs(z[p] * u) for p, c, u, _ in g.tree)
+
+
 for seed, agents, noise in ((9200, 150, 1e-2), (9201, 450, 1e-3), (9203, 50, 1e-4)):
     world, g, _ = drive.setup(seed, agents, noise)
     rt, rs = st.rotations_tree(g), st.rotations_sheaf(g)
@@ -32,3 +37,11 @@ for seed, agents, noise in ((9200, 150, 1e-2), (9201, 450, 1e-3), (9203, 50, 1e-
               f"tree {grad(g, z, st.offsets_tree(g, z), tree_edges)/scale:.1e}"
               f"  tree_refit {grad(g, z, st.offsets_tree_refit(g, z), tree_edges)/scale:.1e}"
               f"  global {grad(g, z, st.offsets_global(g, z), all_edges)/scale:.1e}")
+
+RANGE_CASES = ((9200, 150, 1e-2), (9201, 450, 1e-3), (9203, 50, 1e-4), (9204, 450, 1e-4), (9202, 150, 0.0))
+for seed, agents, noise in RANGE_CASES:
+    world, g, _ = drive.setup(seed, agents, noise)
+    print(f"range gap, seed {seed} agents {agents} noise {noise}: tree frames "
+          f"{range_gap(g, st.rotations_tree(g) * st.scales_tree(g)):.1e}, sheaf frames "
+          f"{range_gap(g, st.rotations_sheaf(g) * st.scales_log(g)):.1e}, tree rotations with log scales "
+          f"{range_gap(g, st.rotations_tree(g) * st.scales_log(g)):.1e}")
