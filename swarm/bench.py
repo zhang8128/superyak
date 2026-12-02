@@ -26,7 +26,8 @@ from swarm.watchdog import MB, run_watched
 ON_MAC = sys.platform == "darwin"
 MAX_AGENTS_ON_MAC = 100
 LIMIT_BYTES = 2048 * MB
-WORLD = {"form": "graph", "seed": 1, "depth": 8, "width": 10, "branching": 3, "arrivals": 3, "round_trips": 0.2}
+WORLD = {"form": "graph", "seed": 1, "depth": 8, "width": 10, "branching": 3, "arrivals": 3, "round_trips": 0.2,
+         "back_steps": 0}
 PLAN = {"kinds": {"own": 1, "ignores": 1, "whole": 1, "partial": 1}, "shown": 3, "segment": 3}
 SEED = 1
 OUT_PORTS = {"world": ("world.jsonl",), "swarm": ("walks.jsonl", "exposure.jsonl", "labels.jsonl"),

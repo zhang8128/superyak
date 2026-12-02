@@ -119,7 +119,7 @@ def test_a_module_imports_nothing_from_another_module_only_the_ports(name):
 
 @pytest.mark.parametrize("module, inputs, params", [
     (world, {}, {"form": "graph", "seed": 1, "depth": 2, "width": 2, "branching": 1, "arrivals": 1,
-                 "round_trips": 0}),
+                 "round_trips": 0, "back_steps": 0}),
     (agents, {"world": [world.graph_world(seed=1, depth=2, width=2, branching=1, arrivals=1, round_trips=0)]},
      {"plan": {"agents": 2, "kinds": {"own": 1}, "shown": 1, "segment": 1}, "seed": 0}),
 ])
@@ -286,7 +286,8 @@ def test_a_stage_that_refuses_its_input_leaves_no_files_from_the_run(tmp_path):
 
 # --- each stage checks its own params -------------------------------------------------------------------------------
 
-GRAPH = {"form": "graph", "seed": 1, "depth": 2, "width": 2, "branching": 1, "arrivals": 1, "round_trips": 0}
+GRAPH = {"form": "graph", "seed": 1, "depth": 2, "width": 2, "branching": 1, "arrivals": 1, "round_trips": 0,
+         "back_steps": 0}
 ONE_WORLD = [world.graph_world(seed=1, depth=2, width=2, branching=1, arrivals=1, round_trips=0)]
 PLAN = {"plan": {"agents": 2, "kinds": {"own": 1}, "shown": 1, "segment": 1}, "seed": 0}
 

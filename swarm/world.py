@@ -17,7 +17,7 @@ from typing import Any, Iterator
 from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError, check_params, whole
 
 PORTS = {"in": (), "out": ("world",)}
-GRAPH_PARAMS = ("seed", "depth", "width", "branching", "arrivals", "round_trips")
+GRAPH_PARAMS = ("seed", "depth", "width", "branching", "arrivals", "round_trips", "back_steps")
 
 MAX_SEED = 2**63 - 1
 MAX_DEPTH = 1_000
@@ -35,15 +35,23 @@ def _station(layer: int, index: int) -> str:
     return f"L{layer}-{index}"
 
 
-def graph_world(*, seed: int, depth: int, width: int, branching: int, arrivals: int, round_trips: float) -> dict:
-    """Build a planted graph world table; refuse any parameter outside its range with a PortError naming it."""
+def graph_world(*, seed: int, depth: int, width: int, branching: int, arrivals: int, round_trips: float,
+                back_steps: float = 0.0) -> dict:
+    """Build a planted graph world table; refuse any parameter outside its range with a PortError naming it.
+
+    `back_steps` is the share of stations in layers 1 to depth - 1 that also get one step back to a drawn station of
+    the layer before (S before layer 1). A round trip's only exit is its own station, so round trips alone make dead
+    ends; a back step makes a cycle through stations other routes use, the case where a loop-erased graph can lose a
+    step the walks' full graph keeps. At 0, the default, the world and its name are what they were without it.
+    """
     whole("seed", seed, 0, MAX_SEED)
     whole("depth", depth, 2, MAX_DEPTH)
     whole("width", width, 2, MAX_WIDTH)
     whole("branching", branching, 1, width)
     whole("arrivals", arrivals, 1, width)
-    if isinstance(round_trips, bool) or not isinstance(round_trips, (int, float)) or not 0 <= round_trips <= 1:
-        raise PortError(f"round_trips must be a share from 0 to 1, got {round_trips!r}")
+    for name, share in (("round_trips", round_trips), ("back_steps", back_steps)):
+        if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 1:
+            raise PortError(f"{name} must be a share from 0 to 1, got {share!r}")
     if depth * width > MAX_LAYER_STATIONS:
         raise PortError(f"depth x width is {depth * width} stations, over the cap of {MAX_LAYER_STATIONS}")
 
@@ -66,6 +74,13 @@ def graph_world(*, seed: int, depth: int, width: int, branching: int, arrivals: 
     for index in range(width):
         edges[_station(depth, index)] = set()
 
+    for layer in range(1, depth):
+        before = ["S"] if layer == 1 else [_station(layer - 1, i) for i in range(width)]
+        for index in range(width):
+            station = _station(layer, index)
+            if _draw(seed, "back-step", station) < back_steps * 2**64:
+                edges[station].add(min(before, key=lambda target: _draw(seed, "back-to", station, target)))
+
     for station in [name for name in edges if not name.startswith(f"L{depth}-")]:
         if _draw(seed, "round-trip", station) < round_trips * 2**64:
             side = f"R-{station}"
@@ -87,7 +102,8 @@ def graph_world(*, seed: int, depth: int, width: int, branching: int, arrivals: 
     return {
         "kind": WORLD_KIND,
         "version": WORLD_VERSION,
-        "name": f"graph-s{seed}-d{depth}-w{width}-b{branching}-a{arrivals}-r{round_trips}",
+        "name": f"graph-s{seed}-d{depth}-w{width}-b{branching}-a{arrivals}-r{round_trips}"
+                + (f"-k{back_steps}" if back_steps else ""),
         "start": "S",
         "budget": 3 * (depth + 1),
         "arrivals": sorted(chosen),

@@ -209,3 +209,13 @@ round trip exits anywhere else. So loop erasure removes only dead ends, which no
 and the plain route and the cells route were the same in 100 of 100 worlds (four shapes, 100 agents each). Before
 (a) is pre-registered, the world module needs a form whose cycles join different routes (steps back a layer, or
 across one), or (a) is written down as untestable in these worlds.
+
+Then, with a world form whose cycles join routes (`back_steps`: a share of stations in layers 1 to depth - 1 get one
+step back a layer), the ceiling recounted over 200 worlds (100 agents each; a count, no outcome measured): the plain
+and cells routes differ in 3 of 100 worlds at depth 5 and width 5 (back steps 0.3 and 0.6), and in none at depth 8
+and width 10; each time the cells route is dearer, never cheaper. That direction is by construction: the cells graph
+is a subset of the walks' full graph, and both are searched by cost, so the cells route is never cheaper. As worded,
+(a) can gain only where a dearer cells route happens to take fewer steps. The pre-registration should either word (a)
+so the cells side brings something the plain side lacks (step 7's declared equivalences are that door) or write (a)
+down as decided by construction. On these worlds the kernel certified all 11,777 arrived walks' routes: the anchored
+construction holds on cycles that join routes, not only on dead-end round trips.

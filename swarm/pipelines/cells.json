@@ -4,7 +4,8 @@
   "name": "cells",
   "stages": [
     {"module": "world",
-     "params": {"form": "graph", "seed": 1, "depth": 3, "width": 3, "branching": 2, "arrivals": 2, "round_trips": 0.4},
+     "params": {"form": "graph", "seed": 1, "depth": 3, "width": 3, "branching": 2, "arrivals": 2, "round_trips": 0.4,
+                "back_steps": 0},
      "out": {"world": "world.jsonl"}},
     {"module": "swarm",
      "in": {"world": "world.jsonl"},
