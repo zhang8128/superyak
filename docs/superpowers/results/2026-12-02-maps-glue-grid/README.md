@@ -77,8 +77,11 @@ Each fit's geometric mean error per cell:
 | 450 | 0.01 | 2.29e-01 | 1.93e-02 | 8.53e-02 | 8.45e-02 | 2.75e-01 |
 
 - **Not predicted:** A4 (sheaf rotations, log scales, tree offsets) has a larger geometric mean error than the plain
-  chain in all 9 cells. Better rotations and scales with offsets along the tree did worse than the chain. Why is a
-  question, not a finding.
+  chain in all 9 cells. Better rotations and scales with offsets along the tree did worse than the chain. Added after
+  the grid, from development on fresh seeds (`../2026-12-02-maps-offsets-dev/`): `offsets_tree` carries the edge's
+  own translation, which fits only the tree's frames, so it does not compose with sheaf rotations and log scales. With
+  the offsets refit to its frames, A4 beat the chain in all 9 cells there and lost to sync by only 1.15 to 1.79 times.
+  So claim 5 holds as registered, but most of its size (2.6 to 23 times) is that mismatch.
 - The chain's error does not fall with more agents (3.0e-3 at 50, 3.9e-3 at 450, noise 1e-4); sync's does.
 - From noise 1e-4 to 1e-3 every fit's error grows 8.3 to 10.1 times; from 1e-3 to 1e-2, only 4.6 to 8.5 times.
 - Evaluated agents per seed: 29 to 50, so no seed was excluded (the threshold is 10).
@@ -107,9 +110,9 @@ shared-station constraints.
 | 450 | 0.01 | 1.41e-01 | 1.0015 | 0.9980 | 51-85 / 214-308 | 12571 | 98939 |
 
 - A3 (tree rotations, tree scales, global offsets) has a smaller geometric mean error than the chain in all 9 cells,
-  and a larger one than sync. A4 (sheaf rotations, log scales, tree offsets) is worse than the chain in all 9. In this
-  grid, the fits with global offsets beat the chain and the one with tree offsets after better rotations did not.
-  That is a pattern in two secondary rows, not a tested claim.
+  and a larger one than sync. A4 (sheaf rotations, log scales, tree offsets) is worse than the chain in all 9. I first
+  read this as global offsets carrying the gain. The development run above shows the opposite: with tree offsets that
+  compose, sheaf rotations and log scales beat A3 in all 9 cells, so the pattern came from the mismatch.
 - sync's scale ratios, as geometric means per cell, stay between 0.92 and 1.03 in both bands: no shrinking with
   distance from the anchor at these sizes. The farthest from 1 is 50 agents at noise 1e-2, about 0.92 in both bands.
 - At 450 agents the largest run had 12,571 pairs and 98,939 constraints, under the review's estimate of 13,000 or more
