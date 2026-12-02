@@ -46,7 +46,7 @@ def pair_similarity(near: Mapping[int, complex], far: Mapping[int, complex]) -> 
     return complex(u), complex(v)
 
 
-def _shared_counts(maps: Sequence[Mapping[int, complex]]) -> dict[tuple[int, int], int]:
+def shared_counts(maps: Sequence[Mapping[int, complex]]) -> dict[tuple[int, int], int]:
     holders = defaultdict(list)
     for a, held in enumerate(maps):
         for s in held:
@@ -64,7 +64,7 @@ def graph(maps: Any, anchor: Any) -> Graph:
     if not isinstance(maps, Sequence) or not maps or not all(isinstance(m, Mapping) for m in maps):
         raise PortError("maps must be a non-empty list of maps")
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
-    counts = _shared_counts(maps)
+    counts = shared_counts(maps)
     near = defaultdict(list)
     for (a, b), k in counts.items():
         if k >= 2:
