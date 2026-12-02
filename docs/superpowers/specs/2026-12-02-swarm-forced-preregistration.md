@@ -1,8 +1,9 @@
 # Pre-registration: forced finders against the witness rule and distinct routes
 
-Draft 1, 2026-12-02, Serenity, on `serenity/swarm-phase-2`. It isn't registered yet. A fresh reviewer approves it in
-Andy's place (station law, section 3), and the approved text is committed alone before any run. After that commit
-nothing here changes, except by an amendment committed before the run it governs, saying what changed and why.
+Registered 2026-12-02 (UTC) by Serenity, on `serenity/swarm-phase-2`. The instrument is the code at `75807f9f`. A
+fresh reviewer read draft 1 (`d7196e0d`) and approved it with changes, all taken here; see "Review". It approves in
+Andy's place (station law, section 3), and this text is committed alone before any run. After that commit nothing
+here changes, except by an amendment committed before the run it governs, saying what changed and why.
 
 Its parents:
 - The spec `2026-12-01-swarm-modules-design.md`, step 5 and prediction (b).
@@ -85,14 +86,20 @@ table.
 
 ## Predictions
 
-These are my judgement from the mechanism and the ceiling, written before any run.
-- **Claim 1 holds.** In all 12 copying cells, and in the 4 c = 0 cells too, where no copy exists to hide and
-  `forced` is never further from the truth than the rule.
+These are my judgement from the mechanism and the ceiling, written before any run. One part is not a prediction.
+- **Guaranteed, not predicted: at c = 0, `forced` is never further from the truth than the rule.** Nobody copies, so
+  the truth equals `walks`, and the tested bounds give walks >= forced >= witnesses on every step. So
+  |truth - forced| <= |truth - witnesses| by algebra. The c = 0 cells against witnesses can only miss "holds" if
+  every scored step of every run ties, and a "holds" there confirms nothing about my judgement. That is why Claim 1
+  is over the copying cells only.
+- **Claim 1 holds:** in all 12 copying cells, where copies can hide.
 - **Against `routes`, `forced` holds in the 7 copying cells where the rule held in (b):** branching 1 and 2 at
   every copy rate, and branching 5 at 0.75.
 - **I make no prediction for the other 5:** branching 3 at every copy rate, branching 5 at 0.25 and 0.5. Whatever
   they show is reported as found.
-- **At c = 0, `routes` beats `forced` where branching is wide,** as it beat the rule there in (b).
+- **At c = 0 and branching 5, `routes` beats `forced`,** as it beat the rule there in (b) (D_routes -0.43, its
+  interval wholly below 0). (b) did not show that at branching 3 and c = 0 (+0.12, interval -0.04 to +0.31), so I
+  predict nothing there.
 
 ## Secondary, reported and not decided on
 
@@ -104,10 +111,12 @@ These are my judgement from the mechanism and the ceiling, written before any ru
 ## Checks of the instrument, before the grid runs
 
 These aren't outcomes.
-- **One of (b)'s registered runs is rerun at the registering commit, on the Pi where (b) ran:** branching 1, copy
-  rate 0.5, run 0 (world seed 0, swarm seed 1000). Its MAEs for walks, routes and witnesses must equal that row of
-  `docs/superpowers/results/2026-12-02-swarm-b/rows.jsonl` exactly. If they don't, the instrument changed what (b)
-  measured, and the grid doesn't run until that's explained.
+- **(b)'s whole registered grid is rerun at the registering commit, on the Pi where (b) ran:** 320 runs, about 90 s.
+  Every row's MAEs for walks, routes and witnesses must equal its row of
+  `docs/superpowers/results/2026-12-02-swarm-b/rows.jsonl` exactly. Exact equality is reasonable: the counts are
+  whole numbers, each MAE is one division, and union-find and set sizes don't depend on order. A whole grid, not
+  one row, reaches every branching, copy rate and kind. If any row differs, the instrument changed what (b)
+  measured, and this grid doesn't run until that's explained.
 - **The suite passes on the Pi from the clean checkout.**
 
 ## Exclusions
@@ -137,9 +146,30 @@ No `forced` error over this grid's seeds has been computed. What has been seen:
   - the worked example of the score tests: one step, error -1;
   - the property test (seeds 0 to 3, 100 agents, depth 5, no round trips): it asserts `forced` is never above the
     truth, and I saw that it passes; no error sizes were printed;
-  - the tests on worlds with no chance matches (seeds 0 to 3, 40 agents): `forced` is exact there.
+  - the tests on worlds with no chance matches (seeds 0 to 3, 40 agents): `forced` is exact there;
+  - the reviewer's checks of draft 1, as it reported them. These were on seeds outside this grid's, at 80 agents,
+    branching 1, 2, 3 and 5, round trips 0.2, five seeds each. At c = 0 the truth equalled `walks`, and `forced` was
+    never above the truth in what it sampled. It reported no error sizes.
 
 ## Not in this
 
 A chance-discounted rule, which is another design with its own registration. The sheaf, whose (c) was decided by
 construction. No change to the kernels, to Engram, or to main.
+
+## Review
+
+Draft 1 (`d7196e0d`): a fresh reviewer, APPROVE WITH CHANGES.
+- **What it checked:**
+  - the mechanism, against `count.py` and `score.py`, with hand-built cases: non-arrived sources, partial copiers,
+    chains. The only way for the truth to fall below `forced` is a copied step erased from the source's loop-erased
+    route;
+  - the claims and the correction, left with nothing to choose after the data;
+  - the seeds: only this file holds 400 to 419 and 1400 to 1419;
+  - the ceiling's numbers against `output-1000.txt`.
+- **Required, taken:** the c = 0 cells against witnesses are guaranteed by the tested bounds, not predicted. That is
+  now said plainly, in its own bullet.
+- **Suggested, taken:**
+  - "where branching is wide" overstated (b): only branching 5 at c = 0 showed it. Now named, with (b)'s numbers.
+  - One rerun row reaches one path only. The check now reruns (b)'s whole grid.
+- **Not checked:** the generalized analysis code, which doesn't exist yet; the run driver's plumbing; any run at
+  1,000 agents.
