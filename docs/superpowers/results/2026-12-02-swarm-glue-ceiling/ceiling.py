@@ -1,4 +1,7 @@
-"""Ceiling for the glue module, evidence only (walks, exposure; labels never read). Seeds outside the registered range."""
+"""Ceiling for the glue module, evidence only (walks, exposure; labels never read). Seeds outside the registered range.
+
+Usage: python ceiling.py [agents]   (default 100; on the Mac keep it at 100 or fewer, 1,000 goes on the Pi)
+"""
 import sys
 from collections import defaultdict
 from swarm import agents, world, count
@@ -6,13 +9,14 @@ from swarm.independence import load_settings, kinds
 from swarm.ports import loop_erase
 
 S = load_settings()
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 out = []
 for b in (1, 2, 3, 5):
     for c in (0, 0.5):
         steps_n = differ = 0; gap = 0; amb = 0
         for run in range(5):
             table = world.graph_world(**{k: v for k, v in S["world"].items() if k != "form"}, seed=200 + run, branching=b)
-            plan = {"agents": 100, "kinds": kinds(c), "shown": S["swarm"]["shown"], "segment": S["swarm"]["segment"]}
+            plan = {"agents": N, "kinds": kinds(c), "shown": S["swarm"]["shown"], "segment": S["swarm"]["segment"]}
             walks, exposure, _labels = agents.run_swarm(table, plan, seed=1200 + run)
             rows = {tuple(r["step"]): r for r in count.count_steps(walks, exposure)}
             routes = [loop_erase(w["stations"]) for w in walks]
