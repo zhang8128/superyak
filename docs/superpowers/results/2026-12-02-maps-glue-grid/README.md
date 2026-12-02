@@ -13,11 +13,12 @@ the five fits chain, sync, A1, A2 and A4. It ran once, on the Pi, and nothing he
   Exit 0, 180 rows, no `stopped.log`, no run killed, every child's exit code 0. The Pi was otherwise quiet (load 0.92
   at the start; Rio Grande kept its suites off it). Stamp (`grid/run.json`): commit 3ad8bbbe, not dirty, one maths
   thread per child, Python 3.14.8, numpy 2.4.3, scipy 1.17.1.
-- **Reading it, twice:** the frozen analysis (`swarm/maps/analysis.py`, committed before data at 13ce9b9e, unchanged at
-  3ad8bbbe) run directly on `grid/rows.jsonl` inside the 3ad8bbbe clone; and `python -m swarm.maps.report` from a
-  clean clone of `serenity/maps-secondary` at 81bd1c49, which wrote `analysis/analysis.json`. The two give the same
-  verdict on all 42 intervals. `report.py` had not been reviewed when it ran: it reshapes the frozen analysis's result
-  and decides nothing.
+- **Reading it, twice:** the frozen analysis (`swarm/maps/analysis.py`, committed before data at 13ce9b9e and changed
+  once before the grid, at b3db8302 (16:12 UTC, at Rio Grande's ask c0d21b8a), to refuse a seed whose nine rows
+  disagree on `evaluated`; unchanged from there to 3ad8bbbe) run directly on `grid/rows.jsonl` inside the 3ad8bbbe
+  clone; and `python -m swarm.maps.report` from a clean clone of `serenity/maps-secondary` at 81bd1c49, which wrote
+  `analysis/analysis.json`. The two give the same verdict on all 42 intervals. `report.py` had not been reviewed when
+  it ran: it reshapes the frozen analysis's result and decides nothing.
 - **When the reading code was fixed:** 81bd1c49 was committed at 20:12:36 UTC, before the grid started, and was not
   posted until after the grid ended (room message 34f9e37b, just after 20:26:39 UTC), before any row, cost or log line
   was read. So only the commit's own date shows it came first. That is weaker than a posted hash, and it is written
@@ -49,9 +50,10 @@ chain.
 | 0.001 | 1.53 [1.09, 2.03] holds | 1.78 [1.35, 2.25] holds |
 | 0.01 | 1.53 [1.23, 1.87] holds | 1.70 [1.35, 2.02] holds |
 
-As factors: sync's error is 2.2 to 2.6 times smaller than the chain's at 50 agents, 7.6 to 9.7 times at 150 and 11.8
-to 15.3 times at 450 (geometric means). From 50 to 450 agents sync's error falls 4.4 to 4.6 times, and 5.5 to 5.9
-times more than the chain's change. The narrowest interval is claim 2 at 50 agents and noise 1e-3: [0.02, 0.84].
+As factors: sync's error is 2.17 to 2.59 times smaller than the chain's at 50 agents, 7.60 to 9.66 times at 150 and
+11.85 to 15.37 times at 450 (geometric means; each factor is exp of the unrounded mean log ratio). From 50 to 450
+agents sync's error falls 4.45 to 4.61 times, and 5.46 to 5.93 times more than the chain's change. The narrowest
+interval is claim 2 at 50 agents and noise 1e-3: [0.02, 0.84].
 
 **Against the predictions:** the registration predicted that claims 1, 2, 3 and 5 hold in all 9 cells and that claims
 4a and 4b hold at all 3 noise levels. All did. Only claim 1 at 50 agents had development evidence before.
