@@ -47,6 +47,25 @@ def pair_similarity(near: Mapping[int, complex], far: Mapping[int, complex]) -> 
     return complex(u), complex(v)
 
 
+def pair_similarity_closed(near: Mapping[int, complex], far: Mapping[int, complex]) -> tuple[complex, complex]:
+    """pair_similarity's least squares in closed form, in plain Python: u = sum conj(f - mean f)(n - mean n) /
+    sum |f - mean f|^2 and v = mean n - u mean f, over the shared stations. Unlike the general solver it refuses a pair
+    sharing one station (graph never fits one). Not the registered path: graph uses it only when given it."""
+    try:  # none shared or no spread (one station, or all coincide) divides by zero; a huge value overflows
+        common = sorted(set(near) & set(far))
+        f = [complex(far[s]) for s in common]
+        n = [complex(near[s]) for s in common]
+        fm, nm = sum(f) / len(f), sum(n) / len(n)
+        sxx = sum(abs(x - fm) ** 2 for x in f)
+        u = sum((x - fm).conjugate() * (y - nm) for x, y in zip(f, n)) / sxx
+        v = nm - u * fm
+    except (ArithmeticError, TypeError, ValueError):
+        raise PortError("a pair's shared stations fix no frame between them") from None
+    if not (abs(u) > 0 and np.isfinite(abs(u) + abs(v))):  # u = 0 maps far onto one point; NaN or inf fix nothing
+        raise PortError("a pair's shared stations fix no frame between them")
+    return u, v
+
+
 def shared_counts(maps: Sequence[Mapping[int, complex]]) -> dict[tuple[int, int], int]:
     holders = defaultdict(list)
     for a, held in enumerate(maps):
@@ -60,8 +79,9 @@ def shared_counts(maps: Sequence[Mapping[int, complex]]) -> dict[tuple[int, int]
     return counts
 
 
-def graph(maps: Any, anchor: Any) -> Graph:
-    """Place the agents the anchor reaches by pairs sharing 2 or more stations, in breadth-first order."""
+def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
+    """Place the agents the anchor reaches by pairs sharing 2 or more stations, in breadth-first order. Each pair's
+    (u, v) comes from `similarity`: the registered pair_similarity unless another implementation is given."""
     if not isinstance(maps, Sequence) or not maps or not all(isinstance(m, Mapping) for m in maps):
         raise PortError("maps must be a non-empty list of maps")
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
@@ -76,7 +96,7 @@ def graph(maps: Any, anchor: Any) -> Graph:
         for b in sorted(near[a]):
             if b not in seen:
                 seen.add(b); order.append(b); todo.append(b)
-                edges.append((a, b, *pair_similarity(maps[a], maps[b])))
+                edges.append((a, b, *similarity(maps[a], maps[b])))
     agents = tuple(sorted(seen))
     index = {a: i for i, a in enumerate(agents)}
     placed = tuple(maps[a] for a in agents)
@@ -87,7 +107,7 @@ def graph(maps: Any, anchor: Any) -> Graph:
             i, j = index[a], index[b]
             shared.append((i, j, tuple(sorted(set(maps[a]) & set(maps[b])))))
             if k >= 2:
-                pairs.append((i, j, *pair_similarity(maps[a], maps[b])))
+                pairs.append((i, j, *similarity(maps[a], maps[b])))
     return Graph(placed, agents, index[anchor], tuple(pairs), tree, tuple(shared))
 
 

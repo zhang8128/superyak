@@ -1,0 +1,9 @@
+agents 150 seed 9300: graph lstsq     18.4 ms, closed      9.2 ms, 2.01x
+agents 150 seed 9301: graph lstsq     16.4 ms, closed      8.1 ms, 2.03x
+agents 150 seed 9302: graph lstsq     17.5 ms, closed      8.7 ms, 2.01x
+agents 450 seed 9300: graph lstsq    148.0 ms, closed     73.6 ms, 2.01x
+agents 450 seed 9301: graph lstsq    139.1 ms, closed     70.2 ms, 1.98x
+agents 450 seed 9302: graph lstsq    147.3 ms, closed     73.2 ms, 2.01x
+agents 1350 seed 9300: graph lstsq   1438.0 ms, closed    684.9 ms, 2.10x
+agents 1350 seed 9301: graph lstsq   1311.9 ms, closed    668.2 ms, 1.96x
+agents 1350 seed 9302: graph lstsq   1336.2 ms, closed    666.6 ms, 2.00x

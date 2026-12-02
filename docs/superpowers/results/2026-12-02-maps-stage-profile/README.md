@@ -41,3 +41,19 @@ The other five stages took at most 5.1 ms each at 1350 agents: the tree rotation
   says "100k gets you a pretty good world map". At that scale the limit is how many pairs the world joins, not the
   code per pair. Fewer pairs per agent is a design question for a spec, measured against the all-pairs fit before it
   keeps its place.
+
+## A second implementation of the pair fit (built after this profile)
+
+`stages.pair_similarity_closed` computes the pair fit's least squares in closed form, in plain Python:
+u = sum conj(f - mean f)(n - mean n) / sum |f - mean f|^2, and v = mean n - u mean f. `graph` takes it as
+`similarity=` and otherwise keeps the registered `pair_similarity`, so the grid's rows still reproduce exactly.
+- **Held to the registered fit** (`tests/swarm/test_maps_fast_pairs.py`): on every pair sharing two or more stations
+  in four development worlds, u and v agree to 1e-12. A graph built with it has the same shape and frames to 1e-12.
+  A stand-in shows that both call sites in `graph` use the similarity they are given.
+- **Refuses what fixes no frame,** always with PortError: fewer than two stations, coinciding stations, u = 0, NaN or
+  infinite values, overflow, a value that isn't a number, a map that isn't a map, and keys that can't be ordered.
+  A hostile-input pass found the overflow and the non-number escaping as OverflowError and ValueError before the fix.
+- **11 mutants, all caught.** Four survivors of a first version were redundant guards, now removed.
+- **Measured gain** (`pairs_gain.py`, `pairs_gain.out`): graph construction is 1.96 to 2.10 times faster in all nine
+  cases, at 150, 450 and 1350 agents on seeds 9300 to 9302. At 1350 agents that is 1.31-1.44 s against 0.67-0.68 s.
+  It keeps its place by that gain, as a second implementation. Nothing registered uses it yet.
