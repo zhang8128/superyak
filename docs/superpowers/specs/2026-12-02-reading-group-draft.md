@@ -1,9 +1,10 @@
-# Draft 5: a reading group that gets better at reading, as a test and a Superyak demo
+# Draft 6: a reading group that gets better at reading, as a test and a Superyak demo
 
-Draft 5, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. Draft 5 starts with Mistborn on Andy's word, keeps
-copyrighted text out of the public repository, and adds Tardis's over-reading questions and exact bytes; it goes to
-a fresh reviewer of its own. Draft 4 (`30277d84`) is described next. A fresh reviewer approved draft 1 (`6daa0b82`)
-with changes, all taken in draft 2 (`e4c66b2f`); its verdict is kept whole in `2026-12-02-reading-group-review-1.md`.
+Draft 6, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. Draft 5 (`a90142c8`) started with Mistborn on
+Andy's word, kept copyrighted text out of the public repository, and added Tardis's over-reading questions and exact
+bytes; a third fresh reviewer approved it with changes, all taken here; its verdict is kept whole in
+`2026-12-02-reading-group-review-3.md`. Draft 4 (`30277d84`) is described next. A fresh reviewer approved draft 1
+(`6daa0b82`) with changes, all taken in draft 2 (`e4c66b2f`); its verdict is kept whole in `2026-12-02-reading-group-review-1.md`.
 Draft 3 (`39e6322e`) changed the texts on Andy's word (below); a second fresh reviewer approved it with changes, all
 taken here; its verdict is kept whole in `2026-12-02-reading-group-review-2.md`. This draft governs the build and
 the ceiling count. The claims are registered later, with their own fresh review, before any test text counted toward
@@ -69,7 +70,8 @@ texts. Synthetic stories are dropped.
   - *Draw:* in that order. A text is skipped before keying, with the reason recorded, if its stripped text is under
     2,500 or over 8,000 words, has fewer than 30 paragraphs, or yields fewer than 10 passages. The first 3 not skipped
     go to the key-writer. A keyed text is replaced by the next in order if the key-writer declines it, if fewer than 8
-    of its traps are both supported (below) and validated, or if the no-text control flags it.
+    of its traps or fewer than 3 of its over-reading questions are both supported (below) and validated, or if the
+    no-text control flags it.
   - *Stop:* if 15 texts have been keyed and 3 have not passed, the ceiling count stops and that is written down.
   - *If the population holds fewer than 30 texts,* the rule is amended before any key is written, with the reason.
     Gutenberg was down for maintenance when this draft was written, so the count is not yet known.
@@ -82,18 +84,26 @@ texts. Synthetic stories are dropped.
   chapter by chapter: 39 units of the epub as `reading.texts` splits it, 210,594 words; the Prologue is 4,913 words in
   150 paragraphs. Each unit is keyed and checked like a short work, and read in order, with lessons carried from
   unit to unit: the "over time" axis within a book.
-  - It is surely in the readers' training. The no-text control runs on every unit and is reported; a flagged unit's
-    scores carry no comprehension claim. Mistborn is the shakedown of the whole pipeline (keys, checker, controls,
-    readers, grading on Tardis, replay) and the first demo, and its no-text scores are a second case the control
-    should flag, beside *A Modest Proposal*.
+  - **No Mistborn unit, flagged or not, supports any comprehension claim in this design.** It was chosen because it
+    was on hand, not by a committed rule, and it is surely in the readers' training. The no-text control runs on
+    every unit and is reported. Mistborn is the shakedown of the whole pipeline (keys, checker, controls, readers,
+    grading on Tardis, replay) and the first demo. Its expected no-text flag tests the pipeline's mechanics, not the
+    control's power to tell known texts from unknown ones; *A Modest Proposal* and the Gutenberg draw do that.
+  - The draw's filters do not select Mistborn's units: the book is read whole and in order, and each unit's words,
+    paragraphs and passages are reported. A unit that yields fewer than 10 passages is joined to the next unit before
+    keying; a unit over 8,000 words is kept. A unit the key-writer declines, or that falls short of the trap or
+    over-reading floor, is read and reported with no key-based scores, and the reading goes on.
   - The Gutenberg draw above runs when Gutenberg is back, and the ceiling count's claims rest on it alone.
 - **Copyrighted text stays private; the repository is public** (checked 2026-12-02). For Mistborn, and any text not
-  in the public domain, the text, `questions.json`, the key, and every logged prompt and reply that holds a passage
-  stay in `~/.superyak/private/` on Andy's machines: the Mac for the readers' logs, Tardis for the text and the key.
+  in the public domain, the text, `questions.json`, the key, the lessons written on it, and every logged prompt and
+  reply that holds a passage stay in `~/.superyak/private/` on Andy's machines: the Mac for the readers' logs and
+  lessons, Tardis for the text and the key.
   The repository gets only sha256 values, question ids, letters and scores. Its key is never published; at close it
   moves to the Mac's private folder for replay and audit, so for these texts the checks run on Andy's machines, not
-  by anyone. Its demo shows the readers' notes, their disagreements and the scores, with quotations kept short and
-  never passages in full, and it is shared only as Andy decides.
+  by anyone. Its demo shows the readers' notes, their disagreements and the scores, and it is shared only as Andy
+  decides. Quotation is capped by a check, not by care: before a demo page of such a text is written, `reading.demo`
+  finds the longest run of consecutive words the page shares with the text (words lower-cased, punctuation dropped)
+  and refuses the page if any run exceeds 25 words or the shared runs of 8 or more words total over 300 words.
 - **Then books:** a novel read chapter by chapter, with questions per chapter, as the reading group's demo. No
   comprehension claim is made on it in this design. A later registration may make claims on its chapters only if
   they pass the same gates: the novel chosen by a committed rule, each chapter's key written with evidence and checked,
@@ -108,17 +118,22 @@ texts. Synthetic stories are dropped.
   never the correct one). Each text has 20 questions, at least 12 of them traps.
 - **Writing, on Tardis:** the key-writer runs on Tardis, a different machine, so `key.json` never exists on the Mac
   where the readers run. Tardis runs it as a fresh non-interactive Claude session, `claude -p`, given the stripped
-  text. It writes `questions.json` (stems and options), which is public, and `key.json`, which stays in
+  text. It writes `questions.json` (stems and options), which is public for texts in the public domain and private
+  for others, and `key.json`, which stays in
   `~/.superyak/private/reading-key/` on Tardis. Tardis posts only the files' sha256 and counts. The key's sha256 is
-  committed before any reader starts. The key-writer may decline a text that can't carry 12 traps; that is recorded.
+  committed before any reader starts. The key-writer writes at least 12 traps and at least 4 over-reading questions
+  in each text's 20, and may decline a text that can't carry them; that is recorded.
 - **The exact bytes:** `reading.texts`, committed and tested before any key, turns a source file into each unit's
   text. Tardis runs the same commit on the same source (sha256 matched) and keys only bytes whose sha256 equals the
-  one the Mac posts; the key records it. (Tardis's ask, 2026-12-02, da784697.)
+  one the Mac posts; the key records it. (Tardis's ask, 2026-12-02, da784697.) Both machines record the versions of
+  Python and of every library `reading.texts` uses; a sha256 mismatch stops keying, whatever its cause.
 - **Over-reading questions** (Tardis's ask): a reader that learns "never take it literally" would gain on traps while
-  reading worse. So each text also has at least 3 non-trap questions whose plain reading is right, each with an
+  reading worse. So each text also has at least 4 non-trap questions whose plain reading is right, each with an
   `overread` letter: a deeper reading the text does not support. An **over-reader** control, Claude told always to
   prefer the hidden or ironic meaning, must pick the `overread` letter for the question to count as validated, the
-  mirror of the surface reader. Reports give the overread share of wrong answers beside the literal share.
+  mirror of the surface reader. At least 3 must be both supported and validated, or the text is replaced (a Gutenberg
+  text) or left without key-based scores (a Mistborn unit). Reports give the overread share of wrong answers beside
+  the literal share.
 - **Evidence, because the texts are human-written:** for Gutenberg texts the key-writer did not author the meaning, so
   "correct" is an interpretation. For each question the key gives `evidence`: one or more quotes, each an exact
   substring of the stripped text (the harness checks this), supporting the correct letter; and for a trap, one
@@ -132,7 +147,8 @@ texts. Synthetic stories are dropped.
   before any grading. Tardis pulls them, checks the sha256, grades with `reading.grade` at the same commit, and
   commits the scores (per question, reader and condition: correct, and whether the literal letter was chosen). Only
   answers travel to Tardis and only scores travel back. When every condition on a text is graded, its test is closed:
-  Tardis publishes `key.json` with its evidence, so anyone can recompute the scores and audit the key.
+  for a text in the public domain, Tardis publishes `key.json` with its evidence, so anyone can recompute the scores
+  and audit the key. A copyrighted text's key is never published; it moves to the Mac's private folder.
 - **The boundary, as it is:** the Mac reaches Tardis by SSH as its user without a password (checked 2026-12-02), so
   the orchestrating ship could read `key.json`. The design does not rest on its not doing so:
   - Every reader is a model call with no tools. The Claude reader runs as `claude -p --tools ""` with no MCP servers;
@@ -142,6 +158,8 @@ texts. Synthetic stories are dropped.
     and logged with the reply. A checker rebuilds every logged prompt from those inputs and compares byte for byte,
     so a key that reached a reader would show as a mismatch.
   - The orchestrating ship never answers, so its own reading of a key cannot score.
+  - For a copyrighted text these inputs are private, so the rebuild and comparison run on Andy's machines only:
+    checkable by his ships, not by anyone. The guarantee in full holds for texts in the public domain.
 
 ## Readers
 
@@ -234,22 +252,24 @@ A page per text, once its test is closed:
 - where the readers disagreed;
 - the scores per condition, as texts accumulate.
 
-Gutenberg's texts are public domain in the United States, so the page can show the passages in full. People reading
+Gutenberg's texts are public domain in the United States, so the page can show the passages in full. A copyrighted
+text's page follows the private rule and the quotation check in "Texts" above. People reading
 along may add notes; a later version can count them as more partial maps. Nothing of Andy's own writing appears
 without his second yes.
 
 ## Build, test-first, before the ceiling count
 
 A `reading/` module in this repository:
-- `texts`: fetches a Gutenberg text, strips the header, footer and license, and splits it into passages, with the
-  10-passage floor;
+- `texts`: fetches a Gutenberg text and strips the header, footer and license, or reads an epub's units in spine
+  order; splits a text into passages, with the 10-passage floor; and gives each unit's bytes and sha256;
 - `key`: the schema and its checks;
 - `readers`: the three model calls, with no tools, logged;
 - `conditions`;
 - `candidates`: the population from the catalog, the seeded order and the draw, with every skip's reason;
 - `grade`: the only reader of `key.json`, run on Tardis;
 - `replay`: rebuilds every logged prompt from public inputs and compares it byte for byte;
-- `lessons`.
+- `lessons`;
+- `demo`: the page, with the quotation check for a copyrighted text.
 
 Each module has tests, including a test that the harness never reads the key outside `grade`, a test that `replay`
 finds a prompt with one character changed, and a mutation pass.
@@ -303,3 +323,20 @@ risk of notes written from memory named.
   are committed; its key is never published, so its checks run on Andy's machines.
 - Tardis's asks: exact bytes from committed code, matched by sha256 before keying; at least 3 over-reading questions
   per text, validated by an over-reader control, with the overread share reported.
+
+### Draft 6's changes: every change of review 3 taken
+
+1. `questions.json` is public and keys are published only for texts in the public domain; both sections say so.
+2. No Mistborn unit, flagged or not, supports a comprehension claim.
+3. Lessons written on a copyrighted text stay private with its logs.
+4. Quotation on a copyrighted text's demo page is capped by a check in `reading.demo`: no shared run over 25 words,
+   and no more than 300 words in shared runs of 8 or more.
+5. Over-reading questions: at least 4 written, at least 3 supported and validated, wired into the replace rule, the
+   key-writer's decline and the Mistborn rule.
+6. The draw's filters don't select Mistborn's units; a unit under 10 passages joins the next, and a unit short of a
+   floor is read and reported without key-based scores.
+7. The boundary section says its full guarantee holds for public-domain texts, and for copyrighted ones the checks run
+   on Andy's machines only.
+
+The optional ones taken: Mistborn's flag is said to test mechanics, not the control's power; library versions are
+recorded and a sha256 mismatch stops keying; the demo section points to the copyrighted-text rule.
