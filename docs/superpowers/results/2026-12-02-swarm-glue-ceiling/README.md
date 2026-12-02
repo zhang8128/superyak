@@ -7,7 +7,8 @@ branching is 1, 2, 3 and 5. `ceiling.py [agents]` makes both outputs.
 - `output.txt`: 100 agents, on the Mac (glue design, draft 0 and 1).
 - `output-1000.txt`: 1,000 agents, on the Pi, 2026-12-02 from 09:15:00 to 09:15:07 UTC, from a clean checkout of
   `93ceac57`. The run was under the group watchdog at 2 GB; its exact peak was 27 MB. The time was posted first
-  (all hands 54386de8).
+  (all hands 54386de8). That peak was read before the watchdog's launcher (2026-12-02), when a child on Linux
+  reported at least its parent's peak, so 27 MB is an upper bound, not the run's own peak.
 
 L is a lower bound on the finders: every explanation in which takers copy only from takers they were shown has at
 least L. "L>witnesses" is the share of steps where the rule's count is below it. "Mean gap" is L less the rule's

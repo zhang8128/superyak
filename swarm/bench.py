@@ -7,6 +7,11 @@ own and not the stage before it. The first row is the baseline, a process that o
 time and peak include it, so a stage's own share is its row less the baseline. CPU seconds are user plus system time
 from wait4, exact and blind to waiting. The Mac runs N of 100 or less (spec, memory); larger N run on the Pi.
 
+The peaks come through the watchdog's launcher, so each is the stage's own whatever this process holds. On Linux the
+floor is the launcher's size, about 13 MB: a stage under it would read as 13 MB there. The baseline is above it (20.4
+MB on the Pi, 2026-12-02), so every row is the stage's own. Before the launcher, every row on the Pi read this
+process's peak instead (21.8 MB in all nine rows at N 10 and 100; Rio Grande, 301b02f6).
+
 Before anything is measured, one unmeasured process loads ncat's kernel, which compiles it into the user's cache on a
 machine that has not built it yet; so no row holds a compile, and the cells row holds only loading it.
 """
