@@ -1,0 +1,21 @@
+Prediction (b), registered at 3897289c. D = MAE(counter) - MAE(witnesses); above 0, the witness rule was closer. Per counter: mean D, 95% interval, corrected interval.
+branching 1 c 0 (n 20): walks -4.4224 [-5.2219 to -3.6944] (-5.7016 to -3.3633); routes +7.4786 [+6.0563 to +8.9992] (+5.2828 to +10.0310): fails
+branching 1 c 0.25 (n 20): walks +6.2913 [+5.1855 to +7.3320] (+4.5403 to +7.9051); routes +4.9567 [+3.8640 to +6.1299] (+3.2274 to +6.8848): holds
+branching 1 c 0.5 (n 20): walks +18.1314 [+16.9247 to +19.3471] (+16.2288 to +20.0246); routes +3.4585 [+2.5957 to +4.3676] (+2.0870 to +4.9174): holds
+branching 1 c 0.75 (n 20): walks +30.8331 [+28.7048 to +33.1540] (+27.7355 to +34.4714); routes +2.5865 [+2.0262 to +3.2077] (+1.7535 to +3.6467): holds
+branching 2 c 0 (n 20): walks -2.1991 [-2.4454 to -1.9419] (-2.5945 to -1.7900); routes +3.4115 [+2.8164 to +4.0281] (+2.3943 to +4.4183): fails
+branching 2 c 0.25 (n 20): walks +5.6356 [+5.1572 to +6.1421] (+4.9601 to +6.4931); routes +1.8067 [+1.3634 to +2.2623] (+1.1001 to +2.5579): holds
+branching 2 c 0.5 (n 20): walks +14.0109 [+13.2012 to +14.8801] (+12.8189 to +15.5373); routes +0.6889 [+0.3763 to +1.0046] (+0.1690 to +1.1762): holds
+branching 2 c 0.75 (n 20): walks +23.0230 [+21.8184 to +24.3568] (+21.2294 to +25.3727); routes +0.3519 [+0.1432 to +0.5636] (+0.0293 to +0.6970): holds
+branching 3 c 0 (n 20): walks -1.2336 [-1.3610 to -1.1244] (-1.4461 to -1.0656); routes +0.1240 [-0.0361 to +0.3069] (-0.1180 to +0.4454): fails
+branching 3 c 0.25 (n 20): walks +4.6817 [+4.4185 to +4.9924] (+4.3060 to +5.2428); routes -0.6477 [-0.7907 to -0.5044] (-0.8778 to -0.4230): fails
+branching 3 c 0.5 (n 20): walks +11.1497 [+10.5707 to +11.7765] (+10.3171 to +12.2074); routes -0.6370 [-0.7316 to -0.5474] (-0.7926 to -0.5017): fails
+branching 3 c 0.75 (n 20): walks +17.9450 [+17.1037 to +18.8618] (+16.7228 to +19.5293); routes -0.2976 [-0.4208 to -0.1758] (-0.4894 to -0.1089): fails
+branching 5 c 0 (n 20): walks -0.5047 [-0.5291 to -0.4801] (-0.5439 to -0.4650); routes -0.4268 [-0.4570 to -0.3954] (-0.4706 to -0.3738): fails
+branching 5 c 0.25 (n 20): walks +3.3445 [+3.1588 to +3.5402] (+3.0537 to +3.6515); routes -0.3695 [-0.4213 to -0.3154] (-0.4483 to -0.2796): fails
+branching 5 c 0.5 (n 20): walks +7.4540 [+7.1881 to +7.6980] (+7.0380 to +7.8444); routes -0.1292 [-0.1802 to -0.0755] (-0.2105 to -0.0343): fails
+branching 5 c 0.75 (n 20): walks +12.0031 [+11.5955 to +12.3975] (+11.3625 to +12.6006); routes +0.1797 [+0.1190 to +0.2539] (+0.0879 to +0.3111): holds
+Excluded runs: none
+(b) holds in 7 of the 12 complete copying cells (12 planted).
+Holds wherever copying is planted: no.
+Fails, after correction, in: branching 1 c 0; branching 2 c 0; branching 3 c 0; branching 3 c 0.25; branching 3 c 0.5; branching 3 c 0.75; branching 5 c 0; branching 5 c 0.25; branching 5 c 0.5.
