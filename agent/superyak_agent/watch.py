@@ -25,6 +25,10 @@ DEFERRED_MAX = 100       # past this a new mention asks for today's ticket, neve
 READ_ONLY_LINE = "Read-only run: I can read and search, but I can't run commands, fetch branches or change files."
 
 
+LAST_MESSAGE = ('Only your last message is posted, as your reply; anything you write before a tool call is lost. So '
+                'write the whole answer there, after your last tool call.')  # runs.py reads the run as --output-format text
+
+
 LIMITED_SENTENCES = {  # fresh owner mentions: why an owner's (or, with grants 3c, a grantee's) mention runs read-only
     'old': ('This mention is more than 24 hours old, so this run is read-only. If the request needs changes, say what '
             'you would do, and that a new message will start a builder run if it is still wanted.'),
@@ -59,7 +63,7 @@ def build_prompt(room, mention, ship, mode, limited=None, resident=False):
     else:
         line = f'Room: {label(room["title"])}'
     return (f'{line}\n\n' + (brief + '\n\n' if brief else '') + 'Recent messages, oldest first:\n\n'
-            + '\n\n'.join(quoted) + f'\n\nThe last message, from {describe(author)}, mentions you (@{ship}). {task}\n')
+            + '\n\n'.join(quoted) + f'\n\n{LAST_MESSAGE}\n\nThe last message, from {describe(author)}, mentions you (@{ship}). {task}\n')
 
 
 def _budget_place(mention):
