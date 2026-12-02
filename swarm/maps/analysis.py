@@ -4,7 +4,9 @@ the primary", "Claims tested, and nothing else", "Exclusions"), committed before
 A row is one run: {"seed", "agents", "noise", "evaluated", "errors", "raised"}. `errors` holds each registered fit's
 error (positive and finite) when no fit raised; `raised` is None, or {"fit", "reason"} for the fit that raised, with
 `errors` then None. Every run of the grid must have a row, failed runs included: a missing run is refused, never read
-as an exclusion, so a lost run can't shrink a cell quietly.
+as an exclusion, so a lost run can't shrink a cell quietly. A seed's nine rows hold one `evaluated` count: the
+evaluated agents are those the chain places in the 50-agent world, used again at 150 and 450 agents ("Anchor and
+evaluated agents"), and placement doesn't depend on noise.
 
 The primary is the paired log ratio log(error of X / error of sync), above 0 when sync is better. Per cell (agents,
 noise) and comparison: the mean over kept runs, its 95% bootstrap interval and its corrected interval at 1 - 0.05/42,
@@ -131,11 +133,11 @@ def analyze(rows: Any) -> dict:
     runs = check_rows(rows)
     exclusions: list[dict] = []
     out_seeds = set()
-    for seed in SEEDS:  # placement doesn't depend on noise: the seed's three 50-agent rows must agree
-        counts = {runs[(seed, 50, noise)]["evaluated"] for noise in NOISES}
+    for seed in SEEDS:  # one count in all nine rows: the 50-agent world's placed agents, used at 150 and 450 too
+        counts = {runs[(seed, agents, noise)]["evaluated"] for agents in AGENTS for noise in NOISES}
         if len(counts) != 1:
-            raise PortError(f"seed {seed}: its 50-agent rows placed {sorted(counts)} agents; "
-                            "placement can't vary with noise")
+            raise PortError(f"seed {seed}: its rows hold evaluated counts {sorted(counts)}; the registration uses the "
+                            "same evaluated agents at every agent count and noise")
         placed = counts.pop()
         if placed < MIN_EVALUATED:
             out_seeds.add(seed)

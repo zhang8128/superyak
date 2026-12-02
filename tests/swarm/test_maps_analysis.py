@@ -102,7 +102,7 @@ def test_a_seed_whose_50_agent_world_placed_fewer_than_10_is_excluded_everywhere
     rows = grid()
     for r in rows:
         if r["seed"] == 6003:
-            r["evaluated"] = 9 if r["agents"] == 50 else 30
+            r["evaluated"] = 9
     report = an.analyze(rows)
     assert all(cell["n"] == 19 for cell in report["cells"].values())
     assert all(band["n"] == 19 for band in report["bands"].values())
@@ -200,8 +200,24 @@ def test_a_row_whose_fit_raised_holds_no_errors():
 
 
 def test_the_three_50_agent_rows_of_a_seed_must_agree_on_placement():
-    with pytest.raises(PortError, match="placed"):
+    with pytest.raises(PortError, match="seed 6004"):
         an.analyze(replace(grid(), 6004, 50, 1e-2, evaluated=39))
+
+
+@pytest.mark.parametrize("agents, noise", [(150, 1e-4), (450, 1e-2), (150, 1e-3)])
+def test_a_seed_evaluates_the_same_agents_at_every_agent_count(agents, noise):
+    """The registration: "The same anchor and the same evaluated agents are used at 150 and 450 agents." A driver that
+    evaluated each world's own placed agents would change what Claim 4 compares (Rio Grande, c0d21b8a)."""
+    with pytest.raises(PortError, match="seed 6004"):
+        an.analyze(replace(grid(), 6004, agents, noise, evaluated=41))
+
+
+def test_a_driver_that_evaluates_every_agent_of_each_world_is_refused():
+    rows = grid()  # Rio Grande's case: 48 placed at 50 agents, then all of their own at 150 and 450
+    for r in rows:
+        r["evaluated"] = {50: 48, 150: 150, 450: 450}[r["agents"]]
+    with pytest.raises(PortError, match="same evaluated agents"):
+        an.analyze(rows)
 
 
 def test_a_row_with_an_extra_field_is_refused():
@@ -248,7 +264,7 @@ def test_a_raise_on_a_seed_already_out_for_placement_is_still_reported():
     rows = grid()
     for r in rows:
         if r["seed"] == 6003:
-            r["evaluated"] = 9 if r["agents"] == 50 else 30
+            r["evaluated"] = 9
     rows = replace(rows, 6003, 150, 1e-2, errors=None, raised={"fit": "A1", "reason": "made up"})
     report = an.analyze(rows)
     assert [(e["seed"], e["noise"], e["agents"], e["fit"]) for e in report["exclusions"]] == [
@@ -259,10 +275,10 @@ def test_a_raise_on_a_seed_already_out_for_placement_is_still_reported():
 def test_each_cell_reports_its_kept_runs_evaluated_counts_by_seed():
     rows = grid()
     for r in rows:
-        r["evaluated"] = {50: 40, 150: 120, 450: 300 + r["seed"] - 6000}[r["agents"]]
+        r["evaluated"] = 30 + r["seed"] - 6000
     rows = replace(rows, 6002, 150, 1e-3, errors=None, raised={"fit": "A4", "reason": "made up"})
     cell = an.analyze(rows)["cells"][(450, 1e-3)]
-    assert cell["evaluated"] == {seed: 300 + seed - 6000 for seed in an.SEEDS if seed != 6002}
+    assert cell["evaluated"] == {seed: 30 + seed - 6000 for seed in an.SEEDS if seed != 6002}
 
 
 HOSTILE = [10**5000, -10**5000, "\ud800", "", [], {}, None, math.nan, -math.inf, 1e308, True, 6000.0, [6000]]

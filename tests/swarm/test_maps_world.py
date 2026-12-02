@@ -16,7 +16,9 @@ GLUE = (Path(__file__).resolve().parents[2]
         / "docs/superpowers/results/2026-12-02-swarm-maps-ceiling/glue.py")
 
 # Known answers from glue.py's world() at febbeffb: (seed, agents, noise) -> (stations summed over maps, z[0], w[0]).
-# These are the generator's own draws and hold on every machine (Rio Grande checked them on the Pi, aarch64).
+# w[0] and the totals come straight from the generator. z[0] also goes through np.exp, so it is a known answer only
+# where it has been seen: the Mac (arm64) and the Pi (aarch64, Rio Grande). x86 is untested until CI's check-swarm
+# step reaches it; if it differs there, z[0] is compared to a tolerance (c0d21b8a).
 # The maps themselves divide complex numbers, which rounds differently from one machine to another (d7eb9067), so they
 # are checked against the script on the machine running the tests. Recorded on the Mac only (arm64, Python 3.13.5,
 # numpy 2.4.3), never compared, a sha256 over every map value by repr: 726d955a...f2b (3300, 50, 0),
