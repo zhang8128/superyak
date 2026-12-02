@@ -83,7 +83,7 @@ TUNING_EXTRA ?= train
 
 PEER_BUNDLE ?= $(CURDIR)/superyak-peer-source.tar.gz
 
-.PHONY: merge-sitting imprint-plan imprint-read imprint-send imprint-status imprint-withdraw imprint-shorten imprint-verify station-imprints station-imprint-admit station-imprint-use station-imprint-use-run station-imprint-delete dock kick install-hooks station-share-link station-pending station-approve station-deny station-rooms station-trust-list station-trust-grant station-pair-trusted station-bridge station-unbridge station-add-ship station-open-room station-moderate station-unmoderate station-backup station-restore-test station-restore-reconcile station-journal station-carry-nonces station-alerts station-units station-units-remove embedder-keep-loaded federation-units federation-units-remove wormhole-personas wormhole-key setup-agent check-agent setup-team check-team setup-tuning check-tuning tuning setup-peer check-peer home home-demo peer-bundle help setup setup-engram setup-lighthouse setup-atlas check check-engram check-lighthouse check-atlas check-integration check-research-tasks atlas atlas-demo chat serve sessions adna status stampede-config stampede-plan stampede-deploy stampede-simulate stampede research-poc research-task lead-probe station-lessons-room station-lessons-add lessons-room lessons-where lessons-ship lessons-check lessons-lay lessons-list lessons-own-shown lesson-receipts lesson-segments lessons-units lessons-units-remove lessons-prompt-near lessons-timing lesson-repeat lesson-repeats join-machine-plan mutants lesson-outcome lesson-outcomes
+.PHONY: merge-sitting imprint-plan imprint-read imprint-send imprint-status imprint-withdraw imprint-shorten imprint-verify station-imprints station-imprint-admit station-imprint-use station-imprint-use-run station-imprint-delete dock kick install-hooks station-share-link station-pending station-approve station-deny station-rooms station-trust-list station-trust-grant station-pair-trusted station-bridge station-unbridge station-add-ship station-open-room station-moderate station-unmoderate station-backup station-restore-test station-restore-reconcile station-journal station-carry-nonces station-alerts station-units station-units-remove embedder-keep-loaded federation-units federation-units-remove wormhole-personas wormhole-key setup-agent check-agent setup-team check-team setup-tuning check-tuning tuning setup-peer check-peer home home-demo peer-bundle help setup setup-engram setup-lighthouse setup-atlas check check-engram check-lighthouse check-atlas check-integration check-research-tasks check-reading atlas atlas-demo chat serve sessions adna status stampede-config stampede-plan stampede-deploy stampede-simulate stampede research-poc research-task lead-probe station-lessons-room station-lessons-add lessons-room lessons-where lessons-ship lessons-check lessons-lay lessons-list lessons-own-shown lesson-receipts lesson-segments lessons-units lessons-units-remove lessons-prompt-near lessons-timing lesson-repeat lesson-repeats join-machine-plan mutants lesson-outcome lesson-outcomes
 
 help:
 	@echo "make setup-tuning / check-tuning  Install/check clinical and biotech LoRA tools"
@@ -168,7 +168,7 @@ setup-lighthouse:
 	cd lighthouse && pnpm install --frozen-lockfile
 	cd lighthouse && pnpm build
 
-check: check-engram check-lighthouse check-atlas check-integration check-research-tasks check-peer check-tuning check-team check-agent
+check: check-engram check-lighthouse check-atlas check-integration check-research-tasks check-reading check-peer check-tuning check-team check-agent
 
 check-engram:
 	cd engram && LIGHTHOUSE_REPO="$(CURDIR)/lighthouse" uv run --locked --extra dev python -m pytest -q -ra --tb=short
@@ -178,6 +178,11 @@ check-atlas:
 
 check-research-tasks:
 	"$(RESEARCH_TASK_PYTHON)" -m pytest tests/research_tasks -q -ra --tb=short
+
+# The reading group's harness (design: docs/superpowers/specs/2026-12-02-reading-group-draft.md). Standard library
+# only, so the Python that runs the research tasks' tests runs these.
+check-reading:
+	PYTHONDONTWRITEBYTECODE=1 "$(RESEARCH_TASK_PYTHON)" -m pytest tests/reading -q -ra --tb=short -p no:cacheprovider
 
 check-lighthouse:
 	cd lighthouse && pnpm check && pnpm proof && pnpm recall:proof
