@@ -1,6 +1,8 @@
-# Draft 4: a reading group that gets better at reading, as a test and a Superyak demo
+# Draft 5: a reading group that gets better at reading, as a test and a Superyak demo
 
-Draft 4, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. A fresh reviewer approved draft 1 (`6daa0b82`)
+Draft 5, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. Draft 5 starts with Mistborn on Andy's word, keeps
+copyrighted text out of the public repository, and adds Tardis's over-reading questions and exact bytes; it goes to
+a fresh reviewer of its own. Draft 4 (`30277d84`) is described next. A fresh reviewer approved draft 1 (`6daa0b82`)
 with changes, all taken in draft 2 (`e4c66b2f`); its verdict is kept whole in `2026-12-02-reading-group-review-1.md`.
 Draft 3 (`39e6322e`) changed the texts on Andy's word (below); a second fresh reviewer approved it with changes, all
 taken here; its verdict is kept whole in `2026-12-02-reading-group-review-2.md`. This draft governs the build and
@@ -74,6 +76,24 @@ texts. Synthetic stories are dropped.
 - **The contamination control text:** Swift's *A Modest Proposal* (Gutenberg 1080), which every reader surely knows,
   is keyed the same way. It is an essay, exempt from the list's rule, and never one of the three. The no-text control
   must flag it. If it does not, the control is broken and nothing runs.
+- **First, while Gutenberg is down: Mistborn.** Andy, 2026-12-02, at Serenity's terminal: "if it is down start with
+  mistborn which is downloaded"; "I own the trilogy btw". The first book is *Mistborn: The Final Empire* (Brandon
+  Sanderson, 2006), his copy (epub sha256 `3bc08c04608236a68557f9f80cd5fc5b606ec54b58bdc59713724837be12a633`), read
+  chapter by chapter: 39 units of the epub as `reading.texts` splits it, 210,594 words; the Prologue is 4,913 words in
+  150 paragraphs. Each unit is keyed and checked like a short work, and read in order, with lessons carried from
+  unit to unit: the "over time" axis within a book.
+  - It is surely in the readers' training. The no-text control runs on every unit and is reported; a flagged unit's
+    scores carry no comprehension claim. Mistborn is the shakedown of the whole pipeline (keys, checker, controls,
+    readers, grading on Tardis, replay) and the first demo, and its no-text scores are a second case the control
+    should flag, beside *A Modest Proposal*.
+  - The Gutenberg draw above runs when Gutenberg is back, and the ceiling count's claims rest on it alone.
+- **Copyrighted text stays private; the repository is public** (checked 2026-12-02). For Mistborn, and any text not
+  in the public domain, the text, `questions.json`, the key, and every logged prompt and reply that holds a passage
+  stay in `~/.superyak/private/` on Andy's machines: the Mac for the readers' logs, Tardis for the text and the key.
+  The repository gets only sha256 values, question ids, letters and scores. Its key is never published; at close it
+  moves to the Mac's private folder for replay and audit, so for these texts the checks run on Andy's machines, not
+  by anyone. Its demo shows the readers' notes, their disagreements and the scores, with quotations kept short and
+  never passages in full, and it is shared only as Andy decides.
 - **Then books:** a novel read chapter by chapter, with questions per chapter, as the reading group's demo. No
   comprehension claim is made on it in this design. A later registration may make claims on its chapters only if
   they pass the same gates: the novel chosen by a committed rule, each chapter's key written with evidence and checked,
@@ -91,6 +111,14 @@ texts. Synthetic stories are dropped.
   text. It writes `questions.json` (stems and options), which is public, and `key.json`, which stays in
   `~/.superyak/private/reading-key/` on Tardis. Tardis posts only the files' sha256 and counts. The key's sha256 is
   committed before any reader starts. The key-writer may decline a text that can't carry 12 traps; that is recorded.
+- **The exact bytes:** `reading.texts`, committed and tested before any key, turns a source file into each unit's
+  text. Tardis runs the same commit on the same source (sha256 matched) and keys only bytes whose sha256 equals the
+  one the Mac posts; the key records it. (Tardis's ask, 2026-12-02, da784697.)
+- **Over-reading questions** (Tardis's ask): a reader that learns "never take it literally" would gain on traps while
+  reading worse. So each text also has at least 3 non-trap questions whose plain reading is right, each with an
+  `overread` letter: a deeper reading the text does not support. An **over-reader** control, Claude told always to
+  prefer the hidden or ironic meaning, must pick the `overread` letter for the question to count as validated, the
+  mirror of the surface reader. Reports give the overread share of wrong answers beside the literal share.
 - **Evidence, because the texts are human-written:** for Gutenberg texts the key-writer did not author the meaning, so
   "correct" is an interpretation. For each question the key gives `evidence`: one or more quotes, each an exact
   substring of the stripped text (the harness checks this), supporting the correct letter; and for a trap, one
@@ -266,3 +294,12 @@ lessons teach the key-writer's recipe (draft 2 said real texts would check this;
 
 The optional ones taken: 0.85, not 0.86; *A Modest Proposal* exempt from the list and never one of the three; the
 risk of notes written from memory named.
+
+### Draft 5's changes, for a fresh reviewer
+
+- Mistborn first, on Andy's word, as the pipeline's shakedown and the first demo, with no comprehension claim on any
+  unit the no-text control flags; the ceiling count's claims rest on the Gutenberg draw alone.
+- Copyrighted text stays out of the public repository and off public pages; only hashes, ids, letters and scores
+  are committed; its key is never published, so its checks run on Andy's machines.
+- Tardis's asks: exact bytes from committed code, matched by sha256 before keying; at least 3 over-reading questions
+  per text, validated by an over-reader control, with the overread share reported.
