@@ -297,6 +297,20 @@ def test_notices_wait_when_the_only_ops_room_is_remote(station, tmp_path):
     assert w.cycle() == 1 and bodies(fake, local) == ['Jenn is asking to come aboard.']
 
 
+@pytest.mark.parametrize('mode', ['build', 'read'])
+def test_prompt_says_only_the_last_message_is_posted(station, ship_config, mode):
+    """A run's reply is the text after its last tool call (runs.py, --output-format text): a run that wrote its answer
+    and then looked something up posted only the afterthought (Rio Grande's promise in 32704233, 2026-12-02)."""
+    fake, andy, jenn, serenity = station
+    room = fake.room('Ops', andy, serenity)
+    asked = fake.say(room, andy, '@serenity look')
+    mention = {'message_id': asked['id'], 'room_id': room, 'author': andy, 'body': asked['body']}
+    prompt = build_prompt(fake.view(fake.rooms[room]), mention, 'serenity', mode)
+    assert prompt.count('Only your last message is posted') == 1
+    said = prompt.index('write the whole answer there, after your last tool call.\n\nThe last message, from ')
+    assert prompt.index('@serenity look') < said  # after the quoted messages; the task still ends the prompt (the tails below)
+
+
 def test_prompt_keeps_the_request_whole_and_marks_cut_history(station, ship_config):
     fake, andy, jenn, serenity = station
     room = fake.room('Ops', andy, jenn, serenity)
