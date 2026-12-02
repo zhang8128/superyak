@@ -71,15 +71,19 @@ def _kind(seed: int, agent: int, kinds: dict) -> str:
 
 
 def _sample(seed: int, agent: int, pool: list[int], count: int, tag: str) -> list[int]:
-    """`count` distinct members of `pool` by draws, in draw order; the whole pool if it holds no more than that."""
+    """`count` distinct members of `pool` by draws, in draw order; the whole pool if it holds no more than that.
+    Membership is kept in a set beside the list: the picks and their order are the registered ones, and a scan of
+    `chosen` per draw grew as count squared (Rio Grande's follow-up 4)."""
     if count >= len(pool):
         return list(pool)
     chosen: list[int] = []
+    seen: set[int] = set()
     attempt = 0
     while len(chosen) < count:
         pick = pool[_draw(seed, "shown", agent, tag, attempt) % len(pool)]
         attempt += 1
-        if pick not in chosen:
+        if pick not in seen:
+            seen.add(pick)
             chosen.append(pick)
     return chosen
 
