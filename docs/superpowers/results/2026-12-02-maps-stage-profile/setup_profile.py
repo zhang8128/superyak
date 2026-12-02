@@ -1,5 +1,6 @@
-"""Split drive.setup's time at 450 and 1350 agents with cProfile (dev seed 9300, noise 1e-3). One thread: the four
-thread variables are set before Python starts, or it refuses to run."""
+"""Split drive.setup's time with cProfile at each agent count given (dev seed 9300, noise 1e-3). setup_profile.out
+is the run at 1350 agents only: `setup_profile.py 1350`. One thread: the four thread variables are set before
+Python starts, or it refuses to run."""
 import os
 import sys
 

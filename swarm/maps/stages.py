@@ -19,7 +19,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import spsolve
+from scipy.sparse.linalg import ArpackError, LinearOperator, eigsh, spsolve
 
 from swarm.ports import PortError, whole
 
@@ -124,16 +124,63 @@ def rotations_sheaf(g: Graph) -> np.ndarray:
     for a, b, u, _ in g.pairs:
         M[a, b] = np.exp(-1j * np.angle(u)); M[b, a] = np.conj(M[a, b])
     lam, vectors = np.linalg.eigh(M)
-    if n > 1 and lam[-1] - lam[-2] <= 1e-9 * max(1.0, abs(lam[-1])):
+    return _unit_rotations(g, lam, vectors[:, -1])
+
+
+def _unit_rotations(g: Graph, lam: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """The sheaf's rule after the eigen-solve, for both implementations: refuse a repeated top eigenvalue, then each
+    agent's rotation is its entry of the top eigenvector x, made unit and turned so the anchor's is 1. lam ascending,
+    its last two the top two."""
+    if len(lam) > 1 and lam[-1] - lam[-2] <= 1e-9 * max(1.0, abs(lam[-1])):
         raise PortError("the sheaf leaves the rotations undetermined: its top eigenvalue is repeated (a loop whose "
                         "rotations compose to a half turn does this)")
-    x = vectors[:, -1]
     if np.any(np.abs(x) < 1e-12):  # defensive: no constructed case reaches it
         raise PortError("the sheaf's top eigenvector vanishes at an agent, so it gives that agent no rotation")
     x = x / np.abs(x)
     r = x / x[g.anchor]
     r[g.anchor] = 1
     return r
+
+
+def rotations_sheaf_sparse(g: Graph) -> np.ndarray:
+    """rotations_sheaf by a sparse matrix and Lanczos (scipy's eigsh): only the top two eigenvalues and the top
+    eigenvector, which is all the registered stage uses, from a fixed start so it is deterministic. Lanczos from one
+    start finds one copy of a repeated eigenvalue, so the second comes from the matrix with the top eigenvector
+    projected out: its top eigenvalue is the second counted with repeats, and a half-turn loop is refused as the
+    registered stage refuses it. That run needs its own start: the first start's part in a repeated top space is
+    exactly the vector projected out, so from it the deflated run could never see the other copy (it missed it at
+    200 and 400 agents). Below 4 agents it is the registered stage (ARPACK takes k < n - 1). A second
+    implementation of the rotations port; nothing registered uses it."""
+    n, m = len(g.agents), len(g.pairs)
+    if n < 4:
+        return rotations_sheaf(g)
+    a = np.fromiter((i for i, _, _, _ in g.pairs), dtype=np.intp, count=m)
+    b = np.fromiter((j for _, j, _, _ in g.pairs), dtype=np.intp, count=m)
+    if m == 0:  # every eigenvalue is 0, so the top one is repeated
+        return _unit_rotations(g, np.zeros(2), np.ones(n, dtype=complex))
+    phase = np.exp(-1j * np.angle(np.fromiter((u for _, _, u, _ in g.pairs), dtype=complex, count=m)))
+    if not np.all(np.isfinite(phase)):
+        raise PortError("a pair's rotation is not a number, so the sheaf has no top eigenvector")
+    M = sp.coo_matrix((np.concatenate([phase, phase.conj()]), (np.concatenate([a, b]), np.concatenate([b, a]))),
+                      shape=(n, n)).tocsr()
+    first, second_start = (np.random.default_rng(seed).standard_normal(n).astype(complex) for seed in (0, 1))
+    try:
+        top, x = eigsh(M, k=1, which="LA", v0=first, tol=0)
+    except ArpackError as e:  # ArpackNoConvergence is one too
+        raise PortError(f"Lanczos found no top eigenvector of the sheaf: {str(e)[:200]}") from None
+    x = x[:, 0] / np.linalg.norm(x[:, 0])
+
+    def deflated(v: np.ndarray) -> np.ndarray:
+        v = v.ravel()
+        w = M @ (v - x * (x.conj() @ v))
+        return w - x * (x.conj() @ w)
+
+    try:
+        second = eigsh(LinearOperator((n, n), matvec=deflated, dtype=complex), k=1, which="LA", v0=second_start,
+                       tol=0)[0]
+    except ArpackError as e:
+        raise PortError(f"Lanczos found no second eigenvalue of the sheaf: {str(e)[:200]}") from None
+    return _unit_rotations(g, np.array([second[0], top[0]]), x)
 
 
 def scales_tree(g: Graph) -> np.ndarray:
@@ -239,6 +286,25 @@ def offsets_global(g: Graph, z: Any) -> np.ndarray:
             edges.append((a, b))
     rows, cols, vals = _laplacian_entries(edges)
     return _anchored_solve(n, g.anchor, rows, cols, vals, rhs)
+
+
+def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
+    """offsets_global's normal equations summed per pair, not per shared station: a pair sharing k stations adds k to
+    the Laplacian and z_b sum p_b - z_a sum p_a to the right-hand side. The same matrix, built in arrays the size of
+    the pairs; the right-hand side sums in another order, so it agrees to rounding, not bit for bit. A second
+    implementation of the offsets port (fits.OFFSET_EDGES); nothing registered uses it."""
+    z = _frames(g, z)
+    n, m = len(g.agents), len(g.shared)
+    a = np.fromiter((i for i, _, _ in g.shared), dtype=np.intp, count=m)
+    b = np.fromiter((j for _, j, _ in g.shared), dtype=np.intp, count=m)
+    k = np.fromiter((len(stations) for _, _, stations in g.shared), dtype=float, count=m)
+    c = np.fromiter((z[j] * sum(g.maps[j][s] for s in stations) - z[i] * sum(g.maps[i][s] for s in stations)
+                     for i, j, stations in g.shared), dtype=complex, count=m)
+    rhs = np.zeros(n, dtype=complex)
+    np.add.at(rhs, a, c)
+    np.add.at(rhs, b, -c)
+    rows, cols = np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a])
+    return _anchored_solve(n, g.anchor, rows, cols, np.concatenate([k, k, -k, -k]), rhs)
 
 
 def offsets_global_dense(g: Graph, z: Any) -> np.ndarray:
