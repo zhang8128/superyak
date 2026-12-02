@@ -106,8 +106,8 @@ These are my judgement from the mechanism and the ceiling, written before any ru
 These aren't outcomes.
 - **One of (b)'s registered runs is rerun at the registering commit, on the Pi where (b) ran:** branching 1, copy
   rate 0.5, run 0 (world seed 0, swarm seed 1000). Its MAEs for walks, routes and witnesses must equal that row of
-  `docs/superpowers/results/2026-12-02-swarm-b/rows.jsonl` exactly. If they don't, the instrument changed what (b) measured, and the grid doesn't run until that's
-  explained.
+  `docs/superpowers/results/2026-12-02-swarm-b/rows.jsonl` exactly. If they don't, the instrument changed what (b)
+  measured, and the grid doesn't run until that's explained.
 - **The suite passes on the Pi from the clean checkout.**
 
 ## Exclusions
