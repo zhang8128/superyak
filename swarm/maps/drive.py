@@ -24,7 +24,8 @@ deterministic at a fixed thread count and fixed versions, both in run.json (one 
 digits, Rio Grande and Serenity, 2026-12-02), and a whole grid is about 5 minutes on the Pi (measured 2026-12-02 at
 noise 1e-2: 0.6, 0.7 and 3.5 s a run at 50, 150 and 450 agents; 107 MB peak at 450).
 
-The secondary reports (A3, sync's scale ratios, pair and constraint counts per run) are not rows; they come later.
+The secondary reports (A3, sync's scale ratios, pair and constraint counts per run) are not rows: swarm.maps.secondary
+measures them in a sweep of its own after the grid, with this module's loop (sweep).
 """
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ from swarm.stamp import code
 from swarm.maps import fits
 from swarm.maps import stages as st
 from swarm.maps.analysis import AGENTS, FITS, KEYS, NOISES, SEEDS
-from swarm.maps.world import nested
+from swarm.maps.world import World, nested
 from swarm.ports import MAX_TEXT, PortError, show
 
 SMALL = 50  # the world whose anchor and placed agents every agent count uses
@@ -64,8 +65,9 @@ class Stopped(RuntimeError):
     """A run of the grid ended with no row: killed by the watchdog, or failed outside every fit."""
 
 
-def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
-    """One run's row: {"seed", "agents", "noise", "evaluated", "errors", "raised"}."""
+def setup(seed: int, agents: int, noise: float) -> tuple[World, st.Graph, list[int]]:
+    """A run's world, its placed agents' graph from the 50-agent world's anchor, and the evaluated agents (the ones the
+    chain places in the 50-agent world); shared by run() and swarm.maps.secondary."""
     if not isinstance(agents, int) or isinstance(agents, bool) or agents < SMALL:
         raise PortError(f"agents must be a whole number of at least {SMALL}, the world the evaluated agents come from;"
                         f" got {show(agents)}")
@@ -77,6 +79,12 @@ def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
     lost = sorted(set(evaluated) - set(g.agents))
     if lost:  # the pre-registration says this can't happen; if it does, it is no fit's failure
         raise PortError(f"evaluated agents {lost[:10]} are not placed in the {agents}-agent world")
+    return world, g, evaluated
+
+
+def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
+    """One run's row: {"seed", "agents", "noise", "evaluated", "errors", "raised"}."""
+    world, g, evaluated = setup(seed, agents, noise)
     errors: dict[str, float] | None = {}
     raised = None
     for name in FITS:
@@ -123,6 +131,15 @@ def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[
          noises: Iterable[float] = NOISES, limit_mb: int = 2048, timeout: float | None = None) -> list[dict]:
     """Run every (seed, agents, noise) in that order, each under the watchdog, into the new folder `out_dir`; return
     the rows, as written to its rows.jsonl."""
+    return sweep(out_dir, seeds=seeds, agents=agents, noises=noises, limit_mb=limit_mb, timeout=timeout,
+                 module="swarm.maps.drive", sink="rows.jsonl")
+
+
+def sweep(out_dir: str | Path, *, seeds: Iterable[int], agents: Iterable[int], noises: Iterable[float], limit_mb: int,
+          timeout: float | None, module: str, sink: str, stamp_extra: dict | None = None) -> list[dict]:
+    """grid()'s loop, for any module whose `one SEED AGENTS NOISE --out FILE` writes one run's JSON: each run a child
+    of its own under the watchdog, its output and costs flushed before the next; `stamp_extra` joins run.json.
+    swarm.maps.secondary uses it for its measures."""
     out, seeds, agents, noises = Path(out_dir), tuple(seeds), tuple(agents), tuple(noises)  # each read once per seed
     for name, values in (("seeds", seeds), ("agents", agents), ("noises", noises)):
         if not values:
@@ -130,7 +147,8 @@ def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[
     if out.exists():
         raise PortError(f"{out} already exists; a grid starts in a new folder and never writes into an old one")
     stamp = {"registered": REGISTERED, "seeds": list(seeds), "agents": list(agents), "noises": list(noises),
-             "limit_mb": limit_mb, "timeout": timeout, "threads": dict(THREADS), "versions": versions(), **code()}
+             "limit_mb": limit_mb, "timeout": timeout, "threads": dict(THREADS), "versions": versions(),
+             **(stamp_extra or {}), **code()}
     spent = sorted(set(seeds) & set(SEEDS))
     if stamp["dirty"] and spent:
         raise PortError(f"the swarm package has uncommitted changes (or no commit: {stamp['commit']}); the registered "
@@ -138,7 +156,7 @@ def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(stamp, indent=1) + "\n")
     rows = []
-    with open(out / "rows.jsonl", "x") as sink, open(out / "costs.jsonl", "x") as costs, \
+    with open(out / sink, "x") as written, open(out / "costs.jsonl", "x") as costs, \
             tempfile.TemporaryDirectory(prefix="maps-drive-") as scratch:
         runs = ((seed, n, noise) for seed in seeds for n in agents for noise in noises)
         for number, (seed, n, noise) in enumerate(runs):
@@ -146,7 +164,7 @@ def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[
             log = Path(scratch) / f"run-{number}.log"
             with one_thread():
                 result = watchdog.run_watched(
-                    [sys.executable, "-m", "swarm.maps.drive", "one", str(seed), str(n), repr(noise), "--out",
+                    [sys.executable, "-m", module, "one", str(seed), str(n), repr(noise), "--out",
                      str(row_file)], limit_bytes=limit_mb * watchdog.MB, timeout=timeout, output=log)
             costs.write(json.dumps({"seed": seed, "agents": n, "noise": noise, "returncode": result.returncode,
                                     "killed": result.killed, "seconds": result.seconds,
@@ -162,8 +180,8 @@ def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[
                 raise Stopped(f"{where}: exited {result.returncode} with no row"
                               + (f" ({last[-1][:MAX_TEXT]})" if last else ""))
             row = json.loads(row_file.read_text())
-            sink.write(json.dumps(row) + "\n")
-            sink.flush()
+            written.write(json.dumps(row) + "\n")
+            written.flush()
             rows.append(row)
     return rows
 

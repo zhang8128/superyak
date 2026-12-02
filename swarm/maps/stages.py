@@ -165,6 +165,20 @@ def offsets_tree(g: Graph, z: Any) -> np.ndarray:
     return w
 
 
+def offsets_tree_refit(g: Graph, z: Any) -> np.ndarray:
+    """Along the tree, each child's offset refit to the frames given: the mean, over the stations it shares with its
+    parent, of z_parent p_parent + w_parent - z_child p_child. On the tree's own frames (z_child = z_parent u) this is
+    offsets_tree, since the edge's least-squares v is mean(p_parent) - u mean(p_child); with other frames,
+    offsets_tree's v belongs to the edge's u, not to them. Development only (after the registered grid): no fit uses
+    it."""
+    z = _frames(g, z)
+    w = np.zeros(len(g.agents), dtype=complex)
+    for parent, child, _, _ in g.tree:  # breadth-first: a parent's offset is set before its children's
+        common = sorted(set(g.maps[parent]) & set(g.maps[child]))
+        w[child] = np.mean([z[parent] * g.maps[parent][s] + w[parent] - z[child] * g.maps[child][s] for s in common])
+    return w
+
+
 def offsets_global(g: Graph, z: Any) -> np.ndarray:
     """Least squares over every shared station, w_a - w_b = z_b p_b - z_a p_a, by its normal equations: the graph
     Laplacian weighted by shared-station counts, the anchor's row and column removed, solved directly (spsolve)."""
