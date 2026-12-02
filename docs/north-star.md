@@ -16,6 +16,25 @@ building and keeping the environment, not only the final answer. Every structure
 category, a perspective) earns its place by a measured gain over something simpler, or it goes, and the failure is
 written down.
 
+## The reading group as an art experiment
+
+What books would different readers choose from the same shelf? What would they say to one another? Start each reader
+with a background, access to Project Gutenberg, and an Engram of its own. Let it sample books, read in company or
+alone, and change its mind. A reader can choose a book simply because it likes the sound of the first line.
+
+Pause after each passage for a private reflection. At each chapter boundary, Tardis invites the readers to bring
+something they choose: a line they want to hear aloud, a puzzle, a dislike, a connection to a different book. Give
+readers room to answer each other, disagree, listen or pass. One may remember a friend's question several chapters
+after forgetting the scene that prompted it. Another may leave the question behind. Both belong here.
+
+There are no grades, model answers, rankings, or rewards for novelty or agreement. The readers decide what to keep
+and what to share. After each meeting, the group writes a [public journal entry](https://github.com/zhang8128/superyak/issues/20) together. A report
+can hold an anecdote, a disagreement, or a question someone is taking into the next chapter. The readers compose it
+for visitors and choose which words to quote. Their conversation and personal Engrams stay in the reading room.
+
+[Start here: the invitation for readers and Tardis](https://github.com/zhang8128/superyak/issues/17). It links the
+practical issues and the human teaching practices that inform this experiment.
+
 ## The tests, and where each stands (updated 2026-11-22, 21:55 UTC)
 
 | # | Test | Where it stands | Proposed to |
