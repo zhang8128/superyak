@@ -1,0 +1,245 @@
+"""Prediction (b), independence: the registered grid and its analysis.
+
+    python -m swarm.independence analyze ROWS.jsonl [--json REPORT.json]
+
+Registered in docs/superpowers/specs/2026-12-02-swarm-preregistration.md (3897289c). This code was written after that
+commit, is tested on synthetic rows whose answers are worked out by hand, and is committed before any run of the
+grid. Its settings are swarm/preregistered/b.json, which a test holds to the registered text.
+
+A row is one run: {branching, copy_rate, run, excluded, mae}. `excluded` is None, or the reason the run was left out
+(no scored steps, killed by the watchdog, refused by a stage), and then `mae` is None. Otherwise `mae` holds each
+counter's mean absolute error over the run's scored steps (the score stage's summary). D_X = MAE(X) - MAE(witnesses),
+so D above 0 means the witness rule was closer to the planted truth than counter X.
+
+Two readings of the registered text, fixed here before any run:
+- "Per cell, in the table's order, random.Random(0) is made once": a fresh random.Random(0) for each cell, as the
+  reviewer read it, so no cell's interval depends on the cells before it. A resample is rng.choices(range(n), k=n)
+  over the cell's kept runs, in run order.
+- An incomplete cell is shown with its verdict but enters neither tested claim. It is out of the headline; the
+  conjunction can't be claimed while any copying cell is incomplete; and a failure is claimed only in a complete
+  cell.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import random
+import sys
+from pathlib import Path
+from typing import Any
+
+from swarm.ports import PortError, _is_text, _is_whole, read_jsonl
+
+SETTINGS_PATH = Path(__file__).resolve().parent / "preregistered" / "b.json"
+RULE = "witnesses"
+COUNTERS = ("walks", "routes")
+ROW_KEYS = ("branching", "copy_rate", "run", "excluded", "mae")
+MAE_KEYS = {*COUNTERS, RULE}
+
+
+def load_settings() -> dict:
+    """The registered grid's settings."""
+    return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+
+
+def cells(settings: dict) -> list[tuple[int, float]]:
+    """The grid's cells in the table's order: branching by row, copy rate by column."""
+    return [(branching, rate) for branching in settings["branching"] for rate in settings["copy_rates"]]
+
+
+def kinds(copy_rate: float) -> dict[str, float]:
+    """The swarm's kinds at copy rate c: own (1 - c)/2, ignores (1 - c)/2, whole c/2, partial c/2."""
+    return {"own": (1 - copy_rate) / 2, "ignores": (1 - copy_rate) / 2, "whole": copy_rate / 2,
+            "partial": copy_rate / 2}
+
+
+def pipeline(settings: dict, branching: int, copy_rate: float, run: int) -> dict:
+    """One run's pipeline: world seed `run`, swarm seed offset + `run`; world, swarm, count and score."""
+    swarm = settings["swarm"]
+    plan = {"agents": swarm["agents"], "kinds": kinds(copy_rate), "shown": swarm["shown"], "segment": swarm["segment"]}
+    return {"kind": "swarm.pipeline", "version": 1, "name": f"b-branching{branching}-c{copy_rate}-run{run}", "stages": [
+        {"module": "world", "params": {**settings["world"], "seed": run, "branching": branching},
+         "out": {"world": "world.jsonl"}},
+        {"module": "swarm", "in": {"world": "world.jsonl"},
+         "params": {"plan": plan, "seed": settings["swarm_seed_offset"] + run},
+         "out": {"walks": "walks.jsonl", "exposure": "exposure.jsonl", "labels": "labels.jsonl"}},
+        {"module": "count", "in": {"walks": "walks.jsonl", "exposure": "exposure.jsonl"},
+         "out": {"steps": "steps.jsonl"}},
+        {"module": "score", "in": {"walks": "walks.jsonl", "labels": "labels.jsonl", "steps": "steps.jsonl"},
+         "out": {"errors": "errors.jsonl", "summary": "summary.jsonl"}},
+    ]}
+
+
+def quantile(ordered: list[float], p: float) -> float:
+    """The p-quantile of sorted values: the entry at index min(len - 1, floor(p * len))."""
+    return ordered[min(len(ordered) - 1, math.floor(p * len(ordered)))]
+
+
+def resample_means(d: dict[str, list[float]], resamples: int, seed: int) -> dict[str, list[float]]:
+    """Each counter's sorted resampled means of D; one draw of run indices per resample serves every counter."""
+    n = len(next(iter(d.values())))
+    rng = random.Random(seed)
+    means: dict[str, list[float]] = {name: [] for name in d}
+    for _ in range(resamples):
+        picks = rng.choices(range(n), k=n)
+        for name, values in d.items():
+            means[name].append(sum(values[i] for i in picks) / n)
+    return {name: sorted(values) for name, values in means.items()}
+
+
+def analyze_cell(d: dict[str, list[float]], settings: dict) -> dict:
+    """One cell from its runs' D per plain counter: n, each counter's mean D and two intervals, and the verdict."""
+    n = len(d[COUNTERS[0]])
+    if n == 0:
+        return {"n": 0, "counters": None, "verdict": "no runs"}
+    boot = settings["bootstrap"]
+    alpha, corrected = boot["alpha"], boot["alpha"] / boot["intervals"]
+    means = resample_means({name: d[name] for name in COUNTERS}, boot["resamples"], boot["seed"])
+    counters = {name: {"mean_d": sum(d[name]) / n,
+                       "ci95": [quantile(means[name], alpha / 2), quantile(means[name], 1 - alpha / 2)],
+                       "ci_corrected": [quantile(means[name], corrected / 2), quantile(means[name], 1 - corrected / 2)]}
+                for name in COUNTERS}
+    if all(counters[name]["ci95"][0] > 0 for name in COUNTERS):
+        verdict = "holds"
+    elif any(counters[name]["ci_corrected"][1] < 0 for name in COUNTERS):
+        verdict = "fails"
+    elif any(counters[name]["ci95"][1] < 0 for name in COUNTERS):
+        verdict = "fails at 95%, not after correction"
+    else:
+        verdict = "undecided"
+    return {"n": n, "counters": counters, "verdict": verdict}
+
+
+def _error(value: Any, agents: int) -> bool:
+    # A counter's error on a step is a count less a count, each at most the number of agents, so its mean is too.
+    # The bound also refuses NaN (no comparison holds) and infinity.
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= agents
+
+
+def _cell_of(row: dict, grid: list[tuple[int, float]]) -> tuple[int, float] | None:
+    branching, rate = row["branching"], row["copy_rate"]
+    if not _is_whole(branching) or isinstance(rate, bool) or not isinstance(rate, (int, float)):
+        return None
+    return (branching, rate) if (branching, rate) in grid else None
+
+
+def check_rows(rows: Any, settings: dict) -> dict[tuple[int, float], list[dict]]:
+    """Each cell's rows in run order, if the rows are every run of the registered grid exactly once; else raise."""
+    if not isinstance(rows, list):
+        raise PortError("rows must be a list of runs")
+    grid, runs, agents = cells(settings), settings["runs"], settings["swarm"]["agents"]
+    by_cell: dict[tuple[int, float], dict[int, dict]] = {cell: {} for cell in grid}
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise PortError(f"row {index} must be an object")
+        for key in ROW_KEYS:
+            if key not in row:
+                raise PortError(f"row {index}: missing {key}")
+        unknown = sorted(str(key) for key in row if key not in ROW_KEYS)
+        if unknown:
+            raise PortError(f"row {index}: unknown {', '.join(unknown)}")
+        cell = _cell_of(row, grid)
+        if cell is None:
+            raise PortError(f"row {index}: branching {row['branching']!r} and copy_rate {row['copy_rate']!r} are not a "
+                            "cell of the grid")
+        number = row["run"]
+        if not _is_whole(number) or not 0 <= number < runs:
+            raise PortError(f"row {index}: run must be a whole number from 0 to {runs - 1}, got {number!r}")
+        if row["excluded"] is not None and not _is_text(row["excluded"]):
+            raise PortError(f"row {index}: excluded must be None or a reason of 1 to 256 characters")
+        mae = row["mae"]
+        if row["excluded"] is not None:
+            if mae is not None:
+                raise PortError(f"row {index}: an excluded run carries no mae")
+        else:
+            if not isinstance(mae, dict) or set(mae) != MAE_KEYS:
+                raise PortError(f"row {index}: mae must be an object of walks, routes and witnesses")
+            for name in (*COUNTERS, RULE):
+                if not _error(mae[name], agents):
+                    raise PortError(f"row {index}: mae {name} must be a finite number from 0 to {agents}, "
+                                    f"got {mae[name]!r}")
+        if number in by_cell[cell]:
+            raise PortError(f"row {index}: cell branching {cell[0]}, copy_rate {cell[1]} has run {number} twice")
+        by_cell[cell][number] = row
+    for (branching, rate), found in by_cell.items():
+        for number in range(runs):
+            if number not in found:
+                raise PortError(f"cell branching {branching}, copy_rate {rate}: run {number} is missing")
+    return {cell: [found[number] for number in range(runs)] for cell, found in by_cell.items()}
+
+
+def analyze(rows: Any, settings: dict) -> dict:
+    """The registered analysis: every cell, the headline, and the two tested claims."""
+    by_cell = check_rows(rows, settings)
+    report_cells = []
+    for branching, rate in cells(settings):
+        runs = by_cell[(branching, rate)]
+        kept = [row for row in runs if row["excluded"] is None]
+        result = analyze_cell({name: [row["mae"][name] - row["mae"][RULE] for row in kept] for name in COUNTERS},
+                              settings)
+        report_cells.append({"branching": branching, "copy_rate": rate, "n": result["n"],
+                             "incomplete": len(kept) < settings["runs"],
+                             "excluded": [{"run": row["run"], "reason": row["excluded"]}
+                                          for row in runs if row["excluded"] is not None],
+                             "counters": result["counters"], "verdict": result["verdict"]})
+    copying = [cell for cell in report_cells if cell["copy_rate"] > 0]
+    complete = [cell for cell in copying if not cell["incomplete"]]
+    return {"registered": settings["registered"], "cells": report_cells,
+            "headline": {"holds": sum(cell["verdict"] == "holds" for cell in complete),
+                         "complete_copying": len(complete), "copying": len(copying)},
+            "claims": {"holds_wherever_copying": len(complete) == len(copying)
+                       and all(cell["verdict"] == "holds" for cell in copying),
+                       "fails_in": [[cell["branching"], cell["copy_rate"]] for cell in report_cells
+                                    if not cell["incomplete"] and cell["verdict"] == "fails"]}}
+
+
+def _interval(pair: list[float]) -> str:
+    return f"{pair[0]:+.4f} to {pair[1]:+.4f}"
+
+
+def format_report(report: dict) -> str:
+    """The whole report as text: one line per cell, the excluded runs, the headline and the claims."""
+    lines = [f"Prediction (b), registered at {report['registered']}. D = MAE(counter) - MAE(witnesses); above 0, the "
+             "witness rule was closer. Per counter: mean D, 95% interval, corrected interval."]
+    for cell in report["cells"]:
+        where = f"branching {cell['branching']} c {cell['copy_rate']}"
+        mark = ", incomplete" if cell["incomplete"] else ""
+        if cell["counters"] is None:
+            lines.append(f"{where} (n {cell['n']}{mark}): {cell['verdict']}")
+            continue
+        parts = [f"{name} {c['mean_d']:+.4f} [{_interval(c['ci95'])}] ({_interval(c['ci_corrected'])})"
+                 for name, c in cell["counters"].items()]
+        lines.append(f"{where} (n {cell['n']}{mark}): {'; '.join(parts)}: {cell['verdict']}")
+    excluded = [f"{f'branching {cell['branching']} c {cell['copy_rate']}'} run {gone['run']}: {gone['reason']}"
+                for cell in report["cells"] for gone in cell["excluded"]]
+    lines.append("Excluded runs: " + ("none" if not excluded else "; ".join(excluded)))
+    head, claims = report["headline"], report["claims"]
+    lines.append(f"(b) holds in {head['holds']} of the {head['complete_copying']} complete copying cells "
+                 f"({head['copying']} planted).")
+    lines.append(f"Holds wherever copying is planted: {'yes' if claims['holds_wherever_copying'] else 'no'}.")
+    fails = "; ".join(f"branching {b} c {c}" for b, c in claims["fails_in"]) or "none"
+    lines.append(f"Fails, after correction, in: {fails}.")
+    return "\n".join(lines)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="python -m swarm.independence",
+                                     description="Prediction (b): the registered grid and its analysis.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    analyze_command = commands.add_parser("analyze", help="analyze one row per run, as registered")
+    analyze_command.add_argument("rows", help="a JSON-lines file of runs")
+    analyze_command.add_argument("--json", default=None, help="also write the report here as JSON")
+    args = parser.parse_args(argv)
+    try:
+        report = analyze(list(read_jsonl(args.rows)), load_settings())
+    except PortError as error:
+        parser.error(str(error))
+    if args.json:
+        Path(args.json).write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    print(format_report(report))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
