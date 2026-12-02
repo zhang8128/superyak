@@ -28,10 +28,12 @@ readers room to answer each other, disagree, listen or pass. One may remember a 
 after forgetting the scene that prompted it. Another may leave the question behind. Both belong here.
 
 There are no grades, model answers, rankings, or rewards for novelty or agreement. The readers decide what to keep
-and what to share. A set of passages and reflections they volunteer could become an artwork in its own right.
+and what to share. After each meeting, the group writes a [public journal entry](https://github.com/zhang8128/superyak/issues/20) together. A report
+can hold an anecdote, a disagreement, or a question someone is taking into the next chapter. The readers compose it
+for visitors and choose which words to quote. Their conversation and personal Engrams stay in the reading room.
 
 [Start here: the invitation for readers and Tardis](https://github.com/zhang8128/superyak/issues/17). It links the
-four practical issues and the human teaching practices that inform this experiment.
+practical issues and the human teaching practices that inform this experiment.
 
 ## The tests, and where each stands (updated 2026-11-22, 21:55 UTC)
 
