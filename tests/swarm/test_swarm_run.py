@@ -104,7 +104,7 @@ def test_the_command_line_needs_exactly_two_arguments(tmp_path):
 
 # --- rule 1: modules stay apart -------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name", ["world", "agents", "count", "cells"])
+@pytest.mark.parametrize("name", ["world", "agents", "count", "cells", "route"])
 def test_a_module_imports_nothing_from_another_module_only_the_ports(name):
     tree = ast.parse((ROOT / "swarm" / f"{name}.py").read_text(encoding="utf-8"))
     imported = set()
