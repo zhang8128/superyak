@@ -39,7 +39,7 @@ def test_on_the_chain_s_own_frames_the_refit_is_the_registered_tree_offsets():
 def test_with_other_frames_every_child_sits_on_its_parent_at_their_shared_stations():
     world, g, _ = drive.setup(9200, 150, 1e-2)
     z = sheaf_frames(g)
-    refit, carried = st.offsets_tree_refit(g, z), st.offsets_tree(g, z)
+    refit, carried = st.offsets_tree_refit(g, z), st.offsets_tree_unchecked(g, z)  # the registered arithmetic
     worst = max(abs(centroid_misfit(g, z, refit, p, c)) for p, c, _, _ in g.tree)
     assert worst < 1e-12
     assert max(abs(centroid_misfit(g, z, carried, p, c)) for p, c, _, _ in g.tree) > 1e-6  # control: carried misses
@@ -51,7 +51,7 @@ def test_a_small_turn_of_one_child_moves_the_carried_offsets_and_not_the_refit_a
     parent, child, _, _ = g.tree[len(g.tree) // 2]
     z[child] *= np.exp(1j * 1e-3)
     assert abs(centroid_misfit(g, z, st.offsets_tree_refit(g, z), parent, child)) < 1e-12
-    assert abs(centroid_misfit(g, z, st.offsets_tree(g, z), parent, child)) > 1e-6
+    assert abs(centroid_misfit(g, z, st.offsets_tree_unchecked(g, z), parent, child)) > 1e-6
 
 
 def test_at_zero_noise_the_refit_on_sheaf_frames_is_exact():

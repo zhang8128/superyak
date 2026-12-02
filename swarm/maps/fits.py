@@ -24,6 +24,16 @@ ROTATIONS = {"tree": st.rotations_tree, "sheaf": st.rotations_sheaf}
 SCALES = {"tree": st.scales_tree, "log": st.scales_log}
 OFFSETS = {"tree": st.offsets_tree, "global": st.offsets_global}
 
+# The offsets port (spec 2026-12-02-maps-stage-contracts.md): each stage's declared edges ("tree": the tree's edges;
+# "shared": every pair sharing a station) and the frames it takes, as (rotations, scales) names, None for any.
+# tree_refit is an implementation of the port but in no fit until a pre-registration uses it.
+OFFSET_EDGES = {"tree": "tree", "tree_refit": "tree", "global": "shared"}
+OFFSET_RANGE = {"tree": {("tree", "tree")}, "tree_refit": None, "global": None}
+
+# The registered A4 (sheaf, log, tree) lies outside offsets_tree's range. It keeps its registered arithmetic,
+# unchecked, so its rows still reproduce; it is the only fit allowed here (the spec above, test_maps_ports.py).
+REGISTERED_EXCEPTIONS = {"A4": st.offsets_tree_unchecked}
+
 
 def anchor(maps: Any) -> int:
     """The agent with the most partners sharing 2 or more stations; ties go to the lowest index."""
@@ -34,15 +44,26 @@ def anchor(maps: Any) -> int:
     return max(range(len(maps)), key=lambda a: (partners[a], -a))
 
 
-def frames(g: st.Graph, name: Any) -> tuple[np.ndarray, np.ndarray]:
-    """The fit's frames for the placed agents, relative to the anchor: (z, w)."""
+def _stages(name: Any) -> tuple[str, str, str]:
     stages = FITS.get(name) if isinstance(name, str) else None
     stages = stages or (SECONDARY.get(name) if isinstance(name, str) else None)
     if stages is None:
         raise PortError(f"no fit named {show(name)}; the fits are {sorted(FITS)} and, secondary, {sorted(SECONDARY)}")
-    rotations, scales, offsets = stages
+    return stages
+
+
+def composes(name: Any) -> bool:
+    """Whether the fit's frames lie in the range of its offsets stage."""
+    rotations, scales, offsets = _stages(name)
+    taken = OFFSET_RANGE[offsets]
+    return taken is None or (rotations, scales) in taken
+
+
+def frames(g: st.Graph, name: Any) -> tuple[np.ndarray, np.ndarray]:
+    """The fit's frames for the placed agents, relative to the anchor: (z, w)."""
+    rotations, scales, offsets = _stages(name)
     z = ROTATIONS[rotations](g) * SCALES[scales](g)
-    return z, OFFSETS[offsets](g, z)
+    return z, REGISTERED_EXCEPTIONS.get(name, OFFSETS[offsets])(g, z)
 
 
 def error(world: World, g: st.Graph, z: Any, w: Any, evaluated: Any) -> float:

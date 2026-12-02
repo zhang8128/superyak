@@ -73,10 +73,12 @@ def test_the_anchor_is_the_gauge(stage):
     assert stage(g)[g.anchor] == 1
 
 
-@pytest.mark.parametrize("offsets", [st.offsets_tree, st.offsets_global])
-def test_the_anchors_offset_is_zero(offsets):
-    _, g = _placed(1e-2)
-    assert offsets(g, st.rotations_sheaf(g) * st.scales_log(g))[g.anchor] == 0
+@pytest.mark.parametrize("offsets, frames", [(st.offsets_tree, "tree"), (st.offsets_tree_unchecked, "sheaf"),
+                                             (st.offsets_global, "sheaf")])
+def test_the_anchors_offset_is_zero(offsets, frames):
+    _, g = _placed(1e-2)  # offsets_tree takes only the tree's own frames (spec 2026-12-02-maps-stage-contracts)
+    z = st.rotations_tree(g) * st.scales_tree(g) if frames == "tree" else st.rotations_sheaf(g) * st.scales_log(g)
+    assert offsets(g, z)[g.anchor] == 0
 
 
 def test_rotations_are_unit_and_scales_positive_under_noise():

@@ -4,7 +4,8 @@
 - rotations: `rotations_tree` (products along the breadth-first tree) or `rotations_sheaf` (the top eigenvector of
   the connection Laplacian's matrix, a sheaf of complex lines on the pair graph);
 - scales: `scales_tree` (products along the tree) or `scales_log` (least squares on log scale differences);
-- offsets: `offsets_tree` (carried along the tree) or `offsets_global` (least squares over every shared station).
+- offsets: `offsets_tree` (carried along the tree; the tree's own frames only) or `offsets_global` (least
+  squares over every shared station).
 
 Frames are relative to the anchor, whose rotation and scale are 1 and offset 0: an agent's local point p sits at
 z * p + w in the anchor's frame. `offsets_global_dense` is the development scripts' dense solve, kept only for the
@@ -46,6 +47,25 @@ def pair_similarity(near: Mapping[int, complex], far: Mapping[int, complex]) -> 
     return complex(u), complex(v)
 
 
+def pair_similarity_closed(near: Mapping[int, complex], far: Mapping[int, complex]) -> tuple[complex, complex]:
+    """pair_similarity's least squares in closed form, in plain Python: u = sum conj(f - mean f)(n - mean n) /
+    sum |f - mean f|^2 and v = mean n - u mean f, over the shared stations. Unlike the general solver it refuses a pair
+    sharing one station (graph never fits one). Not the registered path: graph uses it only when given it."""
+    try:  # none shared or no spread (one station, or all coincide) divides by zero; a huge value overflows
+        common = sorted(set(near) & set(far))
+        f = [complex(far[s]) for s in common]
+        n = [complex(near[s]) for s in common]
+        fm, nm = sum(f) / len(f), sum(n) / len(n)
+        sxx = sum(abs(x - fm) ** 2 for x in f)
+        u = sum((x - fm).conjugate() * (y - nm) for x, y in zip(f, n)) / sxx
+        v = nm - u * fm
+    except (ArithmeticError, TypeError, ValueError):
+        raise PortError("a pair's shared stations fix no frame between them") from None
+    if not (abs(u) > 0 and np.isfinite(abs(u) + abs(v))):  # u = 0 maps far onto one point; NaN or inf fix nothing
+        raise PortError("a pair's shared stations fix no frame between them")
+    return u, v
+
+
 def shared_counts(maps: Sequence[Mapping[int, complex]]) -> dict[tuple[int, int], int]:
     holders = defaultdict(list)
     for a, held in enumerate(maps):
@@ -59,8 +79,9 @@ def shared_counts(maps: Sequence[Mapping[int, complex]]) -> dict[tuple[int, int]
     return counts
 
 
-def graph(maps: Any, anchor: Any) -> Graph:
-    """Place the agents the anchor reaches by pairs sharing 2 or more stations, in breadth-first order."""
+def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
+    """Place the agents the anchor reaches by pairs sharing 2 or more stations, in breadth-first order. Each pair's
+    (u, v) comes from `similarity`: the registered pair_similarity unless another implementation is given."""
     if not isinstance(maps, Sequence) or not maps or not all(isinstance(m, Mapping) for m in maps):
         raise PortError("maps must be a non-empty list of maps")
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
@@ -75,7 +96,7 @@ def graph(maps: Any, anchor: Any) -> Graph:
         for b in sorted(near[a]):
             if b not in seen:
                 seen.add(b); order.append(b); todo.append(b)
-                edges.append((a, b, *pair_similarity(maps[a], maps[b])))
+                edges.append((a, b, *similarity(maps[a], maps[b])))
     agents = tuple(sorted(seen))
     index = {a: i for i, a in enumerate(agents)}
     placed = tuple(maps[a] for a in agents)
@@ -86,7 +107,7 @@ def graph(maps: Any, anchor: Any) -> Graph:
             i, j = index[a], index[b]
             shared.append((i, j, tuple(sorted(set(maps[a]) & set(maps[b])))))
             if k >= 2:
-                pairs.append((i, j, *pair_similarity(maps[a], maps[b])))
+                pairs.append((i, j, *similarity(maps[a], maps[b])))
     return Graph(placed, agents, index[anchor], tuple(pairs), tree, tuple(shared))
 
 
@@ -157,7 +178,32 @@ def _frames(g: Graph, z: Any) -> np.ndarray:
     return z
 
 
+# How far frames may be from the tree's own (|z_child - z_parent u| / |z_parent u|, on every tree edge) for
+# offsets_tree to take them. Measured (port_check.py, dev seeds): tree frames at most 3.7e-16; other frames at least
+# 1.4e-2 at noise 1e-4 or more, and within 3.2e-14 at noise 0, where they are the tree's own up to rounding.
+TREE_FRAMES_TOLERANCE = 1e-9
+
+
 def offsets_tree(g: Graph, z: Any) -> np.ndarray:
+    """Carried along the tree with each edge's own translation v, which belongs to the edge's own u: right only for
+    the tree's own frames (z_child = z_parent u), so other frames are refused (spec 2026-12-02-maps-stage-contracts)."""
+    z = _frames(g, z)
+    off = 0
+    with np.errstate(all="ignore"):  # a NaN, infinite or zero u is refused below, not warned about
+        for parent, child, u, _ in g.tree:  # every edge, not a maximum: max() skips a NaN after the first item
+            expected = z[parent] * u  # u = 0 fails the bound, since _frames refuses a frame of 0
+            if not (np.isfinite(expected) and abs(z[child] - expected) <= TREE_FRAMES_TOLERANCE * abs(expected)):
+                off += 1
+    if off:
+        raise PortError(f"offsets_tree takes only the tree's own frames (z_child = z_parent u on every tree edge); "
+                        f"{off} of {len(g.tree)} tree edges are not within {TREE_FRAMES_TOLERANCE:g} of them: use "
+                        "offsets_tree_refit or offsets_global")
+    return offsets_tree_unchecked(g, z)
+
+
+def offsets_tree_unchecked(g: Graph, z: Any) -> np.ndarray:
+    """offsets_tree's arithmetic without its range check, as the registered grid ran it. Only the registered A4 uses
+    it, through fits.REGISTERED_EXCEPTIONS, so that its rows still reproduce."""
     z = _frames(g, z)
     w = np.zeros(len(g.agents), dtype=complex)
     for parent, child, _, v in g.tree:

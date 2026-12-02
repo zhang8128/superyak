@@ -1,0 +1,10 @@
+agents 1350: 5459996 function calls (5457186 primitive calls) in 2.186 seconds
+      ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      108841    0.715    0.000    1.203    0.000 site-packages/numpy/linalg/_linalg.py:2417(l
+      108841    0.357    0.000    1.754    0.000 swarm/maps/stages.py:39(pair_similarity)
+           2    0.241    0.120    2.142    1.071 swarm/maps/stages.py:82(graph)
+      231164    0.159    0.000    0.159    0.000 {built-in method numpy.array}
+      234329    0.077    0.000    0.077    0.000 {built-in method builtins.sorted}
+      108841    0.071    0.000    0.150    0.000 site-packages/numpy/linalg/_linalg.py:189(_c
+           3    0.063    0.021    0.064    0.021 swarm/maps/stages.py:69(shared_counts)
+      326523    0.048    0.000    0.048    0.000 {method 'astype' of 'numpy.ndarray' objects}
