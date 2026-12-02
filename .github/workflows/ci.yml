@@ -96,6 +96,7 @@ jobs:
       - run: make setup-engram
       - run: make check-engram
       - run: make check-research-tasks
+      - run: make check-swarm
 
   lighthouse:
     name: Lighthouse and interoperability
