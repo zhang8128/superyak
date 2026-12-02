@@ -13,14 +13,16 @@ every fit (drawing the world, placing the agents) is not a fit's failure, so it 
 `grid` writes into a new folder: run.json (the settings, the commit and whether the swarm package had uncommitted
 changes; uncommitted code is refused on the registered seeds 6000 to 6019 and recorded on others), rows.jsonl, and
 costs.jsonl beside it (each run's watchdog numbers: exit, kill, seconds, exact peak bytes and CPU seconds; the rows
-can't hold them, since the analysis refuses extra fields). Each run is a process of its own under the watchdog; its
-row and its costs are flushed before the next run starts. A run the watchdog kills, or one that ends with no row,
-stops the grid with Stopped, naming the run, and its log is kept as stopped.log: the pre-registration has no exclusion
-for those (its memory check before the grid is there to rule them out), so a person decides.
+can't hold them, since the analysis refuses extra fields). Each run is a process of its own under the watchdog; its row
+and its costs are flushed before the next run starts. A run the watchdog kills, or one that ends with no row, stops the
+grid with Stopped, naming the run, and its log is kept as stopped.log; so does a MemoryError inside a fit, which run()
+lets through rather than writing it as the fit's failure. The pre-registration has no exclusion for those (its memory
+check before the grid is there to rule them out), so a person decides.
 
 A stopped grid is not resumed. A person starts it again in a new folder and keeps the old one to compare: the runs are
-deterministic, and a whole grid is about 5 minutes on the Pi (measured 2026-12-02 at noise 1e-2: 0.6, 0.7 and 3.5 s a
-run at 50, 150 and 450 agents; 107 MB peak at 450).
+deterministic at a fixed thread count and fixed versions, both in run.json (one thread and four gave different last
+digits, Rio Grande and Serenity, 2026-12-02), and a whole grid is about 5 minutes on the Pi (measured 2026-12-02 at
+noise 1e-2: 0.6, 0.7 and 3.5 s a run at 50, 150 and 450 agents; 107 MB peak at 450).
 
 The secondary reports (A3, sync's scale ratios, pair and constraint counts per run) are not rows; they come later.
 """
@@ -31,10 +33,14 @@ import contextlib
 import json
 import math
 import os
+import platform
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Iterable, Iterator
+
+import numpy as np
+import scipy
 
 from swarm import watchdog
 from swarm.stamp import code
@@ -77,6 +83,8 @@ def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
         try:
             z, w = fits.frames(g, name)
             errors[name] = fits.error(world, g, z, w, evaluated)
+        except MemoryError:  # the machine's failure, not the fit's: as a row it would be a machine-made exclusion
+            raise
         except Exception as error:  # a fit's own failure: the row says which fit and why
             errors, raised = None, {"fit": name, "reason": f"{type(error).__name__}: {error}"[:MAX_TEXT]}
             break
@@ -84,6 +92,11 @@ def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
            "raised": raised}
     assert tuple(row) == KEYS
     return row
+
+
+def versions() -> dict[str, str]:
+    """What else a row's last digits depend on, besides the code and THREADS (a run's child uses this interpreter)."""
+    return {"python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__}
 
 
 @contextlib.contextmanager
@@ -117,7 +130,7 @@ def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[
     if out.exists():
         raise PortError(f"{out} already exists; a grid starts in a new folder and never writes into an old one")
     stamp = {"registered": REGISTERED, "seeds": list(seeds), "agents": list(agents), "noises": list(noises),
-             "limit_mb": limit_mb, "timeout": timeout, "threads": dict(THREADS), **code()}
+             "limit_mb": limit_mb, "timeout": timeout, "threads": dict(THREADS), "versions": versions(), **code()}
     spent = sorted(set(seeds) & set(SEEDS))
     if stamp["dirty"] and spent:
         raise PortError(f"the swarm package has uncommitted changes (or no commit: {stamp['commit']}); the registered "

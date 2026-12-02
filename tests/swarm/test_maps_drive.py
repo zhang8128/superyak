@@ -122,7 +122,8 @@ def test_the_grid_stamps_its_settings_and_the_code_it_ran(tmp_path):
     drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,), limit_mb=900, timeout=600.0)
     assert json.loads((out / "run.json").read_text()) == {
         "registered": "2026-12-02-maps-glue-preregistration.md", "seeds": [9100], "agents": [50], "noises": [1e-3],
-        "limit_mb": 900, "timeout": 600.0, "threads": dict.fromkeys(drive.THREADS, "1"), **stamp.code(ROOT / "swarm")}
+        "limit_mb": 900, "timeout": 600.0, "threads": dict.fromkeys(drive.THREADS, "1"), "versions": drive.versions(),
+        **stamp.code(ROOT / "swarm")}
 
 
 def test_uncommitted_code_is_refused_on_the_registered_seeds_before_any_run(tmp_path, monkeypatch):
@@ -316,3 +317,50 @@ def test_the_environment_is_put_back_when_the_watchdog_itself_raises(tmp_path, m
     with pytest.raises(drive.watchdog.Fault):
         drive.grid(tmp_path / "grid", seeds=(9100,), agents=(50,), noises=(1e-3,))
     assert os.environ["OPENBLAS_NUM_THREADS"] == "7" and "OMP_NUM_THREADS" not in os.environ
+
+
+# A shortage of memory is the machine's failure, not a fit's: as a row it would read as an exclusion of that seed and
+# noise, one that depends on the machine. So MemoryError is never a row; the run fails and the grid stops (Rio Grande,
+# ad5e9e57, who raised one inside a fit and saw it become a row).
+def test_a_memory_error_in_a_fit_is_not_a_row(monkeypatch):
+    def short(g, name):
+        raise MemoryError("Unable to allocate 9.00 GiB")
+
+    monkeypatch.setattr(drive.fits, "frames", short)
+    with pytest.raises(MemoryError, match="9.00 GiB"):
+        drive.run(9100, 50, 1e-3)
+
+
+SHORT_CHILD = """import sys
+from swarm.maps import drive, fits
+def short(g, name):
+    raise MemoryError("Unable to allocate 9.00 GiB")
+fits.frames = short
+sys.exit(drive.main(sys.argv[1:]))
+"""
+
+
+def test_a_child_that_runs_short_of_memory_stops_the_grid_and_names_the_run(tmp_path, monkeypatch):
+    real = drive.watchdog.run_watched
+
+    def watched(argv, **kwargs):  # the real watchdog and a real child, whose fits run short of memory
+        assert argv[1:4] == ["-m", "swarm.maps.drive", "one"]
+        return real([argv[0], "-c", SHORT_CHILD, *argv[3:]], **kwargs)
+
+    monkeypatch.setattr(drive.watchdog, "run_watched", watched)
+    out = tmp_path / "grid"
+    with pytest.raises(drive.Stopped, match=r"seed 9100, 50 agents, noise 0.001: exited 1 with no row "
+                                            r"\(MemoryError: Unable to allocate 9.00 GiB\)"):
+        drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert (out / "rows.jsonl").read_text() == "" and "MemoryError" in (out / "stopped.log").read_text()
+
+
+def test_the_stamp_records_the_python_numpy_and_scipy_versions(tmp_path, monkeypatch):
+    import platform
+    import scipy
+    monkeypatch.setattr(drive.watchdog, "run_watched", lambda argv, **kwargs: drive.watchdog.Watched(
+        returncode=1, peak_bytes=1, killed=None, seconds=0.1, child_peak_bytes=1, child_cpu_seconds=0.1))
+    with pytest.raises(drive.Stopped):
+        drive.grid(tmp_path / "grid", seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert json.loads((tmp_path / "grid" / "run.json").read_text())["versions"] == {
+        "python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__}
