@@ -1,0 +1,144 @@
+"""The contract between swarm modules: the world table, and records as JSON lines.
+
+A world is a static table, as test 4's worlds are ("Every world is a static table"): from each station, its options
+(a name and a content digest) and, for each content, the step it takes (the next station, a verdict and a cost). The
+world module writes one; the swarm reads one. Neither imports the other.
+
+Every check refuses with a PortError that names what was wrong, never a crash (spec, rule 4).
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Iterable, Iterator, TypeGuard
+
+WORLD_KIND = "swarm.world"
+WORLD_VERSION = 1
+MAX_BUDGET = 1_000_000
+MAX_COST = 1_000_000_000
+MAX_STATIONS = 100_000
+MAX_OPTIONS = 1_000
+MAX_TEXT = 256
+
+
+class PortError(ValueError):
+    """Input outside a port's range, with what was wrong."""
+
+
+def _is_text(value: Any) -> bool:
+    if not isinstance(value, str) or not 1 <= len(value) <= MAX_TEXT:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _is_whole(value: Any) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _check_cost(cost: Any, where: str) -> None:
+    if isinstance(cost, bool) or not isinstance(cost, (int, float)):
+        raise PortError(f"{where}: cost must be a number, got {type(cost).__name__}")
+    if not 0 <= cost <= MAX_COST:  # also refuses NaN and both infinities
+        raise PortError(f"{where}: cost must be finite, from 0 to {MAX_COST}, got {cost!r}")
+
+
+def check_world(world: Any) -> dict:
+    """Return `world` unchanged if it is a well-formed world table; otherwise raise PortError."""
+    if not isinstance(world, dict):
+        raise PortError(f"a world must be an object, got {type(world).__name__}")
+    if world.get("kind") != WORLD_KIND:
+        raise PortError(f"kind must be {WORLD_KIND!r}, got {world.get('kind')!r}")
+    version = world.get("version")
+    if not _is_whole(version) or version != WORLD_VERSION:
+        raise PortError(f"version must be {WORLD_VERSION}, got {version!r}")
+    budget = world.get("budget")
+    if not _is_whole(budget) or not 1 <= budget <= MAX_BUDGET:
+        raise PortError(f"budget must be a whole number from 1 to {MAX_BUDGET}, got {budget!r}")
+
+    states = world.get("states")
+    if not isinstance(states, dict) or not states:
+        raise PortError("states must be a non-empty object")
+    if len(states) > MAX_STATIONS:
+        raise PortError(f"states: at most {MAX_STATIONS} stations, got {len(states)}")
+    for station in states:
+        if not _is_text(station):
+            raise PortError(f"station names must be text of 1 to {MAX_TEXT} characters, got {station!r}")
+
+    start = world.get("start")
+    if not isinstance(start, str) or start not in states:
+        raise PortError(f"start must be a station the world holds, got {start!r}")
+    arrivals = world.get("arrivals")
+    if not isinstance(arrivals, list) or not arrivals:
+        raise PortError("arrivals must be a non-empty list of stations")
+    for arrival in arrivals:
+        if not isinstance(arrival, str) or arrival not in states:
+            raise PortError(f"arrivals: {arrival!r} is not a station the world holds")
+
+    for station, entry in states.items():
+        _check_station(station, entry, states)
+    return world
+
+
+def _check_station(station: str, entry: Any, states: dict) -> None:
+    where = f"station {station!r}"
+    if not isinstance(entry, dict):
+        raise PortError(f"{where}: must be an object with options and step")
+    options, step = entry.get("options"), entry.get("step")
+    if not isinstance(options, list) or not isinstance(step, dict):
+        raise PortError(f"{where}: options must be a list and step an object")
+    if len(options) > MAX_OPTIONS:
+        raise PortError(f"{where}: at most {MAX_OPTIONS} options, got {len(options)}")
+    contents = []
+    for option in options:
+        if (not isinstance(option, list) or len(option) != 2
+                or not _is_text(option[0]) or not _is_text(option[1])):
+            raise PortError(f"{where}: each option must be [name, content], text of 1 to {MAX_TEXT} characters")
+        if option[1] in contents:
+            raise PortError(f"{where}: two options share the content {option[1]!r}")
+        contents.append(option[1])
+    for content in contents:
+        if content not in step:
+            raise PortError(f"{where}: option content {content!r} has no step")
+    for content, outcome in step.items():
+        if content not in contents:
+            raise PortError(f"{where}: step {content!r} has no option")
+        if not isinstance(outcome, list) or len(outcome) != 3:
+            raise PortError(f"{where}: step {content!r} must be [next station, verdict, cost]")
+        next_station, verdict, cost = outcome
+        if not isinstance(next_station, str) or next_station not in states:
+            raise PortError(f"{where}: step {content!r} goes to {next_station!r}, a station the world does not hold")
+        if not _is_text(verdict):
+            raise PortError(f"{where}: step {content!r} verdict must be text")
+        _check_cost(cost, f"{where}, step {content!r}")
+
+
+def _refuse_constant(name: str) -> None:
+    raise ValueError(f"{name} is not a finite number")
+
+
+def read_jsonl(path: str | Path) -> Iterator[dict]:
+    """Yield each line of a JSON-lines file as an object. Blank lines are skipped; NaN and Infinity are refused."""
+    with open(path, encoding="utf-8") as handle:
+        for number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line, parse_constant=_refuse_constant)
+            except ValueError as error:
+                raise PortError(f"{path}: line {number}: {error}") from None
+            if not isinstance(record, dict):
+                raise PortError(f"{path}: line {number}: each line must be an object")
+            yield record
+
+
+def write_jsonl(path: str | Path, records: Iterable[dict]) -> None:
+    """Write each record as one line of JSON. A non-finite number is refused, and nothing partial is left."""
+    try:
+        lines = [json.dumps(record, allow_nan=False, ensure_ascii=False) for record in records]
+    except (TypeError, ValueError) as error:
+        raise PortError(f"{path}: {error}") from None
+    Path(path).write_text("".join(line + "\n" for line in lines), encoding="utf-8")
