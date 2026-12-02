@@ -20,8 +20,9 @@ import collections
 import hashlib
 from typing import Any
 
-from swarm.ports import PortError, check_world, whole
+from swarm.ports import PortError, check_params, check_world, whole
 
+PORTS = {"in": ("world",), "out": ("walks", "exposure", "labels")}
 KINDS = ("own", "ignores", "whole", "partial")
 MAX_SEED = 2**63 - 1
 MAX_AGENTS = 10_000
@@ -142,3 +143,13 @@ def run_swarm(world: dict, plan: dict, *, seed: int) -> tuple[list[dict], list[d
         exposure.append({"agent": agent, "shown": shown})
         labels.append({"agent": agent, "kind": kind, "copied_steps": copied})
     return walks, exposure, labels
+
+
+def stage(inputs: dict, params: Any) -> dict:
+    """The swarm stage: one world in; walks, exposure and labels out; params are the plan and the seed."""
+    check_params(params, ("plan", "seed"))
+    tables = inputs["world"]
+    if len(tables) != 1:
+        raise PortError(f"world: the in-port takes one world, got {len(tables)}")
+    walks, exposure, labels = run_swarm(tables[0], params["plan"], seed=params["seed"])
+    return {"walks": walks, "exposure": exposure, "labels": labels}

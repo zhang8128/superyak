@@ -123,6 +123,19 @@ def _check_station(station: str, entry: Any, states: dict) -> None:
         _check_cost(cost, f"{where}, step {content!r}")
 
 
+def check_params(params: Any, names: tuple[str, ...]) -> dict:
+    """Return a stage's `params` unchanged if it is an object with exactly the keys `names`; else raise PortError."""
+    if not isinstance(params, dict):
+        raise PortError(f"params must be an object, got {type(params).__name__}")
+    missing = [name for name in names if name not in params]
+    if missing:
+        raise PortError(f"params: missing {', '.join(missing)}")
+    unknown = sorted(str(key) for key in params if key not in names)
+    if unknown:
+        raise PortError(f"params: unknown {', '.join(unknown)}")
+    return params
+
+
 def check_walks(walks: Any) -> list:
     """Return `walks` unchanged if each is a walk record, agents numbered 0, 1, ... in order; else raise PortError.
 

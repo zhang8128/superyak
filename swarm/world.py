@@ -12,9 +12,12 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
-from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError, whole
+from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError, check_params, whole
+
+PORTS = {"in": (), "out": ("world",)}
+GRAPH_PARAMS = ("seed", "depth", "width", "branching", "arrivals", "round_trips")
 
 MAX_SEED = 2**63 - 1
 MAX_DEPTH = 1_000
@@ -125,3 +128,20 @@ def test4_worlds() -> Iterator[dict]:
             "arrivals": ["G"],
             "states": states,
         }
+
+
+def stage(inputs: dict, params: Any) -> dict:
+    """The world stage: params name a form, `graph` (with graph_world's parameters) or `test4` (with a world's name)."""
+    if not isinstance(params, dict):
+        raise PortError(f"params must be an object, got {type(params).__name__}")
+    form = params.get("form")
+    if form == "graph":
+        check_params(params, ("form", *GRAPH_PARAMS))
+        return {"world": [graph_world(**{name: params[name] for name in GRAPH_PARAMS})]}
+    if form == "test4":
+        check_params(params, ("form", "name"))
+        for table in test4_worlds():
+            if table["name"] == params["name"]:
+                return {"world": [table]}
+        raise PortError(f"no test 4 world is named {params['name']!r}")
+    raise PortError(f"params: form must be graph or test4, got {form!r}")

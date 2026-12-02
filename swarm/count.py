@@ -14,8 +14,11 @@ never read here.
 from __future__ import annotations
 
 from collections import defaultdict
+from typing import Any
 
-from swarm.ports import check_exposure, check_walks
+from swarm.ports import check_exposure, check_params, check_walks
+
+PORTS = {"in": ("walks", "exposure"), "out": ("steps",)}
 
 
 def loop_erase(stations: list[str]) -> list[str]:
@@ -66,3 +69,9 @@ def count_steps(walks: list[dict], exposure: list[dict]) -> list[dict]:
         rows.append({"step": list(step), "walks": len(arrived),
                      "routes": len({tuple(routes[agent]) for agent in arrived}), "witnesses": witnesses})
     return rows
+
+
+def stage(inputs: dict, params: Any) -> dict:
+    """The count stage: walks and exposure in, one row per step out; it takes no params."""
+    check_params(params, ())
+    return {"steps": count_steps(inputs["walks"], inputs["exposure"])}
