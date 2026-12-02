@@ -21,8 +21,8 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   erasure's routes at 83 times the cost; the witness rule was falsified as registered, and forced finders beat it in
   all 12 copying cells. On his section 5, many partial maps glued, rotation sync over a sheaf of complex lines beat
   chaining in 15 of 15 development cells. Next: that comparison's registered grid on the Pi.
-- **A reading group** (Andy, 2026-12-02: "a test of the memory system on reading comprehension"): one model reads a
-  book with and without Engram, scored on questions about earlier chapters. Design on `serenity/reading-group`.
+- **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): readers
+  read a book passage by passage, each with its own Engram, and talk after each chapter. Tardis runs it; no grades.
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
   cite has no primary record on the Mac, the Pi or Tardis.
 
