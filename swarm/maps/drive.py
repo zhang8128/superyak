@@ -1,7 +1,7 @@
 """The run driver for the maps grid (pre-registration 2026-12-02-maps-glue-preregistration.md): one row per run, in
 the form swarm.maps.analysis reads, failures included.
 
-    python -m swarm.maps.drive grid --out ROWS.jsonl [--limit-mb 2048] [--seeds A-B] [--agents 50,150,450]
+    python -m swarm.maps.drive grid --out-dir NEW_FOLDER [--limit-mb 2048] [--seeds A-B] [--agents 50,150,450]
     python -m swarm.maps.drive one SEED AGENTS NOISE [--out ROW.json]
 
 A run draws the nested world at its agent count and noise. The anchor and the evaluated agents are those of the same
@@ -10,10 +10,17 @@ places from it. Each registered fit gives its frames, and its error over the eva
 raises makes a row naming it, with no errors: the analysis reads that as an exclusion. Anything that fails outside
 every fit (drawing the world, placing the agents) is not a fit's failure, so it is never made a row: it is raised.
 
-`grid` runs each run in a process of its own under the watchdog and appends its row to the rows file as it ends. A run
-the watchdog kills, or one that ends with no row, stops the grid with Stopped, naming the run: the pre-registration has
-no exclusion for those (its memory check before the grid is there to rule them out), so a person decides. The rows
-before it stay in the file. A rows file that already exists is never written over.
+`grid` writes into a new folder: run.json (the settings, the commit and whether the swarm package had uncommitted
+changes; uncommitted code is refused on the registered seeds 6000 to 6019 and recorded on others), rows.jsonl, and
+costs.jsonl beside it (each run's watchdog numbers: exit, kill, seconds, exact peak bytes and CPU seconds; the rows
+can't hold them, since the analysis refuses extra fields). Each run is a process of its own under the watchdog; its
+row and its costs are flushed before the next run starts. A run the watchdog kills, or one that ends with no row,
+stops the grid with Stopped, naming the run, and its log is kept as stopped.log: the pre-registration has no exclusion
+for those (its memory check before the grid is there to rule them out), so a person decides.
+
+A stopped grid is not resumed. A person starts it again in a new folder and keeps the old one to compare: the runs are
+deterministic, and a whole grid is about 5 minutes on the Pi (measured 2026-12-02 at noise 1e-2: 0.6, 0.7 and 3.5 s a
+run at 50, 150 and 450 agents; 107 MB peak at 450).
 
 The secondary reports (A3, sync's scale ratios, pair and constraint counts per run) are not rows; they come later.
 """
@@ -28,6 +35,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from swarm import watchdog
+from swarm.stamp import code
 from swarm.maps import fits
 from swarm.maps import stages as st
 from swarm.maps.analysis import AGENTS, FITS, KEYS, NOISES, SEEDS
@@ -35,6 +43,7 @@ from swarm.maps.world import nested
 from swarm.ports import MAX_TEXT, PortError, show
 
 SMALL = 50  # the world whose anchor and placed agents every agent count uses
+REGISTERED = "2026-12-02-maps-glue-preregistration.md"
 
 
 class Stopped(RuntimeError):
@@ -73,33 +82,50 @@ def _where(seed: int, agents: int, noise: float) -> str:
     return f"seed {show(seed)}, {show(agents)} agents, noise {show(noise)}"
 
 
-def grid(out: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[int] = AGENTS,
+def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[int] = AGENTS,
          noises: Iterable[float] = NOISES, limit_mb: int = 2048, timeout: float | None = None) -> list[dict]:
-    """Run every (seed, agents, noise) in that order, each under the watchdog; return the rows, as written to `out`."""
-    out, seeds, agents, noises = Path(out), tuple(seeds), tuple(agents), tuple(noises)  # each is read once per seed
+    """Run every (seed, agents, noise) in that order, each under the watchdog, into the new folder `out_dir`; return
+    the rows, as written to its rows.jsonl."""
+    out, seeds, agents, noises = Path(out_dir), tuple(seeds), tuple(agents), tuple(noises)  # each read once per seed
     for name, values in (("seeds", seeds), ("agents", agents), ("noises", noises)):
         if not values:
             raise PortError(f"no {name} given: a grid with no runs would write no rows")
     if out.exists():
-        raise PortError(f"{out} already exists; the grid never writes over a rows file")
+        raise PortError(f"{out} already exists; a grid starts in a new folder and never writes into an old one")
+    stamp = {"registered": REGISTERED, "seeds": list(seeds), "agents": list(agents), "noises": list(noises),
+             "limit_mb": limit_mb, "timeout": timeout, **code()}
+    spent = sorted(set(seeds) & set(SEEDS))
+    if stamp["dirty"] and spent:
+        raise PortError(f"the swarm package has uncommitted changes (or no commit: {stamp['commit']}); the registered "
+                        f"seeds ({spent[0]} and others here) run only from committed code")
+    out.mkdir(parents=True)
+    (out / "run.json").write_text(json.dumps(stamp, indent=1) + "\n")
     rows = []
-    with open(out, "x") as file, tempfile.TemporaryDirectory(prefix="maps-drive-") as scratch:
+    with open(out / "rows.jsonl", "x") as sink, open(out / "costs.jsonl", "x") as costs, \
+            tempfile.TemporaryDirectory(prefix="maps-drive-") as scratch:
         runs = ((seed, n, noise) for seed in seeds for n in agents for noise in noises)
         for number, (seed, n, noise) in enumerate(runs):
             where, row_file = _where(seed, n, noise), Path(scratch) / f"row-{number}.json"  # never a stale one
+            log = Path(scratch) / f"run-{number}.log"
             result = watchdog.run_watched(
                 [sys.executable, "-m", "swarm.maps.drive", "one", str(seed), str(n), repr(noise), "--out",
-                 str(row_file)], limit_bytes=limit_mb * watchdog.MB, timeout=timeout,
-                output=Path(scratch) / "run.log")
-            if result.killed:
-                raise Stopped(f"{where}: killed by the watchdog for {result.killed}")
-            if result.returncode != 0 or not row_file.exists():
-                log = (Path(scratch) / "run.log").read_text(errors="replace").strip().splitlines()
+                 str(row_file)], limit_bytes=limit_mb * watchdog.MB, timeout=timeout, output=log)
+            costs.write(json.dumps({"seed": seed, "agents": n, "noise": noise, "returncode": result.returncode,
+                                    "killed": result.killed, "seconds": result.seconds,
+                                    "peak_bytes": result.child_peak_bytes,
+                                    "cpu_seconds": result.child_cpu_seconds}) + "\n")
+            costs.flush()
+            if result.killed or result.returncode != 0 or not row_file.exists():
+                said = log.read_text(errors="replace") if log.exists() else ""
+                (out / "stopped.log").write_text(said)
+                if result.killed:
+                    raise Stopped(f"{where}: killed by the watchdog for {result.killed}")
+                last = said.strip().splitlines()
                 raise Stopped(f"{where}: exited {result.returncode} with no row"
-                              + (f" ({log[-1][:MAX_TEXT]})" if log else ""))
+                              + (f" ({last[-1][:MAX_TEXT]})" if last else ""))
             row = json.loads(row_file.read_text())
-            file.write(json.dumps(row) + "\n")
-            file.flush()
+            sink.write(json.dumps(row) + "\n")
+            sink.flush()
             rows.append(row)
     return rows
 
@@ -118,7 +144,7 @@ def main(argv: list[str]) -> int:
     one.add_argument("noise", type=float)
     one.add_argument("--out", help="write the row here instead of printing it")
     many = commands.add_parser("grid", help="every run of the grid, each under the watchdog")
-    many.add_argument("--out", required=True, help="the rows file (JSON lines); never written over")
+    many.add_argument("--out-dir", required=True, help="a new folder for run.json, rows.jsonl and costs.jsonl")
     many.add_argument("--limit-mb", type=int, default=2048)
     many.add_argument("--seeds", type=_seeds, default=SEEDS, help="A-B; default the registered 6000-6019")
     many.add_argument("--agents", type=lambda t: tuple(int(a) for a in t.split(",")), default=AGENTS)
@@ -133,11 +159,11 @@ def main(argv: list[str]) -> int:
             print(text)
         return 0
     try:
-        rows = grid(args.out, seeds=args.seeds, agents=args.agents, limit_mb=args.limit_mb)
+        rows = grid(args.out_dir, seeds=args.seeds, agents=args.agents, limit_mb=args.limit_mb)
     except (Stopped, PortError) as error:
         print(f"swarm.maps.drive: {error}", file=sys.stderr)
         return 1
-    print(f"{len(rows)} rows in {args.out}")
+    print(f"{len(rows)} rows in {Path(args.out_dir) / 'rows.jsonl'}")
     return 0
 
 

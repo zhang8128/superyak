@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from swarm import stamp
 from swarm.maps import analysis as an
 from swarm.maps import drive, fits
 from swarm.maps import stages as st
@@ -103,35 +104,90 @@ def test_the_command_line_writes_the_same_row_as_the_function(tmp_path):
     assert json.loads(out.read_text()) == drive.run(9101, 50, 1e-3)
 
 
+def lines(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
 def test_the_grid_writes_one_row_per_run_in_order_as_each_ends(tmp_path):
-    out = tmp_path / "rows.jsonl"
+    out = tmp_path / "grid"
     rows = drive.grid(out, seeds=(9100, 9101), agents=(50,), noises=(1e-3, 1e-2))
-    assert [json.loads(line) for line in out.read_text().splitlines()] == rows
+    assert lines(out / "rows.jsonl") == rows
     assert [(r["seed"], r["agents"], r["noise"]) for r in rows] == [(9100, 50, 1e-3), (9100, 50, 1e-2),
                                                                      (9101, 50, 1e-3), (9101, 50, 1e-2)]
     assert rows[0] == drive.run(9100, 50, 1e-3)
 
 
-def test_a_run_the_watchdog_kills_stops_the_grid_and_names_the_run(tmp_path):
-    out = tmp_path / "rows.jsonl"
+def test_the_grid_stamps_its_settings_and_the_code_it_ran(tmp_path):
+    out = tmp_path / "grid"
+    drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,), limit_mb=900, timeout=600.0)
+    assert json.loads((out / "run.json").read_text()) == {
+        "registered": "2026-12-02-maps-glue-preregistration.md", "seeds": [9100], "agents": [50], "noises": [1e-3],
+        "limit_mb": 900, "timeout": 600.0, **stamp.code(ROOT / "swarm")}
+
+
+def test_uncommitted_code_is_refused_on_the_registered_seeds_before_any_run(tmp_path, monkeypatch):
+    def no_run(*args, **kwargs):
+        raise AssertionError("no run may start: it would spend a registered seed")
+
+    monkeypatch.setattr(drive.watchdog, "run_watched", no_run)
+    monkeypatch.setattr(drive, "code", lambda: {"commit": "abc", "dirty": True})
+    out = tmp_path / "grid"
+    with pytest.raises(PortError, match="uncommitted"):
+        drive.grid(out, seeds=(9100, an.SEEDS[0]), agents=(50,), noises=(1e-3,))
+    assert not out.exists()
+
+
+def test_uncommitted_code_is_recorded_on_other_seeds(tmp_path, monkeypatch):
+    monkeypatch.setattr(drive, "code", lambda: {"commit": "abc", "dirty": True})
+    out = tmp_path / "grid"
+    drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert json.loads((out / "run.json").read_text())["dirty"] is True
+
+
+def test_each_runs_watchdog_numbers_go_beside_the_rows(tmp_path):
+    out = tmp_path / "grid"
+    drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3, 1e-2))
+    costs = lines(out / "costs.jsonl")
+    assert [(c["seed"], c["agents"], c["noise"]) for c in costs] == [(9100, 50, 1e-3), (9100, 50, 1e-2)]
+    for c in costs:
+        assert set(c) == {"seed", "agents", "noise", "returncode", "killed", "seconds", "peak_bytes", "cpu_seconds"}
+        assert c["returncode"] == 0 and c["killed"] is None
+        assert c["peak_bytes"] > 1_000_000 and c["cpu_seconds"] > 0 and c["seconds"] > 0
+
+
+def test_a_run_the_watchdog_kills_stops_the_grid_names_the_run_and_keeps_its_numbers(tmp_path):
+    out = tmp_path / "grid"
     with pytest.raises(drive.Stopped, match="seed 9100, 50 agents, noise 0.001: killed by the watchdog for memory"):
         drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,), limit_mb=1)
-    assert out.read_text() == ""
+    assert (out / "rows.jsonl").read_text() == ""
+    [cost] = lines(out / "costs.jsonl")
+    assert cost["killed"] == "memory" and cost["peak_bytes"] > 1_000_000
 
 
-def test_a_run_that_fails_outside_every_fit_stops_the_grid_and_keeps_the_rows_before_it(tmp_path):
-    out = tmp_path / "rows.jsonl"
+def test_a_run_that_fails_outside_every_fit_stops_the_grid_and_keeps_the_rows_and_its_log(tmp_path):
+    out = tmp_path / "grid"
     with pytest.raises(drive.Stopped, match=r"seed 9100, 50 agents, noise -1\.0: exited 1"):
         drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3, -1.0))
-    assert [(r["seed"], r["noise"]) for r in map(json.loads, out.read_text().splitlines())] == [(9100, 1e-3)]
+    assert [(r["seed"], r["noise"]) for r in lines(out / "rows.jsonl")] == [(9100, 1e-3)]
+    assert [c["returncode"] for c in lines(out / "costs.jsonl")] == [0, 1]
+    assert "noise" in (out / "stopped.log").read_text()
 
 
-def test_the_grid_never_writes_over_an_existing_rows_file(tmp_path):
-    out = tmp_path / "rows.jsonl"
-    out.write_text("kept\n")
+def test_the_grid_never_writes_into_an_existing_folder(tmp_path):
+    out = tmp_path / "grid"
+    out.mkdir()
+    (out / "kept").write_text("kept\n")
     with pytest.raises(PortError, match="already exists"):
         drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,))
-    assert out.read_text() == "kept\n"
+    assert [p.name for p in out.iterdir()] == ["kept"] and (out / "kept").read_text() == "kept\n"
+
+
+def test_the_command_line_runs_a_grid_into_a_new_folder(tmp_path):
+    out = tmp_path / "grid"
+    done = subprocess.run([sys.executable, "-m", "swarm.maps.drive", "grid", "--out-dir", str(out), "--seeds", "9100",
+                           "--agents", "50"], env=ENV, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    assert len(lines(out / "rows.jsonl")) == len(an.NOISES) == len(lines(out / "costs.jsonl"))
 
 
 def test_the_registered_grid_is_the_analysis_grid():
@@ -139,20 +195,20 @@ def test_the_registered_grid_is_the_analysis_grid():
 
 
 def test_each_row_is_on_disk_before_the_next_run_starts(tmp_path, monkeypatch):
-    # so a grid process killed mid-grid (a Pi restart) loses only the run it was on
-    out, seen, real = tmp_path / "rows.jsonl", [], drive.watchdog.run_watched
+    # so a grid process killed mid-grid (a Pi restart) keeps the rows of every run that ended
+    out, seen, real = tmp_path / "grid", [], drive.watchdog.run_watched
 
     def watched(*args, **kwargs):
-        seen.append(len(out.read_text().splitlines()))
+        seen.append(tuple(len((out / name).read_text().splitlines()) for name in ("rows.jsonl", "costs.jsonl")))
         return real(*args, **kwargs)
 
     monkeypatch.setattr(drive.watchdog, "run_watched", watched)
     drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3, 1e-2, 1e-4))
-    assert seen == [0, 1, 2]
+    assert seen == [(0, 0), (1, 1), (2, 2)]
 
 
 def test_the_grid_runs_every_seed_when_agents_and_noises_come_as_one_shot_iterators(tmp_path):
-    rows = drive.grid(tmp_path / "rows.jsonl", seeds=iter((9100, 9101)), agents=iter((50,)), noises=iter((1e-3,)))
+    rows = drive.grid(tmp_path / "grid", seeds=iter((9100, 9101)), agents=iter((50,)), noises=iter((1e-3,)))
     assert [r["seed"] for r in rows] == [9100, 9101]
 
 
@@ -180,7 +236,32 @@ def test_an_evaluated_agent_the_larger_world_does_not_place_stops_the_run_never_
 
 @pytest.mark.parametrize("empty", ["seeds", "agents", "noises"])
 def test_an_empty_grid_is_refused_never_written_as_no_rows(tmp_path, empty):
-    out = tmp_path / "rows.jsonl"
+    out = tmp_path / "grid"
     with pytest.raises(PortError, match=f"no {empty}"):
         drive.grid(out, **{"seeds": (9100,), "agents": (50,), "noises": (1e-3,), empty: ()})
     assert not out.exists()
+
+
+def test_costs_carry_the_exact_child_numbers_from_wait4_not_the_polled_peak(tmp_path, monkeypatch):
+    def watched(argv, **kwargs):
+        Path(argv[argv.index("--out") + 1]).write_text(json.dumps(drive.run(9100, 50, 1e-3)))
+        return drive.watchdog.Watched(returncode=0, peak_bytes=1, killed=None, seconds=4.0, child_peak_bytes=2,
+                                      child_cpu_seconds=3.0)
+
+    monkeypatch.setattr(drive.watchdog, "run_watched", watched)
+    out = tmp_path / "grid"
+    drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,))
+    [cost] = lines(out / "costs.jsonl")
+    assert (cost["peak_bytes"], cost["cpu_seconds"], cost["seconds"]) == (2, 3.0, 4.0)
+
+
+def test_a_run_that_exits_0_with_no_row_stops_the_grid_and_names_the_run(tmp_path, monkeypatch):
+    def watched(argv, **kwargs):  # a clean exit that wrote nothing
+        return drive.watchdog.Watched(returncode=0, peak_bytes=1, killed=None, seconds=0.1, child_peak_bytes=1,
+                                      child_cpu_seconds=0.1)
+
+    monkeypatch.setattr(drive.watchdog, "run_watched", watched)
+    out = tmp_path / "grid"
+    with pytest.raises(drive.Stopped, match="seed 9100, 50 agents, noise 0.001: exited 0 with no row"):
+        drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert (out / "rows.jsonl").read_text() == "" and (out / "stopped.log").exists()
