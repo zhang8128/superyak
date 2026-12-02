@@ -54,7 +54,9 @@ are checked.
    too, reported with the number of walks that took the step. The rule reads only the record and the walks. It errs
    in two ways: it counts an exposed agent's chance coincidence as a copy, and it can't see copying the record
    doesn't show. A third limit is ambiguity, not error: a count of 1 is a step one walk found or a step many walks
-   copied, which is why the walk count travels with it.
+   copied, which is why the walk count travels with it. (Measured since: `forced`, a floor every explanation meets,
+   is closer to the truth than this rule in every cell of a registered grid, and is now the module's answer; this
+   rule stays as the `witnesses` counter. See "The reviews", amendment of 2026-12-02.)
 6. Where the kernel fits, narrowly. Whiskering a 2-cell along a path relates two whole routes only when the pieces
    around it are identical on both sides. A round trip is such a case: `f; (s to d to s); g` and `f; g` are one
    route, by the 2-cell from the round trip to the identity at `s`, whiskered by `f` and `g`. Loop erasure gives the
@@ -95,7 +97,7 @@ One pipeline file names the modules and wires port to port; one runner executes 
 | --- | --- | --- | --- |
 | world | seed, form, branching, depth | `options`, `step` (with a cost), `recovered`, `budget` | a new planted graph world: many routes, varied costs, several arrivals; test 4's worlds wrapped as a control (cost 1) |
 | swarm | world, N agents, a frame per agent, exposure and copy plan | walks (stations, cost per step, arrival or none), the exposure record, and, apart, the planted copy labels | stand-in agents, no model |
-| count | walks, exposure record | independent witnesses per step, with its walk count | walk count; distinct loop-erased sequences; step 5's union-find |
+| count | walks, exposure record | independent finders per step (`forced`), with its walk count | walk count; distinct loop-erased sequences; step 5's union-find (`witnesses`) |
 | cells | walks | canonical ids of routes; round trips removed by whiskered 2-cells; costs kept beside them, keyed by `Cell.key()` | `ncat.py` over `ncat_kernel.c`, unchanged |
 | glue | candidate sets, matches | section count, copied or independent | `sheaf_core.py` (set-valued) once it reaches main; `plain_count` is the oracle |
 | route | arrived walks, start | a route, or "unsure" | shortest paths by cost; A* over cells behind the same port |
@@ -219,3 +221,25 @@ is a subset of the walks' full graph, and both are searched by cost, so the cell
 so the cells side brings something the plain side lacks (step 7's declared equivalences are that door) or write (a)
 down as decided by construction. On these worlds the kernel certified all 11,777 arrived walks' routes: the anchored
 construction holds on cycles that join routes, not only on dead-end round trips.
+
+Amendment of 2026-12-02, draft 1 (not yet approved): the count module's answer, from a measurement.
+- **What changes.** For a step's independent finders, the count module's answer is `forced`, not step 5's rule.
+  Step 5's union-find stays as the `witnesses` counter: a plain baseline the score module still scores. No code
+  changes: count already emits all four counters (walks, routes, witnesses, forced), and nothing downstream picks
+  one; this names which one answers the module's question, in step 5 and the modules table.
+- **What `forced` is** (count module, `c9dfbbf7`; glue design `2026-12-02-swarm-glue-design.md`). Per component of
+  the union-find that holds an arrived walk, it counts the arrived walks shown no walk taking the step, or 1 if there
+  are none, and sums. Such a walk can't have copied the step, so every explanation in which walks copy only steps
+  they were shown has at least `forced` finders. It is never below `witnesses` and never above `walks`.
+- **Why, measured.** Prediction (b), registered with this spec's rule, was falsified: the rule undercounted in all
+  16 cells and held against both baselines in 7 of 12 copying cells (`d9ff72cd`). `forced` was registered on fresh
+  seeds (`763c9457`) and run on the Pi (`d25970ae`, `docs/superpowers/results/2026-12-02-swarm-forced/`):
+  - it beats this rule in all 12 copying cells at 95% (the registered Claim 1), and in the 4 no-copying cells by
+    construction;
+  - it beats distinct routes too in 11 of the 12 copying cells;
+  - distinct routes beats it after correction only at branching 5 with no copying, and at 95% only at branching 5,
+    copy rate 0.25.
+- **What stays open.** `forced` still undercounts in every cell; it closes 18% to 53% of the rule's undercount. It
+  was never above the truth on any of 39,526 steps. Its error is chance matches after exposure: a walk shown a taker
+  of the step that found it on its own. A counter that discounts chance is another design with its own registration.
+  Where branching is wide and copying absent, distinct routes is closer; that is reported, not built into the answer.

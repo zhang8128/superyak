@@ -11,6 +11,10 @@ The unit is a step, one station to the next, on the loop-erased route of a walk 
   they were shown has at least this many finders. The witness rule can merge two of them (both shown nobody, a third
   shown both), so `forced` is never below `witnesses`, nor above `walks` (glue design, 2026-12-02).
 
+`forced` is the module's answer for a step's independent finders: it was closer to the planted truth than the witness
+rule in every cell of a registered grid (results 2026-12-02-swarm-forced; spec amendment of 2026-12-02). The others
+stay as baselines the score module scores.
+
 The rule errs in two named ways: a chance match after exposure counts as a copy, and copying the record doesn't show
 is missed. A count of 1 is one finder or many copiers, which is why `walks` travels with it. The planted labels are
 never read here.
