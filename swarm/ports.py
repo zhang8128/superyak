@@ -213,6 +213,30 @@ def check_labels(labels: Any, walks: list) -> list:
     return labels
 
 
+GROUPS = ("routed", "holdout")
+
+
+def check_groups(groups: Any, walks: list) -> list:
+    """Return `groups` unchanged if they are one per later walk: routed or holdout, and whether it followed a route."""
+    if not isinstance(groups, list):
+        raise PortError("groups must be a list of groups")
+    if len(groups) != len(walks):
+        raise PortError(f"one group per walk: {len(groups)} groups for {len(walks)} walks")
+    for index, entry in enumerate(groups):
+        where = f"group {index}"
+        if not isinstance(entry, dict):
+            raise PortError(f"{where} must be an object")
+        if not _is_whole(entry.get("agent")) or entry.get("agent") != index:
+            raise PortError(f"{where}: agent must be {index}")
+        if entry.get("group") not in GROUPS:
+            raise PortError(f"{where}: group must be routed or holdout")
+        if not isinstance(entry.get("followed"), bool):
+            raise PortError(f"{where}: followed must be true or false")
+        if entry["group"] == "holdout" and entry["followed"]:
+            raise PortError(f"{where}: a holdout agent never follows a route")
+    return groups
+
+
 def check_routes(routes: Any) -> list:
     """Return `routes` unchanged if each row has a route of stations, one cost per step and a certified flag."""
     if not isinstance(routes, list):

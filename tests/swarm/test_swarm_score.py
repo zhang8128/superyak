@@ -186,3 +186,77 @@ def test_one_label_per_walk():
 def test_loop_erasure_is_shared_through_the_ports_module():
     assert count.loop_erase is ports.loop_erase
     assert ports.loop_erase(["S", "A", "R", "A", "G"]) == ["S", "A", "G"]
+
+
+# --- the route half: later agents' outcomes by group (prediction (a)'s instrument) ---------------------------------
+
+def later_walk(agent, stations, arrived=True, costs=None):
+    return {"agent": agent, "stations": stations, "costs": costs or [1] * (len(stations) - 1),
+            "arrived": stations[-1] if arrived else None}
+
+
+def group(agent, name="routed", followed=True):
+    return {"agent": agent, "group": name, "followed": followed}
+
+
+def test_outcomes_give_both_groups_routed_first_with_counts_and_means():
+    later = [later_walk(0, ["S", "A", "G"], costs=[1, 2]), later_walk(1, ["S", "A", "G"], costs=[1, 2]),
+             later_walk(2, ["S", "B", "C", "G"], costs=[2, 2, 2]), later_walk(3, ["S", "B", "D"], arrived=False)]
+    groups = [group(0), group(1), group(2, "holdout", False), group(3, "holdout", False)]
+    assert score.route_outcomes(later, groups) == [
+        {"group": "routed", "agents": 2, "followed": 2, "arrived": 2,
+         "steps_arrived": 2.0, "cost_arrived": 3.0, "steps_all": 2.0},
+        {"group": "holdout", "agents": 2, "followed": 0, "arrived": 1,
+         "steps_arrived": 3.0, "cost_arrived": 6.0, "steps_all": 2.5},
+    ]
+
+
+def test_a_group_with_no_arrivals_has_no_means_over_arrivals_and_an_empty_group_has_none_at_all():
+    later = [later_walk(0, ["S", "B", "D"], arrived=False)]
+    routed, holdout = score.route_outcomes(later, [group(0, followed=False)])
+    assert routed == {"group": "routed", "agents": 1, "followed": 0, "arrived": 0,
+                      "steps_arrived": None, "cost_arrived": None, "steps_all": 2.0}
+    assert holdout == {"group": "holdout", "agents": 0, "followed": 0, "arrived": 0,
+                       "steps_arrived": None, "cost_arrived": None, "steps_all": None}
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_on_planted_worlds_routed_agents_that_followed_arrive_at_the_routes_cost(seed):
+    from swarm import route
+    table = world.graph_world(seed=seed, depth=5, width=5, branching=3, arrivals=2, round_trips=0.4)
+    plan = {"agents": 40, "kinds": {"own": 1, "ignores": 1, "whole": 1, "partial": 1}, "shown": 3, "segment": 2}
+    found = route.shortest(agents.run_swarm(table, plan, seed=seed)[0], table["start"])
+    assert found["route"] is not None  # the control
+    later, groups = agents.run_later(table, found, {"agents": 20, "holdout": 5}, seed=seed + 100)
+    routed, holdout = score.route_outcomes(later, groups)
+    assert routed["agents"] == routed["followed"] == routed["arrived"] == 15 and holdout["agents"] == 5
+    assert routed["cost_arrived"] == found["cost"] and routed["steps_arrived"] == len(found["route"]) - 1
+
+
+def test_the_routes_stage_reads_later_walks_and_groups_and_writes_outcomes():
+    later = [later_walk(0, ["S", "A", "G"])]
+    out = score.ROUTES.stage({"later": later, "groups": [group(0)]}, {})
+    assert out == {"outcomes": score.route_outcomes(later, [group(0)])}
+    assert score.ROUTES.PORTS == {"in": ("later", "groups"), "out": ("outcomes",)}
+    with pytest.raises(ports.PortError, match="params: unknown x"):
+        score.ROUTES.stage({"later": later, "groups": [group(0)]}, {"x": 1})
+
+
+@pytest.mark.parametrize("groups, message", [
+    ("groups", "groups must be a list"),
+    ([], "one group per walk"),
+    ([3], "group 0 must be an object"),
+    ([{"agent": 1, "group": "routed", "followed": True}], "group 0: agent must be 0"),
+    ([{"agent": 0, "group": "lost", "followed": False}], "group 0: group must be routed or holdout"),
+    ([{"agent": 0, "group": "routed", "followed": 1}], "group 0: followed must be true or false"),
+    ([{"agent": 0, "group": "holdout", "followed": True}], "group 0: a holdout agent never follows"),
+])
+def test_malformed_groups_are_refused_by_the_port(groups, message):
+    with pytest.raises(ports.PortError, match=message):
+        score.route_outcomes([later_walk(0, ["S", "G"])], groups)
+
+
+def test_malformed_later_walks_are_refused_by_the_port():
+    bad = [{"agent": 0, "stations": [], "costs": [], "arrived": None}]  # one walk for one group, so only the walk is bad
+    with pytest.raises(ports.PortError, match="stations must be a non-empty list"):
+        score.route_outcomes(bad, [group(0)])

@@ -410,7 +410,8 @@ def test_the_cells_pipeline_writes_routes_equal_to_the_direct_call(tmp_path):
     written = run.run_pipeline(CELLS, out)
     assert set(written) == {"world.jsonl", "walks.jsonl", "exposure.jsonl", "labels.jsonl", "steps.jsonl",
                             "routes.jsonl", "route.jsonl", "route-cells.jsonl", "errors.jsonl", "summary.jsonl",
-                            "later.jsonl", "groups.jsonl", "later-cells.jsonl", "groups-cells.jsonl"}
+                            "later.jsonl", "groups.jsonl", "later-cells.jsonl", "groups-cells.jsonl",
+                            "outcomes.jsonl", "outcomes-cells.jsonl"}
     routes = lines(out / "routes.jsonl")
     assert routes == cells.route_cells(lines(out / "walks.jsonl"))
     assert routes and all(row["certified"] for row in routes)
@@ -452,3 +453,13 @@ def test_the_cells_pipeline_walks_later_agents_on_each_route_as_the_direct_call_
         expected = agents.run_later(table, lines(out / route_file)[0], {"agents": 8, "holdout": 2}, seed=11)
         assert (lines(out / walks_file), lines(out / groups_file)) == expected
         assert sum(g["followed"] for g in expected[1]) == 6  # the control: there was a route to follow
+
+
+def test_the_cells_pipeline_scores_each_route_methods_later_agents_as_the_direct_call_does(tmp_path):
+    from swarm import score
+    out = tmp_path / "out"
+    run.run_pipeline(CELLS, out)
+    for outcomes, later, groups in (("outcomes.jsonl", "later.jsonl", "groups.jsonl"),
+                                    ("outcomes-cells.jsonl", "later-cells.jsonl", "groups-cells.jsonl")):
+        expected = score.route_outcomes(lines(out / later), lines(out / groups))
+        assert lines(out / outcomes) == expected and expected[0]["followed"] == 6  # the control: routed agents followed

@@ -1,4 +1,11 @@
-"""The score module's count half: each counter's error per step against the planted truth (spec, prediction (b)).
+"""The score module: the instruments of predictions (a) and (b). Neither is the measurement; phase 3 pre-registers it.
+
+The route half (stage `score-routes`, prediction (a)): later agents' outcomes by group, routed first, then holdout.
+Per group: agents, how many followed a route (routed agents minus followers had no route: "unsure"), how many arrived,
+and three means: steps and cost over the arrived agents only, and steps over every agent (a non-arrival counts the
+steps it walked). The first two flatter a group that arrives less often; which mean is (a)'s primary is phase 3's.
+
+The count half (stage `score`, prediction (b)): each counter's error per step against the planted truth.
 
 The only module that reads the planted labels. The truth follows the count module's population: a step on the
 loop-erased route of a walk that arrived. Each arrived taker's step is followed back through the labels, source by
@@ -10,9 +17,11 @@ low, and copying the record doesn't show counts high.
 from __future__ import annotations
 
 from collections import defaultdict
+from types import SimpleNamespace
 from typing import Any
 
-from swarm.ports import PortError, _is_text, _is_whole, check_labels, check_params, check_walks, loop_erase
+from swarm.ports import (GROUPS, PortError, _is_text, _is_whole, check_groups, check_labels, check_params,
+                         check_walks, loop_erase)
 
 PORTS = {"in": ("walks", "labels", "steps"), "out": ("errors", "summary")}
 COUNTERS = ("walks", "routes", "witnesses")
@@ -84,3 +93,32 @@ def stage(inputs: dict, params: Any) -> dict:
     check_params(params, ())
     errors = count_errors(inputs["walks"], inputs["labels"], inputs["steps"])
     return {"errors": errors, "summary": [summarize(errors)]}
+
+
+def _mean(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def route_outcomes(later: list[dict], groups: list[dict]) -> list[dict]:
+    """One record per group, routed then holdout: agents, followed, arrived, steps_arrived, cost_arrived, steps_all."""
+    check_walks(later)
+    check_groups(groups, later)
+    outcomes = []
+    for name in GROUPS:
+        members = [walk for walk, entry in zip(later, groups) if entry["group"] == name]
+        arrived = [walk for walk in members if walk["arrived"] is not None]
+        outcomes.append({"group": name, "agents": len(members),
+                         "followed": sum(entry["followed"] for entry in groups if entry["group"] == name),
+                         "arrived": len(arrived),
+                         "steps_arrived": _mean([len(walk["costs"]) for walk in arrived]),
+                         "cost_arrived": _mean([sum(walk["costs"]) for walk in arrived]),
+                         "steps_all": _mean([len(walk["costs"]) for walk in members])})
+    return outcomes
+
+
+def _routes_stage(inputs: dict, params: Any) -> dict:
+    check_params(params, ())
+    return {"outcomes": route_outcomes(inputs["later"], inputs["groups"])}
+
+
+ROUTES = SimpleNamespace(PORTS={"in": ("later", "groups"), "out": ("outcomes",)}, stage=_routes_stage)

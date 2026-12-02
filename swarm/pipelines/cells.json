@@ -36,6 +36,12 @@
     {"module": "later",
      "in": {"world": "world.jsonl", "route": "route-cells.jsonl"},
      "params": {"plan": {"agents": 8, "holdout": 2}, "seed": 11},
-     "out": {"later": "later-cells.jsonl", "groups": "groups-cells.jsonl"}}
+     "out": {"later": "later-cells.jsonl", "groups": "groups-cells.jsonl"}},
+    {"module": "score-routes",
+     "in": {"later": "later.jsonl", "groups": "groups.jsonl"},
+     "out": {"outcomes": "outcomes.jsonl"}},
+    {"module": "score-routes",
+     "in": {"later": "later-cells.jsonl", "groups": "groups-cells.jsonl"},
+     "out": {"outcomes": "outcomes-cells.jsonl"}}
   ]
 }

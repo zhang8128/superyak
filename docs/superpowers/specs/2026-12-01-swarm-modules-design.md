@@ -201,3 +201,11 @@ graph is the only difference prediction (a) tests. An estimate of fewest steps t
 (consistent, so the same answers) popped 38% fewer stations on the bench world at N=1,000, but cost 3.2 to 3.5 times
 Dijkstra's search per call, since it is a backward search of the whole graph; it gained (0.72x CPU) only when one
 estimate served many starts, and the search was under 3% of a call either way. No gain where the stage runs it.
+
+Found by the author with (a)'s instrument built, before any pre-registration (counting the ceiling, no outcome
+measured): in the planted graph worlds, prediction (a) is a tie by construction. Every step of 25 worlds (depth 8,
+width 10, 60% round trips) goes forward one layer, or into a round trip and straight back to the same station; no
+round trip exits anywhere else. So loop erasure removes only dead ends, which no simple path to an arrival can use,
+and the plain route and the cells route were the same in 100 of 100 worlds (four shapes, 100 agents each). Before
+(a) is pre-registered, the world module needs a form whose cycles join different routes (steps back a layer, or
+across one), or (a) is written down as untestable in these worlds.
