@@ -36,6 +36,7 @@ superyak-adna = "adna_cli:main"
 engram-read-store = "store_reader:main"
 engram-calibrate = "calibrate:main"
 engram-permissions = "permission_cli:main"
+engram-sheaf = "sheaf_core:main"
 
 [tool.setuptools]
 py-modules = [
@@ -123,6 +124,7 @@ py-modules = [
     "session_cli",
     "sharing",
     "sheaf",
+    "sheaf_core",
     "sheaf_native",
     "storage",
     "store_identity",
