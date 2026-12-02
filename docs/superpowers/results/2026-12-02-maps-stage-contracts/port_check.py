@@ -15,6 +15,11 @@ def grad(g, z, w, edges):
     out[g.anchor] = 0
     return np.abs(out).max()
 
+# offsets_tree's arithmetic: at 8b62ccc1 offsets_tree itself; from the stage-contracts code on, it refuses foreign
+# frames, and the arithmetic is offsets_tree_unchecked.
+CARRIED = getattr(st, "offsets_tree_unchecked", st.offsets_tree)
+
+
 def range_gap(g, z):
     """How far frames are from the tree's own, per tree edge: max |z_child - z_parent u| / |z_parent u|."""
     return max(abs(z[c] - z[p] * u) / abs(z[p] * u) for p, c, u, _ in g.tree)
@@ -34,7 +39,7 @@ for seed, agents, noise in ((9200, 150, 1e-2), (9201, 450, 1e-3), (9203, 50, 1e-
     for frames_name, z in (("tree frames", rt * kt), ("sheaf frames", rs * kl)):
         scale = np.abs(z).max() * max(abs(v) for m in g.maps for v in m.values())
         print(f"   {frames_name}: optimality, gradient/scale on own edges: "
-              f"tree {grad(g, z, st.offsets_tree(g, z), tree_edges)/scale:.1e}"
+              f"tree {grad(g, z, CARRIED(g, z), tree_edges)/scale:.1e}"
               f"  tree_refit {grad(g, z, st.offsets_tree_refit(g, z), tree_edges)/scale:.1e}"
               f"  global {grad(g, z, st.offsets_global(g, z), all_edges)/scale:.1e}")
 

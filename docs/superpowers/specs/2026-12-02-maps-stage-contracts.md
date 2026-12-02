@@ -77,7 +77,9 @@ and seed 9202 (150 agents, noise 0):
      - The chain's own offsets pass the check and compute the same numbers.
      - A4 runs the unchanged arithmetic.
      - A suite test reruns the registered runs of seed 6000 at 50 agents (all three noises, spent seeds, as Rio
-       Grande's redo at 08f4c79e did) and requires every fit's error to equal the committed `grid/rows.jsonl` exactly.
+       Grande's redo at 08f4c79e did). It requires every fit's error to equal the committed `grid/rows.jsonl`
+       exactly on the grid's own setup (Linux aarch64 with the stamp's versions: the Pi), and within 1e-9 relative
+       elsewhere (amendment 1).
 5. **`offsets_tree_refit` stays out of the fit table** until a pre-registration uses it, with fresh seeds, for A4r
    against sync and the chain. That pre-registration is separate work. This spec doesn't decide whether to make it.
 6. **No measured claim.** A contract isn't a structure competing with a plain method, so "a structure keeps its place
@@ -117,6 +119,26 @@ and seed 9202 (150 agents, noise 0):
 - The A4r pre-registration (decision 5).
 - The n-category step 7 spec.
 - Any change to the registered analysis or its rows.
+
+## Amendment 1 (during the build, before any review of the code)
+
+1. **"Exactly" holds only on the grid's own setup.** On this Mac (Python 3.13.5, numpy 2.4.3, scipy 1.17.1), the
+   current head reproduces the committed errors of seed 6000 at 50 agents only to 4.1e-13 relative, even on one
+   thread. The grid ran on the Pi (Python 3.14.8, the same numpy and scipy), and another BLAS sums in another order.
+   - **So the test asks for exact equality only there,** on Linux aarch64 with the stamp's versions, which makes the
+     exact check part of Rio Grande's Pi suite.
+   - **Everywhere else it asks for 1e-9 relative.** A changed arithmetic would move an error far more than that;
+     A4 through the checked `offsets_tree` would raise.
+2. **The range check holds on every edge, not on a maximum.** A hostile-input pass found that Python's `max` skips a
+   NaN after the first item, so a NaN u on any edge but the first passed the check, and an infinite or zero u raised
+   a RuntimeWarning, not a PortError. `offsets_tree` now refuses on each edge whose z_parent u isn't finite or whose
+   child is off by more than the tolerance, with warnings silenced only inside the check. A test covers NaN,
+   infinite and zero u on the first and second edges, with u = 1 as the control.
+3. **A guard proved redundant.** Mutating it away (u = 0 refused by "z_parent u != 0") survived: the tolerance bound
+   already refuses it, since `_frames` refuses a frame of 0. So it was removed.
+
+All 16 mutants run (step 3's list, and the range check's guards for NaN, infinity and warnings) fail the
+suite.
 
 ## Review
 
