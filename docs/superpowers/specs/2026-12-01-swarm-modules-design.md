@@ -55,8 +55,9 @@ are checked.
    in two ways: it counts an exposed agent's chance coincidence as a copy, and it can't see copying the record
    doesn't show. A third limit is ambiguity, not error: a count of 1 is a step one walk found or a step many walks
    copied, which is why the walk count travels with it. (Measured since: `forced`, a floor every explanation meets,
-   is closer to the truth than this rule in every cell of a registered grid, and is now the module's answer; this
-   rule stays as the `witnesses` counter. See "The reviews", amendment of 2026-12-02.)
+   is closer to the truth than this rule in all 12 copying cells of a registered grid, and in its 4 no-copying cells
+   by construction; it is now the module's answer, and this rule stays as the `witnesses` counter. See "The
+   reviews", amendment of 2026-12-02.)
 6. Where the kernel fits, narrowly. Whiskering a 2-cell along a path relates two whole routes only when the pieces
    around it are identical on both sides. A round trip is such a case: `f; (s to d to s); g` and `f; g` are one
    route, by the 2-cell from the round trip to the identity at `s`, whiskered by `f` and `g`. Loop erasure gives the
@@ -222,7 +223,11 @@ so the cells side brings something the plain side lacks (step 7's declared equiv
 down as decided by construction. On these worlds the kernel certified all 11,777 arrived walks' routes: the anchored
 construction holds on cycles that join routes, not only on dead-end round trips.
 
-Amendment of 2026-12-02, draft 1 (not yet approved): the count module's answer, from a measurement.
+Amendment of 2026-12-02: the count module's answer, from a measurement. A fresh reviewer read draft 1 (`e914ae93`)
+and approved it with changes, both taken: the 0 of 39,526 count now has a committed record (`step-signs.jsonl`,
+per run, from the Pi's per-step errors), and the short pointers say the 4 no-copying cells hold by construction. The
+reviewer reproduced the report byte for byte from `rows.jsonl`, confirmed the bounds from `count.py`, and confirmed
+the analysis fix changed only the Claim 1 line and encoded the registered sentence.
 - **What changes.** For a step's independent finders, the count module's answer is `forced`, not step 5's rule.
   Step 5's union-find stays as the `witnesses` counter: a plain baseline the score module still scores. No code
   changes: count already emits all four counters (walks, routes, witnesses, forced), and nothing downstream picks
@@ -239,7 +244,8 @@ Amendment of 2026-12-02, draft 1 (not yet approved): the count module's answer, 
   - it beats distinct routes too in 11 of the 12 copying cells;
   - distinct routes beats it after correction only at branching 5 with no copying, and at 95% only at branching 5,
     copy rate 0.25.
-- **What stays open.** `forced` still undercounts in every cell; it closes 18% to 53% of the rule's undercount. It
-  was never above the truth on any of 39,526 steps. Its error is chance matches after exposure: a walk shown a taker
-  of the step that found it on its own. A counter that discounts chance is another design with its own registration.
-  Where branching is wide and copying absent, distinct routes is closer; that is reported, not built into the answer.
+- **What stays open.** `forced` still undercounts in every cell; it closes 18% to 53% of the rule's undercount. It was
+  never above the truth on any of 39,526 steps (`step-signs.jsonl` in the results). Its error is chance matches after
+  exposure: a walk shown a taker of the step that found it on its own. A counter that discounts chance is another design
+  with its own registration. Where branching is wide and copying absent, distinct routes is closer; that is reported,
+  not built into the answer.

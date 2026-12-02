@@ -7,6 +7,8 @@ checkout of `041783ea`, which `run.json` records with no uncommitted changes. Se
 Files:
 - `rows.jsonl`, `report.json`, `report.txt`, `run.json`, `run.log`: the run and its registered analysis, as the Pi
   wrote them. Each file's sha256 matches the Pi's copy.
+- `step-signs.jsonl`, from `step_signs.py`: per run, how many scored steps each counter is above, at or below the
+  truth, counted on the Pi from the per-step errors (which stay there). It holds the count below.
 - `secondary.txt`: the secondary measures. They come from `python -m swarm.independence secondary`, committed at
   `eabf65b9` at 10:26 UTC, before the grid started.
 - `report-claim1.txt`, `report-claim1.json`: the same rows reanalyzed after a defect found in the analysis code; see
@@ -47,8 +49,9 @@ Files:
 
 ## Secondary, reported and not decided on (`secondary.txt`)
 
-- **`forced` was above the truth on 0 of the grid's 39,526 scored steps.** I counted this exactly over all 320 runs'
-  `errors.jsonl`. As a control, the same parse found 12,199 steps below the truth and 27,327 exact. So in this grid
+- **`forced` was above the truth on 0 of the grid's 39,526 scored steps.** Counted exactly over all 320 runs'
+  per-step errors on the Pi; `step-signs.jsonl` holds the per-run counts. As a control, the same parse found 12,199
+  steps below the truth and 27,327 exact, and `walks` below the truth on none (it can't be). So in this grid
   no copy hid from the record. The registration named a way for one to hide, a copied step erased from the source's
   loop-erased route, with round trips at 0.2. Why that never happened here is untested.
 - **`forced` still undercounts in all 16 cells.** Its bias runs from -3.633 (branching 1, c 0) to -0.358
