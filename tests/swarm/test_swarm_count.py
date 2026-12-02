@@ -4,7 +4,9 @@ For each step on the loop-erased route of a walk that arrived:
 - walks: how many arrived walks take it;
 - routes: how many distinct loop-erased routes among them;
 - witnesses: the components of a union-find joining each walk that took it to every shown walk that took it too,
-  counting only components that hold an arrived walk.
+  counting only components that hold an arrived walk;
+- forced: per such component, its arrived walks that were shown no walk taking the step (each must have found it on
+  its own), or 1 if it has none; summed. A floor every explanation meets, never below witnesses or above walks.
 """
 from __future__ import annotations
 
@@ -45,7 +47,7 @@ def test_a_walk_that_copied_a_step_it_was_shown_is_one_witness_with_its_source()
     walks = [walk(0, ["S", "A", "G"]), walk(1, ["S", "A", "G"]), walk(2, ["S", "A", "G"])]
     exposure = [shown(0), shown(1, [0]), shown(2)]
     rows = by_step(count.count_steps(walks, exposure))
-    assert rows[("S", "A")] == {"step": ["S", "A"], "walks": 3, "routes": 1, "witnesses": 2}
+    assert rows[("S", "A")] == {"step": ["S", "A"], "walks": 3, "routes": 1, "witnesses": 2, "forced": 2}
 
 
 def test_distinct_routes_count_loop_erased_station_sequences():
@@ -60,6 +62,18 @@ def test_a_step_inside_an_erased_loop_is_not_counted():
     rows = by_step(count.count_steps([walk(0, ["S", "A", "R", "A", "G"])], [shown(0)]))
     assert ("A", "R") not in rows and ("R", "A") not in rows
     assert set(rows) == {("S", "A"), ("A", "G")}
+
+
+def test_a_step_its_source_took_only_inside_a_closed_loop_counts_as_found_by_each_copier():
+    """Rio Grande's follow-up 3 (f19dafa4), run by hand there: "took the step" means on the loop-erased route. The
+    source went A to R and back, so A to R is off its route; two walks shown it keep A to R and are two witnesses, and
+    both are forced finders. This is the rule's third named error, pinned so a change to it is a decision."""
+    walks = [walk(0, ["S", "A", "R", "A", "G"]), walk(1, ["S", "A", "R", "G"]), walk(2, ["S", "A", "R", "G"])]
+    exposure = [shown(0), shown(1, [0]), shown(2, [0])]
+    rows = by_step(count.count_steps(walks, exposure))
+    assert rows[("A", "R")]["walks"] == 2
+    assert rows[("A", "R")]["witnesses"] == 2 and rows[("A", "R")]["forced"] == 2
+    assert rows[("S", "A")]["witnesses"] == 1  # control: a step on the source's route joins its copiers to it
 
 
 def test_walks_that_did_not_arrive_give_no_counts_of_their_own():
@@ -97,11 +111,41 @@ def test_a_chain_of_copies_is_one_witness():
     assert by_step(count.count_steps(walks, exposure))[("S", "A")]["witnesses"] == 1
 
 
-def test_rows_come_sorted_by_step_and_hold_only_the_four_fields():
+# --- forced finders: a floor every explanation meets --------------------------------------------------------------
+
+def test_two_takers_shown_nobody_are_two_finders_even_when_a_third_was_shown_both():
+    walks = [walk(0, ["S", "A", "G"]), walk(1, ["S", "A", "G"]), walk(2, ["S", "A", "G"])]
+    rows = by_step(count.count_steps(walks, [shown(0), shown(1), shown(2, [0, 1])]))
+    assert rows[("S", "A")]["witnesses"] == 1  # the rule joins all three through the walk shown both
+    assert rows[("S", "A")]["forced"] == 2  # but 0 and 1 saw nobody take it, so each found it on its own
+
+
+def test_a_taker_shown_only_walks_that_took_other_steps_is_forced():
+    walks = [walk(0, ["S", "B", "G"]), walk(1, ["S", "A", "G"]), walk(2, ["S", "A", "G"]), walk(3, ["S", "A", "G"])]
+    rows = by_step(count.count_steps(walks, [shown(0), shown(1, [0]), shown(2), shown(3, [1, 2])]))
+    assert rows[("S", "A")]["witnesses"] == 1
+    assert rows[("S", "A")]["forced"] == 2  # 1 was shown only 0, which took S -> B; 2 was shown nothing
+
+
+def test_a_forced_taker_that_did_not_arrive_is_not_counted():
+    walks = [walk(0, ["S", "A", "D"], arrived=False), walk(1, ["S", "A", "G"]), walk(2, ["S", "A", "G"]),
+             walk(3, ["S", "A", "G"])]
+    rows = by_step(count.count_steps(walks, [shown(0), shown(1, [0]), shown(2), shown(3, [0, 2])]))
+    assert rows[("S", "A")]["witnesses"] == 1
+    assert rows[("S", "A")]["forced"] == 1  # only 2 is forced and arrived; 0 saw nobody but never arrived
+
+
+def test_a_component_whose_arrived_takers_were_all_shown_a_taker_counts_one():
+    walks = [walk(0, ["S", "A", "D"], arrived=False), walk(1, ["S", "A", "G"]), walk(2, ["S", "A", "G"])]
+    rows = by_step(count.count_steps(walks, [shown(0), shown(1, [0]), shown(2, [0])]))
+    assert rows[("S", "A")]["forced"] == 1  # 1 and 2 may both have it from 0, which didn't arrive
+
+
+def test_rows_come_sorted_by_step_and_hold_only_the_five_fields():
     walks = [walk(0, ["S", "B", "G"]), walk(1, ["S", "A", "G"])]
     rows = count.count_steps(walks, [shown(0), shown(1)])
     assert [row["step"] for row in rows] == sorted(row["step"] for row in rows)
-    assert all(set(row) == {"step", "walks", "routes", "witnesses"} for row in rows)
+    assert all(set(row) == {"step", "walks", "routes", "witnesses", "forced"} for row in rows)
 
 
 def test_no_arrival_gives_no_rows():
@@ -120,13 +164,13 @@ def test_witnesses_and_routes_never_exceed_walks_and_each_is_at_least_one(seed):
     rows = count.count_steps(walks, exposure)
     assert rows
     for row in rows:
-        assert 1 <= row["witnesses"] <= row["walks"]
+        assert 1 <= row["witnesses"] <= row["forced"] <= row["walks"]
         assert 1 <= row["routes"] <= row["walks"]
 
 
 def test_with_nobody_shown_anything_every_walk_is_its_own_witness():
     walks, exposure, _labels = agents.run_swarm(WORLD, {**PLAN, "kinds": {"own": 1}}, seed=3)
-    assert all(row["witnesses"] == row["walks"] for row in count.count_steps(walks, exposure))
+    assert all(row["witnesses"] == row["forced"] == row["walks"] for row in count.count_steps(walks, exposure))
 
 
 def test_whole_copiers_lower_the_witness_count_below_the_walk_count():

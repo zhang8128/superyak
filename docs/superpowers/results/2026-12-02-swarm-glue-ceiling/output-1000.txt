@@ -1,0 +1,8 @@
+b1 c0: steps 338, L>witnesses on 112 (33%), mean gap 1.00, L<walks on 56%
+b1 c0.5: steps 340, L>witnesses on 178 (52%), mean gap 2.11, L<walks on 91%
+b2 c0: steps 479, L>witnesses on 119 (25%), mean gap 0.53, L<walks on 53%
+b2 c0.5: steps 480, L>witnesses on 220 (46%), mean gap 1.48, L<walks on 94%
+b3 c0: steps 651, L>witnesses on 83 (13%), mean gap 0.22, L<walks on 44%
+b3 c0.5: steps 653, L>witnesses on 233 (36%), mean gap 0.89, L<walks on 90%
+b5 c0: steps 1049, L>witnesses on 56 (5%), mean gap 0.10, L<walks on 20%
+b5 c0.5: steps 1029, L>witnesses on 201 (20%), mean gap 0.42, L<walks on 78%

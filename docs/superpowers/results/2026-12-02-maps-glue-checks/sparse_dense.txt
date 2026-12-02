@@ -1,0 +1,8 @@
+seed | placed rows | sync RMS, A1 RMS, A2 RMS | control RMS (sync) | seconds
+3300 | 150 10910 | 3.07e-14, 4.32e-14, 1.10e-14 | 1.73e-05 | 0.2
+3301 | 150 10983 | 6.66e-14, 1.12e-13, 8.12e-14 | 2.93e-05 | 0.2
+3302 | 150 10331 | 2.47e-14, 1.26e-14, 4.37e-14 | 1.31e-04 | 0.2
+3303 | 150 11570 | 2.48e-14, 4.51e-14, 1.98e-14 | 1.57e-05 | 0.2
+3304 | 150 9859 | 1.07e-14, 5.66e-14, 2.22e-14 | 1.87e-05 | 0.2
+largest RMS 1.12e-13 against the bound 1e-09: HOLDS
+smallest control RMS 1.57e-05: the comparison can fail

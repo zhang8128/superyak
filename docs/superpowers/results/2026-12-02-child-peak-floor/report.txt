@@ -1,0 +1,16 @@
+Diagnosis for Rio Grande's item 2 (301b02f6), measured 2026-12-02 before 16:15 UTC with measure.py.
+Each cell: the child's wait4 ru_maxrss in MB. "pass" = python -I -S -c pass; "50 MB" touches a 50 MB bytearray.
+
+darwin python 3.13.5 (the Mac, arm64); parent holds 20 MB
+  child pass: Popen 16.4  posix_spawn 16.5  fork+exec 16.5  launcher 16.5
+  child 50 MB: Popen 66.6  posix_spawn 66.6  fork+exec 66.6  launcher 66.5
+darwin python 3.13.5; parent holds 300 MB
+  child pass: Popen 16.4  posix_spawn 16.5  fork+exec 16.5  launcher 16.5
+  child 50 MB: Popen 66.5  posix_spawn 66.6  fork+exec 66.5  launcher 66.6
+
+linux python 3.14.8 (the Pi, aarch64, kernel 6.12.109+rpt-rpi-2712); parent holds 20 MB
+  child pass: Popen 36.3  posix_spawn 36.3  fork+exec 29.9  launcher 13.3 (launcher's own high water 13.7)
+  child 50 MB: Popen 62.3  posix_spawn 62.3  fork+exec 62.3  launcher 62.3 (launcher's own high water 13.7)
+linux python 3.14.8; parent holds 300 MB
+  child pass: Popen 316.3  posix_spawn 316.3  fork+exec 310.0  launcher 13.3 (launcher's own high water 13.7)
+  child 50 MB: Popen 316.8  posix_spawn 316.8  fork+exec 310.0  launcher 62.3 (launcher's own high water 13.7)

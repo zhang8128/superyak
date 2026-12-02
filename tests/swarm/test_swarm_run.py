@@ -104,7 +104,7 @@ def test_the_command_line_needs_exactly_two_arguments(tmp_path):
 
 # --- rule 1: modules stay apart -------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name", ["world", "agents", "count"])
+@pytest.mark.parametrize("name", ["world", "agents", "count", "cells", "route", "score"])
 def test_a_module_imports_nothing_from_another_module_only_the_ports(name):
     tree = ast.parse((ROOT / "swarm" / f"{name}.py").read_text(encoding="utf-8"))
     imported = set()
@@ -119,7 +119,7 @@ def test_a_module_imports_nothing_from_another_module_only_the_ports(name):
 
 @pytest.mark.parametrize("module, inputs, params", [
     (world, {}, {"form": "graph", "seed": 1, "depth": 2, "width": 2, "branching": 1, "arrivals": 1,
-                 "round_trips": 0}),
+                 "round_trips": 0, "back_steps": 0}),
     (agents, {"world": [world.graph_world(seed=1, depth=2, width=2, branching=1, arrivals=1, round_trips=0)]},
      {"plan": {"agents": 2, "kinds": {"own": 1}, "shown": 1, "segment": 1}, "seed": 0}),
 ])
@@ -286,7 +286,8 @@ def test_a_stage_that_refuses_its_input_leaves_no_files_from_the_run(tmp_path):
 
 # --- each stage checks its own params -------------------------------------------------------------------------------
 
-GRAPH = {"form": "graph", "seed": 1, "depth": 2, "width": 2, "branching": 1, "arrivals": 1, "round_trips": 0}
+GRAPH = {"form": "graph", "seed": 1, "depth": 2, "width": 2, "branching": 1, "arrivals": 1, "round_trips": 0,
+         "back_steps": 0}
 ONE_WORLD = [world.graph_world(seed=1, depth=2, width=2, branching=1, arrivals=1, round_trips=0)]
 PLAN = {"plan": {"agents": 2, "kinds": {"own": 1}, "shown": 1, "segment": 1}, "seed": 0}
 
@@ -330,3 +331,136 @@ def test_params_that_are_not_an_object_are_refused_by_the_check_not_a_crash(para
     for names in [("plan", "seed"), ()]:
         with pytest.raises(ports.PortError, match="params must be an object"):
             ports.check_params(params, names)
+
+
+# --- one stage at a time (the benchmark runs each stage in a process of its own) ------------------------------------
+
+def test_running_the_stages_one_at_a_time_writes_the_same_bytes_as_the_whole_pipeline(tmp_path):
+    run.run_pipeline(TINY, tmp_path / "whole")
+    for index in range(3):
+        run.run_pipeline(TINY, tmp_path / "staged", stage=index)
+    for name in sorted(p.name for p in (tmp_path / "whole").iterdir()):
+        assert (tmp_path / "whole" / name).read_bytes() == (tmp_path / "staged" / name).read_bytes(), name
+
+
+def test_a_stage_alone_writes_only_its_own_out_ports(tmp_path):
+    written = run.run_pipeline(TINY, tmp_path / "out", stage=0)
+    assert written == {"world.jsonl": 1}
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["world.jsonl"]
+
+
+def test_a_stage_alone_needs_its_inputs_from_earlier_stages(tmp_path):
+    with pytest.raises(ports.PortError, match="needs world.jsonl"):
+        run.run_pipeline(TINY, tmp_path / "out", stage=1)
+
+
+def test_a_stage_alone_never_writes_over_a_file_already_there(tmp_path):
+    out = tmp_path / "out"
+    run.run_pipeline(TINY, out, stage=0)
+    before = (out / "world.jsonl").read_bytes()
+    with pytest.raises(ports.PortError, match="already holds world.jsonl"):
+        run.run_pipeline(TINY, out, stage=0)
+    assert (out / "world.jsonl").read_bytes() == before
+
+
+@pytest.mark.parametrize("stage", [-1, 3, True, 1.0, "0", 10**30])
+def test_a_stage_index_outside_the_pipeline_is_refused(tmp_path, stage):
+    with pytest.raises(ports.PortError, match="stage must be"):
+        run.run_pipeline(TINY, tmp_path / "out", stage=stage)
+
+
+def test_a_stage_alone_still_checks_the_whole_pipeline_first(tmp_path):
+    with pytest.raises(ports.PortError, match="module"):
+        run.run_pipeline(write(tmp_path, stage_at(2, module="ncat")), tmp_path / "out", stage=0)
+
+
+def test_a_stage_alone_that_fails_removes_only_what_it_wrote(tmp_path):
+    out = tmp_path / "out"
+    pipeline = write(tmp_path, stage_at(2, params={"x": 1}))
+    run.run_pipeline(pipeline, out, stage=0)
+    run.run_pipeline(pipeline, out, stage=1)
+    with pytest.raises(ports.PortError, match="stage 2"):
+        run.run_pipeline(pipeline, out, stage=2)
+    assert sorted(p.name for p in out.iterdir()) == ["exposure.jsonl", "labels.jsonl", "walks.jsonl", "world.jsonl"]
+
+
+def test_the_command_line_runs_one_stage(tmp_path):
+    out = tmp_path / "out"
+    for index in ("0", "1"):
+        done = subprocess.run([PYTHON, "-m", "swarm.run", "--stage", index, str(TINY), str(out)], cwd=ROOT,
+                              capture_output=True, text=True, timeout=60)
+        assert done.returncode == 0, done.stderr
+    assert (out / "walks.jsonl").is_file() and not (out / "steps.jsonl").exists()
+
+
+@pytest.mark.parametrize("stage", ["x", "-1", "9"])
+def test_the_command_line_refuses_a_bad_stage_with_a_message(tmp_path, stage):
+    done = subprocess.run([PYTHON, "-m", "swarm.run", "--stage", stage, str(TINY), str(tmp_path / "out")], cwd=ROOT,
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 2 and "Traceback" not in done.stderr
+
+
+# --- the cells pipeline: the kernel's stage after count -------------------------------------------------------------
+
+CELLS = ROOT / "swarm" / "pipelines" / "cells.json"
+
+
+def test_the_cells_pipeline_writes_routes_equal_to_the_direct_call(tmp_path):
+    from swarm import cells
+    out = tmp_path / "out"
+    written = run.run_pipeline(CELLS, out)
+    assert set(written) == {"world.jsonl", "walks.jsonl", "exposure.jsonl", "labels.jsonl", "steps.jsonl",
+                            "routes.jsonl", "route.jsonl", "route-cells.jsonl", "errors.jsonl", "summary.jsonl",
+                            "later.jsonl", "groups.jsonl", "later-cells.jsonl", "groups-cells.jsonl",
+                            "outcomes.jsonl", "outcomes-cells.jsonl"}
+    routes = lines(out / "routes.jsonl")
+    assert routes == cells.route_cells(lines(out / "walks.jsonl"))
+    assert routes and all(row["certified"] for row in routes)
+
+
+def test_the_tiny_ci_pipeline_stays_free_of_the_kernel():
+    assert "cells" not in {stage["module"] for stage in tiny()["stages"]}  # its one-second bound can't wait on cc
+
+
+def test_the_cells_pipeline_routes_both_ways_from_the_start_and_each_equals_the_direct_call(tmp_path):
+    from swarm import cells, route
+    out = tmp_path / "out"
+    written = run.run_pipeline(CELLS, out)
+    assert written["route.jsonl"] == written["route-cells.jsonl"] == 1
+    walks = lines(out / "walks.jsonl")
+    start = lines(out / "world.jsonl")[0]["start"]
+    assert lines(out / "route.jsonl") == [route.shortest(walks, start)]
+    assert lines(out / "route-cells.jsonl") == [route.over_cells(cells.route_cells(walks), start)]
+    assert lines(out / "route.jsonl")[0]["route"] is not None  # the control: there was a route to find
+
+
+def test_the_cells_pipeline_scores_the_counters_against_the_labels_as_the_direct_call_does(tmp_path):
+    from swarm import score
+    out = tmp_path / "out"
+    run.run_pipeline(CELLS, out)
+    errors = lines(out / "errors.jsonl")
+    assert errors == score.count_errors(lines(out / "walks.jsonl"), lines(out / "labels.jsonl"),
+                                        lines(out / "steps.jsonl"))
+    assert lines(out / "summary.jsonl") == [score.summarize(errors)] and errors  # the control: steps were scored
+
+
+def test_the_cells_pipeline_walks_later_agents_on_each_route_as_the_direct_call_does(tmp_path):
+    from swarm import agents
+    out = tmp_path / "out"
+    run.run_pipeline(CELLS, out)
+    table = lines(out / "world.jsonl")[0]
+    for walks_file, groups_file, route_file in (("later.jsonl", "groups.jsonl", "route.jsonl"),
+                                                ("later-cells.jsonl", "groups-cells.jsonl", "route-cells.jsonl")):
+        expected = agents.run_later(table, lines(out / route_file)[0], {"agents": 8, "holdout": 2}, seed=11)
+        assert (lines(out / walks_file), lines(out / groups_file)) == expected
+        assert sum(g["followed"] for g in expected[1]) == 6  # the control: there was a route to follow
+
+
+def test_the_cells_pipeline_scores_each_route_methods_later_agents_as_the_direct_call_does(tmp_path):
+    from swarm import score
+    out = tmp_path / "out"
+    run.run_pipeline(CELLS, out)
+    for outcomes, later, groups in (("outcomes.jsonl", "later.jsonl", "groups.jsonl"),
+                                    ("outcomes-cells.jsonl", "later-cells.jsonl", "groups-cells.jsonl")):
+        expected = score.route_outcomes(lines(out / later), lines(out / groups))
+        assert lines(out / outcomes) == expected and expected[0]["followed"] == 6  # the control: routed agents followed

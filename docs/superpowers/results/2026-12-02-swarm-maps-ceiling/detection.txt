@@ -1,0 +1,8 @@
+control, placement: global pins [0, 1, 2] (want [0, 1, 2]); C's pairwise shares: 1 1 (want 1 1)
+control, triangle of 2-shares: (pairwise sees it, global sees it) = (False, True) (want False, True)
+control, a pair sharing 4: (pairwise, global) = (True, True) (want True, True)
+stations 400; seeds 3100-3102 (unused before); sums over 3 seeds; agents with >= 2 stations
+agents 50 radius 0.09: {'both': 126, 'pairwise only': 0, 'global only': 1, 'neither': 23}
+agents 50 radius 0.13: {'both': 149, 'pairwise only': 0, 'global only': 0, 'neither': 1}
+agents 100 radius 0.09: {'both': 287, 'pairwise only': 0, 'global only': 3, 'neither': 10}
+agents 100 radius 0.13: {'both': 300, 'pairwise only': 0, 'global only': 0, 'neither': 0}

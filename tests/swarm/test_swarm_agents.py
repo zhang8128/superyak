@@ -125,7 +125,24 @@ def test_walks_and_exposure_carry_no_planted_label():
     walks, exposure, labels = run()
     assert all(set(walk) == {"agent", "stations", "costs", "arrived"} for walk in walks)
     assert all(set(record) == {"agent", "shown"} for record in exposure)
-    assert all(set(label) == {"agent", "kind", "copied_steps"} for label in labels)
+    assert all(set(label) == {"agent", "kind", "source", "copied_steps"} for label in labels)
+
+
+def test_a_label_names_the_walk_each_copier_copied_from():
+    walks, exposure, labels = run()
+    copiers = [label for label in labels if label["copied_steps"]]
+    assert {label["kind"] for label in copiers} == {"whole", "partial"}  # the control: both kinds copied something
+    for label in labels:
+        source = label["source"]
+        assert (source is None) == (label["copied_steps"] == [])
+        if source is None:
+            continue
+        assert source in exposure[label["agent"]]["shown"] and walks[source]["arrived"] is not None
+        taken = set(zip(walks[source]["stations"], walks[source]["stations"][1:]))
+        assert all(tuple(step) in taken for step in label["copied_steps"])
+        if label["kind"] == "whole":
+            first = next(e for e in exposure[label["agent"]]["shown"] if walks[e]["arrived"] is not None)
+            assert source == first
 
 
 def test_round_trips_get_taken_and_left_rather_than_looping_to_the_budget():
@@ -258,3 +275,28 @@ def test_copiers_copy_nothing_when_no_walk_they_were_shown_arrived():
     _walks, exposure, labels = run(world_table=tiny(states, ["Z"], 4), plan=plan)
     assert any(record["shown"] for record in exposure)
     assert all(label["copied_steps"] == [] for label in labels)
+
+
+def _sample_as_registered(seed, agent, pool, count, tag):
+    """agents._sample as it was when the (b) and forced grids were registered (Rio Grande's follow-up 4, f19dafa4):
+    any change to it for speed must give these picks, in this order."""
+    if count >= len(pool):
+        return list(pool)
+    chosen = []
+    attempt = 0
+    while len(chosen) < count:
+        pick = pool[agents._draw(seed, "shown", agent, tag, attempt) % len(pool)]
+        attempt += 1
+        if pick not in chosen:
+            chosen.append(pick)
+    return chosen
+
+
+@pytest.mark.parametrize("seed", [0, 7, 1400])
+def test_sample_gives_the_registered_picks_in_the_registered_order(seed):
+    for size in list(range(0, 13)) + [60, 300]:
+        pool = [3 * member + 1 for member in range(size)]  # members that are not their own positions
+        for count in sorted({0, 1, 2, size // 2, size - 2, size - 1, size, size + 1} - {-1, -2}):
+            for tag in ("arrived", "other"):
+                assert agents._sample(seed, size + count, pool, count, tag) == \
+                    _sample_as_registered(seed, size + count, pool, count, tag)

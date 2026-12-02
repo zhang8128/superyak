@@ -1,0 +1,195 @@
+"""The gluing stages (pre-registration 2026-12-02-maps-glue-preregistration.md, "The fits").
+
+`graph` places the agents joined to the anchor by pairs sharing 2 or more stations. A fit is then three stages:
+- rotations: `rotations_tree` (products along the breadth-first tree) or `rotations_sheaf` (the top eigenvector of
+  the connection Laplacian's matrix, a sheaf of complex lines on the pair graph);
+- scales: `scales_tree` (products along the tree) or `scales_log` (least squares on log scale differences);
+- offsets: `offsets_tree` (carried along the tree) or `offsets_global` (least squares over every shared station).
+
+Frames are relative to the anchor, whose rotation and scale are 1 and offset 0: an agent's local point p sits at
+z * p + w in the anchor's frame. `offsets_global_dense` is the development scripts' dense solve, kept only for the
+registered sparse-against-dense check; no fit uses it.
+"""
+from __future__ import annotations
+
+from collections import defaultdict, deque
+from dataclasses import dataclass
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import spsolve
+
+from swarm.ports import PortError, whole
+
+Pair = tuple[int, int, complex, complex]
+
+
+@dataclass(frozen=True)
+class Graph:
+    maps: tuple[Mapping[int, complex], ...]          # the placed agents' maps
+    agents: tuple[int, ...]                          # their indices in the world, ascending
+    anchor: int                                      # the anchor's index among them
+    pairs: tuple[Pair, ...]                          # (a, b, u, v), a < b, sharing >= 2: u * p_b + v ~ p_a
+    tree: tuple[Pair, ...]                           # (parent, child, u, v), breadth-first: u * p_child + v ~ p_parent
+    shared: tuple[tuple[int, int, tuple[int, ...]], ...]   # (a, b, stations), a < b, sharing >= 1
+
+
+def pair_similarity(near: Mapping[int, complex], far: Mapping[int, complex]) -> tuple[complex, complex]:
+    """(u, v) with u * far + v closest to near on their shared stations, by least squares."""
+    common = sorted(set(near) & set(far))
+    A = np.array([[far[s], 1] for s in common])
+    y = np.array([near[s] for s in common])
+    u, v = np.linalg.lstsq(A, y, rcond=None)[0]
+    if not (np.isfinite(u) and np.isfinite(v) and abs(u) > 0):
+        raise PortError("a pair's shared stations fix no frame between them")
+    return complex(u), complex(v)
+
+
+def shared_counts(maps: Sequence[Mapping[int, complex]]) -> dict[tuple[int, int], int]:
+    holders = defaultdict(list)
+    for a, held in enumerate(maps):
+        for s in held:
+            holders[s].append(a)
+    counts: dict[tuple[int, int], int] = defaultdict(int)
+    for agents in holders.values():
+        for i, a in enumerate(agents):
+            for b in agents[i + 1:]:
+                counts[(a, b)] += 1
+    return counts
+
+
+def graph(maps: Any, anchor: Any) -> Graph:
+    """Place the agents the anchor reaches by pairs sharing 2 or more stations, in breadth-first order."""
+    if not isinstance(maps, Sequence) or not maps or not all(isinstance(m, Mapping) for m in maps):
+        raise PortError("maps must be a non-empty list of maps")
+    anchor = whole("anchor", anchor, 0, len(maps) - 1)
+    counts = shared_counts(maps)
+    near = defaultdict(list)
+    for (a, b), k in counts.items():
+        if k >= 2:
+            near[a].append(b); near[b].append(a)
+    seen, order, edges, todo = {anchor}, [anchor], [], deque([anchor])
+    while todo:
+        a = todo.popleft()
+        for b in sorted(near[a]):
+            if b not in seen:
+                seen.add(b); order.append(b); todo.append(b)
+                edges.append((a, b, *pair_similarity(maps[a], maps[b])))
+    agents = tuple(sorted(seen))
+    index = {a: i for i, a in enumerate(agents)}
+    placed = tuple(maps[a] for a in agents)
+    tree = tuple((index[a], index[b], u, v) for a, b, u, v in edges)
+    pairs, shared = [], []
+    for (a, b), k in sorted(counts.items()):
+        if a in index and b in index:
+            i, j = index[a], index[b]
+            shared.append((i, j, tuple(sorted(set(maps[a]) & set(maps[b])))))
+            if k >= 2:
+                pairs.append((i, j, *pair_similarity(maps[a], maps[b])))
+    return Graph(placed, agents, index[anchor], tuple(pairs), tree, tuple(shared))
+
+
+def rotations_tree(g: Graph) -> np.ndarray:
+    r = np.ones(len(g.agents), dtype=complex)
+    for parent, child, u, _ in g.tree:
+        r[child] = r[parent] * u / abs(u)
+    return r
+
+
+def rotations_sheaf(g: Graph) -> np.ndarray:
+    n = len(g.agents)
+    M = np.zeros((n, n), dtype=complex)
+    for a, b, u, _ in g.pairs:
+        M[a, b] = np.exp(-1j * np.angle(u)); M[b, a] = np.conj(M[a, b])
+    lam, vectors = np.linalg.eigh(M)
+    if n > 1 and lam[-1] - lam[-2] <= 1e-9 * max(1.0, abs(lam[-1])):
+        raise PortError("the sheaf leaves the rotations undetermined: its top eigenvalue is repeated (a loop whose "
+                        "rotations compose to a half turn does this)")
+    x = vectors[:, -1]
+    if np.any(np.abs(x) < 1e-12):  # defensive: no constructed case reaches it
+        raise PortError("the sheaf's top eigenvector vanishes at an agent, so it gives that agent no rotation")
+    x = x / np.abs(x)
+    r = x / x[g.anchor]
+    r[g.anchor] = 1
+    return r
+
+
+def scales_tree(g: Graph) -> np.ndarray:
+    s = np.ones(len(g.agents))
+    for parent, child, u, _ in g.tree:
+        s[child] = s[parent] * abs(u)
+    return s
+
+
+def _anchored_solve(n: int, anchor: int, rows: list, cols: list, vals: list, rhs: np.ndarray) -> np.ndarray:
+    """Solve the normal equations L x = rhs with x[anchor] = 0, L sparse and given by (rows, cols, vals)."""
+    x = np.zeros(n, dtype=rhs.dtype)
+    L = sp.coo_matrix((vals, (rows, cols)), shape=(n, n)).tocsr().astype(rhs.dtype)
+    keep = [i for i in range(n) if i != anchor]
+    x[keep] = np.atleast_1d(spsolve(L[keep][:, keep].tocsc(), rhs[keep]))
+    return x
+
+
+def _laplacian_entries(edges):
+    rows, cols, vals = [], [], []
+    for a, b in edges:
+        rows += [a, b, a, b]; cols += [a, b, b, a]; vals += [1.0, 1.0, -1.0, -1.0]
+    return rows, cols, vals
+
+
+def scales_log(g: Graph) -> np.ndarray:
+    n = len(g.agents)
+    rhs = np.zeros(n)
+    for a, b, u, _ in g.pairs:
+        rhs[b] += np.log(abs(u)); rhs[a] -= np.log(abs(u))
+    rows, cols, vals = _laplacian_entries((a, b) for a, b, *_ in g.pairs)
+    return np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
+
+
+def _frames(g: Graph, z: Any) -> np.ndarray:
+    z = np.asarray(z)
+    if z.shape != (len(g.agents),) or not np.issubdtype(z.dtype, np.number):
+        raise PortError(f"frames must be one number per placed agent ({len(g.agents)})")
+    z = z.astype(complex)
+    if not np.all(np.isfinite(z)) or np.any(z == 0):
+        raise PortError("every frame must be finite and not 0")
+    return z
+
+
+def offsets_tree(g: Graph, z: Any) -> np.ndarray:
+    z = _frames(g, z)
+    w = np.zeros(len(g.agents), dtype=complex)
+    for parent, child, _, v in g.tree:
+        w[child] = w[parent] + z[parent] * v
+    return w
+
+
+def offsets_global(g: Graph, z: Any) -> np.ndarray:
+    """Least squares over every shared station, w_a - w_b = z_b p_b - z_a p_a, by its normal equations: the graph
+    Laplacian weighted by shared-station counts, the anchor's row and column removed, solved directly (spsolve)."""
+    z = _frames(g, z)
+    n = len(g.agents)
+    rhs = np.zeros(n, dtype=complex)
+    edges = []
+    for a, b, stations in g.shared:
+        for s in stations:
+            c = z[b] * g.maps[b][s] - z[a] * g.maps[a][s]
+            rhs[a] += c; rhs[b] -= c
+            edges.append((a, b))
+    rows, cols, vals = _laplacian_entries(edges)
+    return _anchored_solve(n, g.anchor, rows, cols, vals, rhs)
+
+
+def offsets_global_dense(g: Graph, z: Any) -> np.ndarray:
+    """The development scripts' dense solve of the same system, one row per shared station. Check-only."""
+    z = _frames(g, z)
+    n = len(g.agents)
+    rows, rhs = [], []
+    for a, b, stations in g.shared:
+        for s in stations:
+            r = np.zeros(n, dtype=complex); r[a], r[b] = 1, -1
+            rows.append(r); rhs.append(z[b] * g.maps[b][s] - z[a] * g.maps[a][s])
+    r = np.zeros(n, dtype=complex); r[g.anchor] = 1
+    rows.append(r); rhs.append(0)
+    return np.linalg.lstsq(np.array(rows), np.array(rhs), rcond=None)[0]

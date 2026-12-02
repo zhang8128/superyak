@@ -1,0 +1,18 @@
+{
+  "kind": "swarm.preregistered",
+  "prediction": "b",
+  "registered": "3897289c",
+  "rule": "witnesses",
+  "rule_words": "the witness rule",
+  "counters": ["walks", "routes"],
+  "claim_against": ["walks", "routes"],
+  "world": {"form": "graph", "depth": 6, "width": 10, "arrivals": 2, "round_trips": 0.2, "back_steps": 0},
+  "branching": [1, 2, 3, 5],
+  "copy_rates": [0, 0.25, 0.5, 0.75],
+  "runs": 20,
+  "swarm": {"agents": 1000, "shown": 3, "segment": 2},
+  "world_seed_offset": 0,
+  "swarm_seed_offset": 1000,
+  "watchdog": {"limit_mb": 2048, "timeout_seconds": 600},
+  "bootstrap": {"resamples": 10000, "seed": 0, "alpha": 0.05, "intervals": 32}
+}

@@ -10,20 +10,26 @@ Each agent has a kind, planted by the plan's shares:
 A frame is a preference: at a station, an agent takes the option with the least draw of its seed, the station and
 how many times it has stood there, so a round trip is taken sometimes and then left.
 
+Later agents (`run_later`, the stage `later`) come after the swarm, for prediction (a): a drawn number of them, the
+holdout, walk their own frame; the rest follow a route record step by step through the world, as a `whole` copier
+follows a walk, then walk their own frame if the route ends short of an arrival. With no route ("unsure") they all
+walk their own frame. Their frames are drawn under another name than the swarm's, so a later agent never replays the
+swarm agent with its number when both runs share a seed.
+
 Three outputs, kept apart (spec, step 5): the walks; the exposure record, which earlier walks each agent was shown,
-arrived ones first, sampled by draws; and the planted labels, which steps each agent took by copying. Detection reads the first two;
+arrived ones first, sampled by draws; and the planted labels, which steps each agent took by copying and from which walk. Detection reads the first two;
 only the score module reads the labels.
 """
 from __future__ import annotations
 
 import collections
 import hashlib
+from types import SimpleNamespace
 from typing import Any
 
-from swarm.ports import PortError, check_params, check_world, whole
+from swarm.ports import KINDS, PortError, _is_text, check_params, check_world, show, whole
 
 PORTS = {"in": ("world",), "out": ("walks", "exposure", "labels")}
-KINDS = ("own", "ignores", "whole", "partial")
 MAX_SEED = 2**63 - 1
 MAX_AGENTS = 10_000
 MAX_SEGMENT = 1_000
@@ -43,9 +49,9 @@ def _check_plan(plan: Any) -> tuple[int, dict, int, int]:
         raise PortError("kinds must be an object of shares")
     for kind, share in kinds.items():
         if kind not in KINDS:
-            raise PortError(f"kinds: {kind!r} is not one of {', '.join(KINDS)}")
+            raise PortError(f"kinds: {show(kind)} is not one of {', '.join(KINDS)}")
         if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 1e9:
-            raise PortError(f"kinds: the share of {kind!r} must be a number from 0 to 1e9, got {share!r}")
+            raise PortError(f"kinds: the share of {show(kind)} must be a number from 0 to 1e9, got {show(share)}")
     if sum(kinds.values()) <= 0:
         raise PortError("kinds: the shares add up to nothing")
     shown = whole("shown", plan.get("shown"), 0, MAX_AGENTS)
@@ -65,15 +71,19 @@ def _kind(seed: int, agent: int, kinds: dict) -> str:
 
 
 def _sample(seed: int, agent: int, pool: list[int], count: int, tag: str) -> list[int]:
-    """`count` distinct members of `pool` by draws, in draw order; the whole pool if it holds no more than that."""
+    """`count` distinct members of `pool` by draws, in draw order; the whole pool if it holds no more than that.
+    Membership is kept in a set beside the list: the picks and their order are the registered ones, and a scan of
+    `chosen` per draw grew as count squared (Rio Grande's follow-up 4)."""
     if count >= len(pool):
         return list(pool)
     chosen: list[int] = []
+    seen: set[int] = set()
     attempt = 0
     while len(chosen) < count:
         pick = pool[_draw(seed, "shown", agent, tag, attempt) % len(pool)]
         attempt += 1
-        if pick not in chosen:
+        if pick not in seen:
+            seen.add(pick)
             chosen.append(pick)
     return chosen
 
@@ -85,12 +95,14 @@ def _option_to(entry: dict, target: str) -> str:
     raise AssertionError(f"no option leads to {target!r}")  # a shown walk took this step, so one exists
 
 
-def _walk(world: dict, seed: int, agent: int, kind: str, sources: list[dict], segment: int) -> tuple[dict, list]:
+def _walk(world: dict, seed: int, agent: int, kind: str, sources: list[dict], segment: int,
+          frame: str = "frame") -> tuple[dict, list, int | None]:
     states, arrivals = world["states"], set(world["arrivals"])
     station = world["start"]
     stations, costs, copied = [station], [], []
     visits = collections.Counter({station: 1})
     follow: list[str] = list(sources[0]["stations"][1:]) if kind == "whole" and sources else []
+    chosen = sources[0]["agent"] if follow else None
     segment_used = False
     while station not in arrivals and len(costs) < world["budget"]:
         entry = states[station]
@@ -103,6 +115,7 @@ def _walk(world: dict, seed: int, agent: int, kind: str, sources: list[dict], se
                     follow = list(source["stations"][at + 1:at + 1 + segment])
                     segment_used = bool(follow)
                     if segment_used:
+                        chosen = source["agent"]
                         break
         if follow:
             target = follow.pop(0)
@@ -110,14 +123,14 @@ def _walk(world: dict, seed: int, agent: int, kind: str, sources: list[dict], se
             copied.append([station, target])
         else:
             content = min(entry["options"],
-                          key=lambda option: _draw(seed, "frame", agent, station, visits[station], option[1]))[1]
+                          key=lambda option: _draw(seed, frame, agent, station, visits[station], option[1]))[1]
         station, _verdict, cost = entry["step"][content]
         stations.append(station)
         costs.append(cost)
         visits[station] += 1
     walk = {"agent": agent, "stations": stations, "costs": costs,
             "arrived": station if station in arrivals else None}
-    return walk, copied
+    return walk, copied, chosen  # chosen only with a route to follow, whose first step is copied at once
 
 
 def run_swarm(world: dict, plan: dict, *, seed: int) -> tuple[list[dict], list[dict], list[dict]]:
@@ -137,12 +150,65 @@ def run_swarm(world: dict, plan: dict, *, seed: int) -> tuple[list[dict], list[d
             shown = _sample(seed, agent, arrived, shown_count, "arrived")
             shown += _sample(seed, agent, not_arrived, shown_count - len(shown), "other")
         sources = [walks[earlier] for earlier in shown if walks[earlier]["arrived"] is not None]
-        walk, copied = _walk(world, seed, agent, kind, sources, segment)
+        walk, copied, source = _walk(world, seed, agent, kind, sources, segment)
         (arrived if walk["arrived"] is not None else not_arrived).append(agent)
         walks.append(walk)
         exposure.append({"agent": agent, "shown": shown})
-        labels.append({"agent": agent, "kind": kind, "copied_steps": copied})
+        labels.append({"agent": agent, "kind": kind, "source": source, "copied_steps": copied})
     return walks, exposure, labels
+
+
+def _check_route_record(record: Any, world: dict) -> list[str] | None:
+    """The route's stations if `record` is a route record the world can walk from its start; None when unsure."""
+    check_params(record, ("start", "method", "route", "cost"), "route record")
+    if not _is_text(record["start"]):
+        raise PortError("route record: start must be text of 1 to 256 characters")
+    stations = record["route"]
+    if stations is None:
+        return None
+    if not isinstance(stations, list) or not stations or not all(_is_text(station) for station in stations):
+        raise PortError("route record: route must be None or a non-empty list of station names")
+    if stations[0] != record["start"]:
+        raise PortError("route record: the route must begin at its start")
+    if stations[0] != world["start"]:
+        raise PortError(f"the route starts at {stations[0]}, not at the world's start {world['start']}")
+    for here, there in zip(stations, stations[1:]):
+        entry = world["states"].get(here)
+        if entry is None or there not in {outcome[0] for outcome in entry["step"].values()}:
+            raise PortError(f"the route's step {here} -> {there} is not a step of the world")
+    return stations
+
+
+def run_later(world: dict, record: dict, plan: Any, *, seed: int) -> tuple[list[dict], list[dict]]:
+    """Walk later agents: (walks, groups), groups saying each agent's group (routed or holdout) and if it followed."""
+    check_world(world)
+    whole("seed", seed, 0, MAX_SEED)
+    check_params(plan, ("agents", "holdout"), "later plan")
+    count = whole("agents", plan["agents"], 1, MAX_AGENTS)
+    holdout = set(_sample(seed, 0, list(range(count)), whole("holdout", plan["holdout"], 0, count), "holdout"))
+    stations = _check_route_record(record, world)
+    road = [{"agent": None, "stations": stations}] if stations is not None else []
+    walks, groups = [], []
+    for agent in range(count):
+        held = agent in holdout
+        walk, _copied, _source = _walk(world, seed, agent, "whole", [] if held else road, 1, frame="later-frame")
+        walks.append(walk)
+        groups.append({"agent": agent, "group": "holdout" if held else "routed", "followed": bool(road) and not held})
+    return walks, groups
+
+
+def _later_stage(inputs: dict, params: Any) -> dict:
+    check_params(params, ("plan", "seed"))
+    tables, records = inputs["world"], inputs["route"]
+    if len(tables) != 1:
+        raise PortError(f"world: the in-port takes one world, got {len(tables)}")
+    if len(records) != 1:
+        raise PortError(f"route: the in-port takes one route record, got {len(records)}")
+    walks, groups = run_later(tables[0], records[0], params["plan"], seed=params["seed"])
+    return {"later": walks, "groups": groups}
+
+
+LATER = SimpleNamespace(PORTS={"in": ("world", "route"), "out": ("later", "groups")}, stage=_later_stage)
 
 
 def stage(inputs: dict, params: Any) -> dict:

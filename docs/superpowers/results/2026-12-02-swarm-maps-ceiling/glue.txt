@@ -1,0 +1,17 @@
+sheaf_core.py sha256 63fed6f510231587
+agents 50, radius 0.13, 400 stations; RMS position error after best similarity
+seed 3200 noise 0: placed 47; chain 1.46e-14, lsq 2.08e-14 | sheaf_core dim H0 8, anchor block rank 4 (a frame)
+seed 3200 noise 1e-06: placed 47; chain 2.29e-04, lsq 7.24e-06 | sheaf_core dim H0 4, anchor block rank 2 (no frame)
+seed 3200 noise 0.0001: placed 47; chain 2.16e-02, lsq 6.72e-04 | sheaf_core dim H0 4, anchor block rank 2 (no frame)
+seed 3200 noise 0.001: placed 47; chain 1.19e-01, lsq 1.84e-02 | sheaf_core dim H0 4, anchor block rank 2 (no frame)
+seed 3200 noise 0.01: placed 47; chain 2.27e-01, lsq 2.11e-01 | sheaf_core dim H0 4, anchor block rank 2 (no frame)
+seed 3201 noise 0: placed 50; chain 1.82e-15, lsq 6.26e-15 | sheaf_core dim H0 4, anchor block rank 4 (a frame)
+seed 3201 noise 1e-06: placed 50; chain 1.22e-05, lsq 4.13e-06 | sheaf_core dim H0 2, anchor block rank 2 (no frame)
+seed 3201 noise 0.0001: placed 50; chain 1.22e-03, lsq 5.33e-04 | sheaf_core dim H0 2, anchor block rank 2 (no frame)
+seed 3201 noise 0.001: placed 50; chain 1.21e-02, lsq 1.70e-02 | sheaf_core dim H0 2, anchor block rank 2 (no frame)
+seed 3201 noise 0.01: placed 50; chain 1.79e-01, lsq 1.86e-01 | sheaf_core dim H0 2, anchor block rank 2 (no frame)
+seed 3202 noise 0: placed 46; chain 1.33e-15, lsq 3.23e-15 | sheaf_core dim H0 12, anchor block rank 4 (a frame)
+seed 3202 noise 1e-06: placed 46; chain 1.13e-05, lsq 2.03e-06 | sheaf_core dim H0 6, anchor block rank 2 (no frame)
+seed 3202 noise 0.0001: placed 46; chain 1.13e-03, lsq 2.01e-04 | sheaf_core dim H0 6, anchor block rank 2 (no frame)
+seed 3202 noise 0.001: placed 46; chain 1.13e-02, lsq 1.95e-03 | sheaf_core dim H0 6, anchor block rank 2 (no frame)
+seed 3202 noise 0.01: placed 46; chain 9.11e-02, lsq 4.23e-02 | sheaf_core dim H0 6, anchor block rank 2 (no frame)

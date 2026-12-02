@@ -1,0 +1,1 @@
+320 rows (0 excluded) in /home/andy/swarm-grid-2783808d-out/rows.jsonl. Analyze with: python -m swarm.independence analyze /home/andy/swarm-grid-2783808d-out/rows.jsonl
