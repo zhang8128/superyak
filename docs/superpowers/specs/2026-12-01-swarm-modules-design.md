@@ -1,8 +1,7 @@
 # The swarm, the sheaf and the n-category kernel, as modules with ports
 
-Draft 3, Serenity, 2026-12-01. A fresh reviewer read draft 1 ("approve with named changes", nine findings, all taken in
-draft 2) and draft 2 (all nine confirmed taken; one new change named, taken here). Draft 3 also replaces the world:
-see the last section. Andy can veto any of it.
+Draft 4, Serenity, 2026-12-01. Approved by a fresh reviewer on draft 3, with two follow-ups and a loose end, all
+taken here. Drafts 1 to 3 and what each review changed are in the last section. Andy can veto any of it.
 
 Andy, 2026-12-01, at Serenity's terminal: "work on getting the swarm systems tested with the sheaf and n category
 systems tested and optimized. cleaner more modular".
@@ -49,16 +48,22 @@ are checked.
    not copying: an agent shown a route may follow it, follow part of it, or ignore it and still take some of the
    same steps by chance.
 5. The unit of evidence is a step (one station to the next) on the loop-erased route of a walk that arrived,
-   because roads are built of steps. **The rule, fixed here:** a walk's step counts as its own unless the record shows the walk was shown an
-   earlier walk that took the same step. Each step's independent witnesses are the connected components of a
-   union-find that joins each walk that took the step to every shown walk that took it too. A walk's route support
-   is the fewest witnesses over its steps. The rule reads only the record and the walks. It errs both ways: it
-   counts an exposed agent's chance coincidence as a copy, and it can't see copying the record doesn't show.
+   because roads are built of steps. **The rule, fixed here:** a walk's step counts as its own unless the record
+   shows the walk was shown an earlier walk that took the same step. Each step's independent witnesses are the
+   connected components of a union-find that joins each walk that took the step to every shown walk that took it
+   too, reported with the number of walks that took the step. The rule reads only the record and the walks. It errs
+   in two ways: it counts an exposed agent's chance coincidence as a copy, and it can't see copying the record
+   doesn't show. A third limit is ambiguity, not error: a count of 1 is a step one walk found or a step many walks
+   copied, which is why the walk count travels with it.
 6. Where the kernel fits, narrowly. Whiskering a 2-cell along a path relates two whole routes only when the pieces
-   around it are identical on both sides. That covers one case here: a detour. A route `f; (s to d to s); g` and the
-   route `f; g` are one witness, by the 2-cell from the detour to the identity at `s`, whiskered by `f` and `g`. The
-   plain method is loop erasure on the station sequence, so a tie is expected. It does not cover partial copying,
-   where the pieces around the copied segment differ: that is handled by step 5's rule, which needs no kernel.
+   around it are identical on both sides. A round trip is such a case: `f; (s to d to s); g` and `f; g` are one
+   route, by the 2-cell from the round trip to the identity at `s`, whiskered by `f` and `g`. Loop erasure gives the
+   same answer by definition, so this is a conformance check between two implementations, not a prediction. The
+   general detour, two routes between the same two stations with different middles ("one much shorter", the
+   city-rail vision), is whiskered the same way once a 2-cell between the middles exists. Such a 2-cell is either
+   worked out from walks, which is prediction (a)'s case where shortest paths are the plain method, or declared,
+   which is step 7. Partial copying, where the pieces around a copied segment differ, is step 5's rule and needs no
+   kernel. So in this spec the kernel has no measured role of its own; its open door is step 7.
 7. **Unhandled, and named:** row 6's other door, declared equivalences between *different* routes with the same ends
    (a check or a person says two segments are interchangeable). Deciding when two whole routes are joined by a chain
    of such 2-cells is a rewriting problem the kernel doesn't compute. It waits for a later spec, and only if a world
@@ -73,8 +78,7 @@ Predictions, each able to fail:
 - **(b) Independence.** With planted whole-route copiers, partial copiers, exposed agents that ignore what they were
   shown, and unexposed walkers, step 5's rule counts independent witnesses per step closer to the planted truth than
   counting walks or distinct loop-erased sequences. Reported as a curve over the world's branching and the copy
-  rates, since how much the record is worth depends on both. Second, on detours only: the kernel's whiskered 2-cells
-  against loop erasure. Expected: a tie, written down, loop erasure kept.
+  rates, since how much the record is worth depends on both.
 - **(c) Cost.** Where `plain_count` finishes, the set-valued sheaf's answers equal it; past some number of agents it
   is cheaper. Or it isn't, and that is written down.
 
@@ -91,8 +95,8 @@ One pipeline file names the modules and wires port to port; one runner executes 
 | --- | --- | --- | --- |
 | world | seed, form, branching, depth | `options`, `step` (with a cost), `recovered`, `budget` | a new planted graph world: many routes, varied costs, several arrivals; test 4's worlds wrapped as a control (cost 1) |
 | swarm | world, N agents, a frame per agent, exposure and copy plan | walks (stations, cost per step, arrival or none), the exposure record, and, apart, the planted copy labels | stand-in agents, no model |
-| count | walks, exposure record | independent witnesses per step; route support | walk count; distinct loop-erased sequences; step 5's union-find |
-| cells | walks | canonical ids of loop-erased routes; detour 2-cells; costs kept beside them, keyed by `Cell.key()` | `ncat.py` over `ncat_kernel.c`, unchanged |
+| count | walks, exposure record | independent witnesses per step, with its walk count | walk count; distinct loop-erased sequences; step 5's union-find |
+| cells | walks | canonical ids of routes; round trips removed by whiskered 2-cells; costs kept beside them, keyed by `Cell.key()` | `ncat.py` over `ncat_kernel.c`, unchanged |
 | glue | candidate sets, matches | section count, copied or independent | `sheaf_core.py` (set-valued) once it reaches main; `plain_count` is the oracle |
 | route | arrived walks, start | a route, or "unsure" | shortest paths by cost; A* over cells behind the same port |
 | score | later agents with and without a route; planted labels | steps to arrival, cost, unsure rate; count errors against the labels | a fixed share of turns runs off-road as holdout |
@@ -121,6 +125,7 @@ five files, and this spec changes none of them.
 - Per module: conformance against its oracle, property tests, and a mutant for each added guard.
 - Test 4's worlds as a control: one route to arrival, so every counting method must give the same route and every
   route method the same answer.
+- The cells module's round-trip removal equals loop erasure on every walk of every world (step 6).
 - One tiny pipeline (3 agents, 1 world) end to end in CI, under one second.
 - Hostile input, both ends of every range: N of 0, negative, a bool, a float, a string, huge; a cost of NaN, plus or
   minus infinity, negative, huge; a budget of 0; an empty walk, a cycle, no arrival; a station name that is empty,
@@ -143,7 +148,7 @@ through v2's room or the Stampede launcher, only if (a) or (b) gains with stand-
 
 1. `swarm/`: ports, the runner, the watchdog, the planted graph world with test 4's as control, the swarm, and the
    count module with its three plain counters (no kernel yet); conformance and the tiny CI case.
-2. The cells module over the kernel (detours) and the glue module over `sheaf_core.py` (landed through a train with
+2. The cells module over the kernel (round trips, as a conformance check) and the glue module over `sheaf_core.py` (landed through a train with
    Tardis), each against the plain one; route and score; benchmarks.
 3. The pre-registration, then (a), (b) and (c) with stand-ins.
 4. Model turns, if (a) or (b) gains.
@@ -171,6 +176,11 @@ Draft 1, nine findings:
 Draft 2, one finding: whiskering can't relate routes whose surrounding pieces differ, so the kernel's "composed
 samenesses" had no computable count for partial copiers. Draft 3 narrows the kernel to detours (step 6), names the
 counting rule (step 5) and names what stays unhandled (step 7).
+
+Draft 3, approved, with follow-ups: (1) a component count can't tell one finder from many copiers, so the walk
+count travels with it, and the ambiguity is named (step 5); (2) and (3) the round trip ties loop erasure by
+definition, so it is a conformance check, not half of (b), and the general detour is placed in (a) or step 7
+(step 6); (4) "route support" had no consumer and is dropped.
 
 Found by the author while starting phase 1: test 4's worlds are chains (600 of 800 have one route to arrival), so
 they can't test routing or independence. The world module's first implementation is a new planted graph world on the
