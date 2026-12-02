@@ -185,3 +185,12 @@ definition, so it is a conformance check, not half of (b), and the general detou
 Found by the author while starting phase 1: test 4's worlds are chains (600 of 800 have one route to arrival), so
 they can't test routing or independence. The world module's first implementation is a new planted graph world on the
 same contract, and test 4's worlds become the control where every method must agree.
+
+Found by the author while building the cells module (phase 2): the kernel refuses a 2-generator with an identity
+boundary, so step 6's "2-cell from the round trip to the identity at `s`" can't be declared. The cells module builds
+it anchored: e; C => e on the step into the cycle's station, or C; g => g on the step out when the cycle is at the
+start, whiskered by the rest of the walk. The claim is unchanged: the kernel certifies the loop-erased route on every
+arrived walk tested (four planted graph worlds at 60% round trips, 40 of test 4's). A walk that ends where it began
+would need the refused 2-cell; it comes back uncertified, with the reason. Measured (Mac, in process, 478 arrived
+walks of 1,000 agents): the same answers at 83 times loop erasure's CPU, 17.4 ms against 0.21 ms. So the kernel keeps
+no place as a route method; it stays a conformance check, and step 7 stays its open door.
