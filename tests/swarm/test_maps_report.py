@@ -20,9 +20,12 @@ ROOT = Path(__file__).resolve().parents[2]
 CLEAN = {"commit": "c" * 40, "dirty": False}
 
 
-def row(seed, agents, noise, *, sync=0.01, evaluated=40, raised=None):
-    errors = None if raised else {"chain": 0.02 + seed * 1e-6, "sync": sync, "A1": 0.015, "A2": 0.012 - agents * 1e-7,
-                                  "A4": 0.011}
+def row(seed, agents, noise, *, evaluated=40, raised=None):
+    # Every made-up error moves with noise, and sync's fall with agents does too, so each cell and each band of
+    # claim 4 differs: a mix-up of noise levels or agent counts in as_json can't pass (Rio Grande's survivor, eb1bef47).
+    sync = 0.01 * (1 + 30 * noise) * (50 / agents) ** (0.5 + 10 * noise)
+    errors = None if raised else {"chain": (0.02 + seed * 1e-6) * (1 + 60 * noise), "sync": sync,
+                                  "A1": 0.015 * (1 + 20 * noise), "A2": 0.012 - agents * 1e-7, "A4": 0.011}
     return {"seed": seed, "agents": agents, "noise": noise, "evaluated": evaluated, "errors": errors,
             "raised": raised}
 
@@ -67,6 +70,8 @@ def test_as_json_keeps_every_cell_and_band_in_the_registered_order():
         assert c["claims"] == cell["claims"] and c["geomean"] == cell["geomean"] and c["n"] == cell["n"]
         assert c["evaluated"] == {str(s): v for s, v in cell["evaluated"].items()}
     assert [b["noise"] for b in j["bands"]] == list(an.NOISES)
+    assert len({json.dumps(b["claims"], sort_keys=True) for b in j["bands"]}) == 3  # control: the bands differ
+    assert len({json.dumps(c["claims"], sort_keys=True) for c in j["cells"]}) == 9  # and so do the cells
     assert all(b["claims"] == result["bands"][b["noise"]]["claims"] for b in j["bands"])
     assert j["exclusions"] == result["exclusions"]
     assert sum(len(c["claims"]) for c in j["cells"]) + sum(len(b["claims"]) for b in j["bands"]) == an.INTERVALS
