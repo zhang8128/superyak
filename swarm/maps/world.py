@@ -12,14 +12,13 @@ deviation `noise` per coordinate.
 """
 from __future__ import annotations
 
-import hashlib
 import math
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable
 
 import numpy as np
 
-from swarm.ports import PortError, whole
+from swarm.ports import PortError, show, whole
 
 MAX_SEED = 2**32 - 1
 MAX_AGENTS = 100_000
@@ -37,16 +36,16 @@ class World:
 
 def _real(name: str, value: Any, low: float, high: float, *, open_low: bool) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise PortError(f"{name} must be a number, got {value!r}")
+        raise PortError(f"{name} must be a number, got {show(value)}")
     try:
         number = float(value)
     except OverflowError:  # a whole number too large for a float
         number = math.inf
     if not math.isfinite(number):
-        raise PortError(f"{name} must be a finite number, got {value!r}")
+        raise PortError(f"{name} must be a finite number, got {show(value)}")
     if number > high or number < low or (open_low and number == low):
         side = "above" if open_low else "from"
-        raise PortError(f"{name} must be {side} {low} up to {high}, got {value!r}")
+        raise PortError(f"{name} must be {side} {low} up to {high}, got {show(value)}")
     return number
 
 
@@ -95,13 +94,3 @@ def development(seed: Any, agents: Any, noise: Any, *, stations: Any = 400, radi
         seen = np.flatnonzero(np.hypot(*(points - centre).T) <= radius)
         maps.append({int(s): (truth[s] - w[a]) / z[a] + noise * (rng.normal() + 1j * rng.normal()) for s in seen})
     return World(_frozen(truth), _frozen(centres[:, 0] + 1j * centres[:, 1]), _frozen(z), _frozen(w), tuple(maps))
-
-
-def fingerprint(maps: Iterable[Mapping[int, complex]]) -> str:
-    """sha256 over every agent's stations in order, each value written exactly (repr round-trips a float)."""
-    digest = hashlib.sha256()
-    for a, held in enumerate(maps):
-        for s in sorted(held):
-            value = complex(held[s])
-            digest.update(f"{a} {s} {value.real!r} {value.imag!r}\n".encode())
-    return digest.hexdigest()

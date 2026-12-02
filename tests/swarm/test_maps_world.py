@@ -2,7 +2,9 @@
 kept for "Development reproduction"). These tests never use seeds 6000 to 6019, which the grid holds."""
 from __future__ import annotations
 
+import ast
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -10,36 +12,50 @@ import pytest
 from swarm.ports import PortError
 from swarm.maps import world as mw
 
-# Known answers, from docs/superpowers/results/2026-12-02-swarm-maps-ceiling/glue.py's world() at febbeffb, its maps
-# fingerprinted by mw.fingerprint (values as Python floats; numpy 2's repr of np.float64 differs):
-# (seed, agents, noise) -> (sha256 fingerprint of every map, stations summed over maps, z[0], w[0]).
+GLUE = (Path(__file__).resolve().parents[2]
+        / "docs/superpowers/results/2026-12-02-swarm-maps-ceiling/glue.py")
+
+# Known answers from glue.py's world() at febbeffb: (seed, agents, noise) -> (stations summed over maps, z[0], w[0]).
+# These are the generator's own draws and hold on every machine (Rio Grande checked them on the Pi, aarch64).
+# The maps themselves divide complex numbers, which rounds differently from one machine to another (d7eb9067), so they
+# are checked against the script on the machine running the tests. Recorded on the Mac only (arm64, Python 3.13.5,
+# numpy 2.4.3), never compared, a sha256 over every map value by repr: 726d955a...f2b (3300, 50, 0),
+# df2e0e7e...9ca (3300, 50, 1e-2), e46cc7b3...322 (3304, 50, 1e-3).
 DEVELOPMENT = {
-    (3300, 50, 0.0): ("726d955a67aefef6f262675a8907c58ef72520cc947572824ac7e3d7fe1a9f2b", 907,
-                      -0.44847957006467176 - 0.3871582265555713j, 0.20155184775785095 + 0.642655155234151j),
-    (3300, 50, 1e-2): ("df2e0e7e63f2875216a2353678e5cfe5593cdbdb76aed48f375ed741b3a799ca", 907,
-                       -0.44847957006467176 - 0.3871582265555713j, 0.20155184775785095 + 0.642655155234151j),
-    (3304, 50, 1e-3): ("e46cc7b3039bc9cebd8995de3871c77feac9437232a6f9e55aaa77446b261322", 903,
-                       -0.7767173567706964 + 0.48774775748920435j, 0.450511546802585 + 0.5447038268653728j),
+    (3300, 50, 0.0): (907, -0.44847957006467176 - 0.3871582265555713j, 0.20155184775785095 + 0.642655155234151j),
+    (3300, 50, 1e-2): (907, -0.44847957006467176 - 0.3871582265555713j, 0.20155184775785095 + 0.642655155234151j),
+    (3304, 50, 1e-3): (903, -0.7767173567706964 + 0.48774775748920435j, 0.450511546802585 + 0.5447038268653728j),
 }
 
 
+def scripts_world():
+    """glue.py's world(), and only it: parsed out of the script, so its sheaf_core import never runs."""
+    tree = ast.parse(GLUE.read_text(encoding="utf-8"))
+    [found] = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "world"]
+    namespace = {"np": np}
+    exec(compile(ast.Module([found], type_ignores=[]), str(GLUE), "exec"), namespace)
+    return namespace["world"]
+
+
 @pytest.mark.parametrize("key", sorted(DEVELOPMENT))
-def test_the_development_world_is_the_scripts_world_bit_for_bit(key):
+def test_the_development_world_is_the_scripts_world_value_for_value_on_this_machine(key):
     seed, agents, noise = key
-    digest, total, z0, w0 = DEVELOPMENT[key]
+    maps, z, w = scripts_world()(agents, 0.13, noise, seed)
     got = mw.development(seed, agents, noise)
-    assert mw.fingerprint(got.maps) == digest
+    assert [sorted(m) for m in got.maps] == [sorted(m) for m in maps]
+    assert all(mine[s] == theirs[s] for mine, theirs in zip(got.maps, maps) for s in theirs)  # exact, same machine
+    assert np.array_equal(got.z, z) and np.array_equal(got.w, w)
+    total, z0, w0 = DEVELOPMENT[key]
     assert sum(len(m) for m in got.maps) == total
     assert complex(got.z[0]) == z0 and complex(got.w[0]) == w0
 
 
-def test_the_fingerprint_sees_one_changed_value():
-    maps = list(mw.development(3300, 50, 0.0).maps)
-    first = dict(maps[0])
-    station = min(first)
-    first[station] = first[station] + 1e-15
-    maps[0] = first
-    assert mw.fingerprint(maps) != DEVELOPMENT[(3300, 50, 0.0)][0]
+def test_the_comparison_sees_one_changed_value():
+    maps, _, _ = scripts_world()(50, 0.13, 0.0, 3300)
+    got = mw.development(3300, 50, 0.0)
+    station = min(maps[0])
+    assert got.maps[0][station] == maps[0][station]
+    assert got.maps[0][station] != maps[0][station] + 1e-15
 
 
 def test_a_smaller_nested_world_is_the_first_agents_of_a_larger_one():
@@ -59,13 +75,6 @@ def test_agent_i_draws_from_its_own_generator_in_the_registered_order():
         offset = complex(rng.random(), rng.random())
         assert got.centres[i] == complex(centre[0], centre[1])
         assert got.z[i] == scale * np.exp(2j * np.pi * turn) and got.w[i] == offset
-
-
-def test_the_fingerprint_reads_content_not_insertion_order():
-    held = mw.nested(11, 3, 1e-3).maps
-    reversed_maps = [dict(sorted(m.items(), reverse=True)) for m in held]
-    assert any(list(m) != list(r) for m, r in zip(held, reversed_maps))
-    assert mw.fingerprint(reversed_maps) == mw.fingerprint(held)
 
 
 def test_another_seed_is_another_world():

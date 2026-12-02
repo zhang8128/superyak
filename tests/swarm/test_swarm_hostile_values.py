@@ -29,24 +29,50 @@ def test_show_cuts_a_long_value_and_says_so():
     assert ports.show("x" * 99).endswith("...")
 
 
+class TooDeepToShow:
+    """Stands for a value nested past repr's limit. The limit moves with the Python version (9,998 levels on 3.13.5,
+    996 on 3.11.2, and 20,000 still print on 3.14.8, Rio Grande measured), so the test raises repr's own error."""
+
+    def __repr__(self) -> str:
+        raise RecursionError("maximum recursion depth exceeded while getting the repr of an object")
+
+
+def test_show_describes_a_value_too_deep_to_repr():
+    assert ports.show(TooDeepToShow()) == "a TooDeepToShow nested too deeply to show"
+
+
 def test_a_start_nested_deeper_than_repr_can_go_is_refused_with_a_port_error():
-    """A caller's value nested past repr's limit (9,998 levels on 3.13.5, 996 on 3.11.2) is still a PortError."""
+    """A caller's value whose repr runs out of recursion is still refused with a PortError, on every Python."""
     table = tiny()
-    nested: list = []
-    for _ in range(20_000):
-        nested = [nested]
-    table["start"] = nested
+    table["start"] = TooDeepToShow()
     with pytest.raises(ports.PortError, match="nested too deeply to show"):
         ports.check_world(table)
 
 
 def test_no_refusal_in_the_swarm_modules_formats_a_value_with_repr():
-    """Every refusal goes through ports.show; the one !r left names an internal state, not an outside value."""
+    """Every refusal goes through ports.show, in every file under swarm/, subpackages too (follow-up 2 first read only
+    swarm/*.py and missed maps/, Rio Grande found). The one !r left names an internal state, not an outside value."""
     from pathlib import Path
-    left = [f"{path.name}:{number}" for path in sorted(Path(ports.__file__).parent.glob("*.py"))
+    root = Path(ports.__file__).parent
+    files = sorted(root.rglob("*.py"))
+    assert root / "maps" / "world.py" in files  # control: the search reaches the subpackage
+    left = [f"{path.relative_to(root)}:{number}" for path in files
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
             if "!r}" in line and "AssertionError" not in line]
     assert left == []
+
+
+@pytest.mark.parametrize("value", HUGE, ids=IDS)
+def test_a_huge_maps_setting_or_fit_name_is_refused_with_a_port_error(value):
+    from swarm.maps import fits, stages as st, world as mw
+    for call in (lambda: mw.nested(1, 5, value), lambda: mw.nested(1, 5, 0.0, radius=value),
+                 lambda: mw.development(1, 5, value), lambda: mw.development(1, 5, 0.0, radius=value)):
+        with pytest.raises(ports.PortError, match="digits"):
+            call()
+    small = mw.nested(1, 20, 0.0)
+    g = st.graph(small.maps, fits.anchor(small.maps))
+    with pytest.raises(ports.PortError, match="digits"):
+        fits.frames(g, value)
 
 
 @pytest.mark.parametrize("value", HUGE, ids=IDS)

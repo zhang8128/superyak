@@ -44,7 +44,7 @@ def show(value: Any) -> str:
     try:
         text = repr(value)
     except RecursionError:  # a Python caller's deep value; from JSON almost never (measured: json.loads and repr
-        # give up at depths 9,999 and 9,998 on Python 3.13.5, 994 and 996 on 3.11.2)
+        # give up at depths 9,999 and 9,998 on Python 3.13.5, 994 and 996 on 3.11.2; repr prints 20,000 on 3.14.8)
         return f"a {type(value).__name__} nested too deeply to show"
     except ValueError:
         if isinstance(value, int):

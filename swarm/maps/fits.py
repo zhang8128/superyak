@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from swarm.ports import PortError, whole
+from swarm.ports import PortError, show, whole
 from swarm.maps import stages as st
 from swarm.maps.world import World
 
@@ -39,7 +39,7 @@ def frames(g: st.Graph, name: Any) -> tuple[np.ndarray, np.ndarray]:
     stages = FITS.get(name) if isinstance(name, str) else None
     stages = stages or (SECONDARY.get(name) if isinstance(name, str) else None)
     if stages is None:
-        raise PortError(f"no fit named {name!r}; the fits are {sorted(FITS)} and, secondary, {sorted(SECONDARY)}")
+        raise PortError(f"no fit named {show(name)}; the fits are {sorted(FITS)} and, secondary, {sorted(SECONDARY)}")
     rotations, scales, offsets = stages
     z = ROTATIONS[rotations](g) * SCALES[scales](g)
     return z, OFFSETS[offsets](g, z)
