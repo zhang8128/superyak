@@ -1,5 +1,6 @@
 """Prediction (b), independence: the registered grid and its analysis.
 
+    python -m swarm.independence run OUT_DIR          (on the Pi: the registered N)
     python -m swarm.independence analyze ROWS.jsonl [--json REPORT.json]
 
 Registered in docs/superpowers/specs/2026-12-02-swarm-preregistration.md (3897289c). This code was written after that
@@ -18,6 +19,15 @@ Two readings of the registered text, fixed here before any run:
 - An incomplete cell is shown with its verdict but enters neither tested claim. It is out of the headline; the
   conjunction can't be claimed while any copying cell is incomplete; and a failure is claimed only in a complete
   cell.
+
+`run` runs each run's pipeline in a process of its own under the watchdog (`python -m swarm.run`, from the
+repository's root) and appends its row to OUT_DIR/rows.jsonl as soon as it ends, so an interrupted grid resumes where
+it stopped; a run whose row was never written is run again from nothing. Each run keeps its pipeline, its log, and
+its summary and per-step errors (the secondary measures come from these); the rest is deterministic and deleted.
+Only the three registered exclusions become rows: no scored steps, a watchdog kill, a stage's refusal (`swarm.run`
+exits 2 and says so). Any other failure is a fault, not data: the grid stops, with no row for that run. OUT_DIR/
+run.json records the settings and the code (commit, and whether the swarm package had uncommitted changes); a
+resumed grid must match it.
 """
 from __future__ import annotations
 
@@ -25,17 +35,24 @@ import argparse
 import json
 import math
 import random
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 from swarm.ports import PortError, _is_text, _is_whole, read_jsonl
+from swarm.watchdog import MB, run_watched
 
 SETTINGS_PATH = Path(__file__).resolve().parent / "preregistered" / "b.json"
 RULE = "witnesses"
 COUNTERS = ("walks", "routes")
 ROW_KEYS = ("branching", "copy_rate", "run", "excluded", "mae")
 MAE_KEYS = {*COUNTERS, RULE}
+ON_MAC = sys.platform == "darwin"
+MAX_AGENTS_ON_MAC = 100
+KEPT = ("errors.jsonl", "summary.jsonl")
+MAX_REASON = 256
 
 
 def load_settings() -> dict:
@@ -124,6 +141,39 @@ def _cell_of(row: dict, grid: list[tuple[int, float]]) -> tuple[int, float] | No
     return (branching, rate) if (branching, rate) in grid else None
 
 
+def _check_row(index: int, row: Any, grid: list[tuple[int, float]], runs: int, agents: int) -> tuple[tuple, int]:
+    """The row's cell (as the grid names it) and run number, if the row is well formed; else raise."""
+    if not isinstance(row, dict):
+        raise PortError(f"row {index} must be an object")
+    for key in ROW_KEYS:
+        if key not in row:
+            raise PortError(f"row {index}: missing {key}")
+    unknown = sorted(str(key) for key in row if key not in ROW_KEYS)
+    if unknown:
+        raise PortError(f"row {index}: unknown {', '.join(unknown)}")
+    cell = _cell_of(row, grid)
+    if cell is None:
+        raise PortError(f"row {index}: branching {row['branching']!r} and copy_rate {row['copy_rate']!r} are not a "
+                        "cell of the grid")
+    number = row["run"]
+    if not _is_whole(number) or not 0 <= number < runs:
+        raise PortError(f"row {index}: run must be a whole number from 0 to {runs - 1}, got {number!r}")
+    if row["excluded"] is not None and not _is_text(row["excluded"]):
+        raise PortError(f"row {index}: excluded must be None or a reason of 1 to 256 characters")
+    mae = row["mae"]
+    if row["excluded"] is not None:
+        if mae is not None:
+            raise PortError(f"row {index}: an excluded run carries no mae")
+    else:
+        if not isinstance(mae, dict) or set(mae) != MAE_KEYS:
+            raise PortError(f"row {index}: mae must be an object of walks, routes and witnesses")
+        for name in (*COUNTERS, RULE):
+            if not _error(mae[name], agents):
+                raise PortError(f"row {index}: mae {name} must be a finite number from 0 to {agents}, "
+                                f"got {mae[name]!r}")
+    return cell, number
+
+
 def check_rows(rows: Any, settings: dict) -> dict[tuple[int, float], list[dict]]:
     """Each cell's rows in run order, if the rows are every run of the registered grid exactly once; else raise."""
     if not isinstance(rows, list):
@@ -131,34 +181,7 @@ def check_rows(rows: Any, settings: dict) -> dict[tuple[int, float], list[dict]]
     grid, runs, agents = cells(settings), settings["runs"], settings["swarm"]["agents"]
     by_cell: dict[tuple[int, float], dict[int, dict]] = {cell: {} for cell in grid}
     for index, row in enumerate(rows):
-        if not isinstance(row, dict):
-            raise PortError(f"row {index} must be an object")
-        for key in ROW_KEYS:
-            if key not in row:
-                raise PortError(f"row {index}: missing {key}")
-        unknown = sorted(str(key) for key in row if key not in ROW_KEYS)
-        if unknown:
-            raise PortError(f"row {index}: unknown {', '.join(unknown)}")
-        cell = _cell_of(row, grid)
-        if cell is None:
-            raise PortError(f"row {index}: branching {row['branching']!r} and copy_rate {row['copy_rate']!r} are not a "
-                            "cell of the grid")
-        number = row["run"]
-        if not _is_whole(number) or not 0 <= number < runs:
-            raise PortError(f"row {index}: run must be a whole number from 0 to {runs - 1}, got {number!r}")
-        if row["excluded"] is not None and not _is_text(row["excluded"]):
-            raise PortError(f"row {index}: excluded must be None or a reason of 1 to 256 characters")
-        mae = row["mae"]
-        if row["excluded"] is not None:
-            if mae is not None:
-                raise PortError(f"row {index}: an excluded run carries no mae")
-        else:
-            if not isinstance(mae, dict) or set(mae) != MAE_KEYS:
-                raise PortError(f"row {index}: mae must be an object of walks, routes and witnesses")
-            for name in (*COUNTERS, RULE):
-                if not _error(mae[name], agents):
-                    raise PortError(f"row {index}: mae {name} must be a finite number from 0 to {agents}, "
-                                    f"got {mae[name]!r}")
+        cell, number = _check_row(index, row, grid, runs, agents)
         if number in by_cell[cell]:
             raise PortError(f"row {index}: cell branching {cell[0]}, copy_rate {cell[1]} has run {number} twice")
         by_cell[cell][number] = row
@@ -192,6 +215,100 @@ def analyze(rows: Any, settings: dict) -> dict:
                        and all(cell["verdict"] == "holds" for cell in copying),
                        "fails_in": [[cell["branching"], cell["copy_rate"]] for cell in report_cells
                                     if not cell["incomplete"] and cell["verdict"] == "fails"]}}
+
+
+# --- the run driver ---------------------------------------------------------------------------------------------------
+
+def row_from_summary(cell: tuple[int, float], number: int, summary: dict) -> dict:
+    """A run's row from its score summary: excluded as "no scored steps" when it scored none."""
+    row = {"branching": cell[0], "copy_rate": cell[1], "run": number}
+    if summary["steps"] == 0:
+        return {**row, "excluded": "no scored steps", "mae": None}
+    return {**row, "excluded": None, "mae": {name: summary[name]["mean_abs"] for name in (*COUNTERS, RULE)}}
+
+
+def _excluded(cell: tuple[int, float], number: int, reason: str) -> dict:
+    return {"branching": cell[0], "copy_rate": cell[1], "run": number, "excluded": reason[:MAX_REASON], "mae": None}
+
+
+def _code(here: Path | None = None) -> dict:
+    """The commit a folder (the swarm package) is at, and whether it has uncommitted changes; "unknown" outside git."""
+    here = here or Path(__file__).resolve().parent
+    try:
+        head = subprocess.run(["git", "-C", str(here), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              timeout=30)
+        status = subprocess.run(["git", "-C", str(here), "status", "--porcelain", "--", "."], capture_output=True,
+                                text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return {"commit": "unknown", "dirty": True}
+    if head.returncode != 0 or status.returncode != 0:
+        return {"commit": "unknown", "dirty": True}
+    return {"commit": head.stdout.strip(), "dirty": bool(status.stdout.strip())}
+
+
+def _run_name(cell: tuple[int, float], number: int) -> str:
+    return f"b{cell[0]}-c{cell[1]}-run{number}"
+
+
+def _one_run(settings: dict, cell: tuple[int, float], number: int, folder: Path, python: str) -> dict:
+    if folder.exists():
+        shutil.rmtree(folder)  # a run that ended before its row was written: run it again from nothing
+    folder.mkdir(parents=True)
+    plan = folder / "pipeline.json"
+    plan.write_text(json.dumps(pipeline(settings, *cell, number)), encoding="utf-8")
+    log, out = folder / "run.log", folder / "out"
+    watchdog = settings["watchdog"]
+    result = run_watched([python, "-m", "swarm.run", str(plan), str(out)], limit_bytes=watchdog["limit_mb"] * MB,
+                         timeout=watchdog["timeout_seconds"], output=log)
+    if result.killed:
+        return _excluded(cell, number, f"killed by the watchdog for {result.killed}")
+    if result.returncode != 0:
+        said = (log.read_text(encoding="utf-8", errors="replace").strip().splitlines() or [""])[-1]
+        if result.returncode == 2 and said.startswith("swarm.run: "):
+            return _excluded(cell, number, "a stage refused: " + said[len("swarm.run: "):])
+        raise PortError(f"{folder.name}: the run ended with exit {result.returncode} ({said or 'no output'}); that is "
+                        "not a registered exclusion, so the grid stops: fix it and run again to resume")
+    summary = next(read_jsonl(out / "summary.jsonl"))
+    for path in out.iterdir():
+        if path.name not in KEPT:
+            path.unlink()
+    return row_from_summary(cell, number, summary)
+
+
+def run_grid(settings: dict, out_dir: str | Path, *, python: str | None = None) -> list[dict]:
+    """Run each run of the grid that OUT_DIR/rows.jsonl doesn't hold yet, appending its row; return every row."""
+    agents = settings["swarm"]["agents"]
+    if ON_MAC and agents > MAX_AGENTS_ON_MAC:
+        raise PortError(f"the Mac runs N of {MAX_AGENTS_ON_MAC} or less (spec, memory); run N={agents} on the Pi")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    stamp, rows_path = out / "run.json", out / "rows.jsonl"
+    provenance = {"registered": settings["registered"], "settings": settings, **_code()}
+    if stamp.exists():
+        if json.loads(stamp.read_text(encoding="utf-8")) != provenance:
+            raise PortError(f"{stamp} records other settings or code; a resumed grid must be the same run")
+    else:
+        stamp.write_text(json.dumps(provenance, indent=1) + "\n", encoding="utf-8")
+    rows = list(read_jsonl(rows_path)) if rows_path.exists() else []
+    grid, runs = cells(settings), settings["runs"]
+    done: set[tuple[tuple, int]] = set()
+    for index, row in enumerate(rows):
+        key = _check_row(index, row, grid, runs, agents)
+        if key in done:
+            raise PortError(f"{rows_path}: row {index} repeats branching {key[0][0]}, copy_rate {key[0][1]}, "
+                            f"run {key[1]}")
+        done.add(key)
+    with open(rows_path, "a", encoding="utf-8") as sink:
+        for cell in grid:
+            for number in range(runs):
+                if (cell, number) in done:
+                    continue
+                folder = out / "runs" / _run_name(cell, number)
+                row = _one_run(settings, cell, number, folder, python or sys.executable)
+                sink.write(json.dumps(row) + "\n")
+                sink.flush()
+                rows.append(row)
+    return rows
 
 
 def _interval(pair: list[float]) -> str:
@@ -230,7 +347,18 @@ def main(argv: list[str]) -> int:
     analyze_command = commands.add_parser("analyze", help="analyze one row per run, as registered")
     analyze_command.add_argument("rows", help="a JSON-lines file of runs")
     analyze_command.add_argument("--json", default=None, help="also write the report here as JSON")
+    run_command = commands.add_parser("run", help="run the registered grid, one row per run (resumable)")
+    run_command.add_argument("out_dir", help="where the rows, the runs and run.json go")
     args = parser.parse_args(argv)
+    if args.command == "run":
+        try:
+            rows = run_grid(load_settings(), args.out_dir)
+        except PortError as error:
+            parser.error(str(error))
+        excluded = sum(row["excluded"] is not None for row in rows)
+        print(f"{len(rows)} rows ({excluded} excluded) in {Path(args.out_dir) / 'rows.jsonl'}. Analyze with: "
+              f"python -m swarm.independence analyze {Path(args.out_dir) / 'rows.jsonl'}")
+        return 0
     try:
         report = analyze(list(read_jsonl(args.rows)), load_settings())
     except PortError as error:

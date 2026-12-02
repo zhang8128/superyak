@@ -258,3 +258,170 @@ def test_the_command_refuses_rows_off_the_grid_with_the_reason(tmp_path, capsys,
     with pytest.raises(SystemExit):
         ind.main(["analyze", str(path)])
     assert "run 0 is missing" in capsys.readouterr().err
+
+
+# --- the run driver: each run's pipeline under the watchdog, one row per run, resumable -------------------------------
+
+import shutil  # noqa: E402
+
+TINY = {**SETTINGS, "branching": [2], "copy_rates": [0, 0.5], "runs": 1,
+        "swarm": {**SETTINGS["swarm"], "agents": 12}, "watchdog": {"limit_mb": 2048, "timeout_seconds": 120}}
+
+
+def in_process_summary(settings, cell, number, tmp_path):
+    path = tmp_path / f"check-{cell[0]}-{cell[1]}-{number}.json"
+    path.write_text(json.dumps(ind.pipeline(settings, *cell, number)), encoding="utf-8")
+    run.run_pipeline(path, tmp_path / f"check-{cell[0]}-{cell[1]}-{number}")
+    return next(ports.read_jsonl(tmp_path / f"check-{cell[0]}-{cell[1]}-{number}" / "summary.jsonl"))
+
+
+def test_the_grid_runs_each_run_once_under_the_watchdog_and_its_rows_are_the_pipelines_own_numbers(tmp_path):
+    rows = ind.run_grid(TINY, tmp_path / "grid")
+    assert [(r["branching"], r["copy_rate"], r["run"]) for r in rows] == [(2, 0, 0), (2, 0.5, 0)]
+    assert list(ports.read_jsonl(tmp_path / "grid" / "rows.jsonl")) == rows
+    for row in rows:
+        summary = in_process_summary(TINY, (row["branching"], row["copy_rate"]), row["run"], tmp_path)
+        assert row["excluded"] is None and summary["steps"] > 0
+        assert row["mae"] == {name: summary[name]["mean_abs"] for name in ("walks", "routes", "witnesses")}
+    assert ind.analyze(rows, {**TINY, "bootstrap": FAST["bootstrap"]})["cells"][1]["n"] == 1
+    kept = tmp_path / "grid" / "runs" / "b2-c0.5-run0"
+    assert sorted(p.name for p in kept.iterdir()) == ["out", "pipeline.json", "run.log"]
+    assert sorted(p.name for p in (kept / "out").iterdir()) == ["errors.jsonl", "summary.jsonl"]
+    stamp = json.loads((tmp_path / "grid" / "run.json").read_text(encoding="utf-8"))
+    assert stamp["settings"] == TINY and stamp["registered"] == "3897289c"
+    import subprocess
+    here = str(Path(ind.__file__).parent)
+    head = subprocess.run(["git", "-C", here, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    changed = subprocess.run(["git", "-C", here, "status", "--porcelain", "--", "."], capture_output=True, text=True)
+    assert re.fullmatch(r"[0-9a-f]{40}", head)  # the control: this test runs inside git
+    assert (stamp["commit"], stamp["dirty"]) == (head, bool(changed.stdout.strip()))
+
+
+def test_an_interrupted_grid_resumes_where_it_stopped_and_redoes_a_half_written_run(tmp_path, monkeypatch):
+    first = ind.run_grid(TINY, tmp_path / "grid")
+    rows_path = tmp_path / "grid" / "rows.jsonl"
+    rows_path.write_text(json.dumps(first[0]) + "\n", encoding="utf-8")  # the second run's row was never written
+    (tmp_path / "grid" / "runs" / "b2-c0.5-run0" / "out" / "walks.jsonl").write_text("half\n", encoding="utf-8")
+    calls = []
+    real = ind.run_watched
+    monkeypatch.setattr(ind, "run_watched", lambda *a, **k: calls.append(a) or real(*a, **k))
+    assert ind.run_grid(TINY, tmp_path / "grid") == first
+    assert len(calls) == 1 and list(ports.read_jsonl(rows_path)) == first
+
+
+def test_a_run_the_watchdog_kills_for_time_is_an_excluded_row_with_the_reason(tmp_path):
+    rows = ind.run_grid({**TINY, "watchdog": {"limit_mb": 2048, "timeout_seconds": 0.001}}, tmp_path / "grid")
+    assert [r["excluded"] for r in rows] == ["killed by the watchdog for time"] * 2
+    assert all(r["mae"] is None for r in rows)
+
+
+def test_a_run_the_watchdog_kills_for_memory_is_an_excluded_row_with_the_reason(tmp_path, monkeypatch):
+    # The kill itself is the watchdog's, with tests of its own; a 12-agent run can end before the first poll, so
+    # here the watchdog's answer is given and the driver's reading of it is what is tested.
+    from swarm.watchdog import MB, Watched
+    seen = []
+    monkeypatch.setattr(ind, "run_watched", lambda argv, **kw: seen.append(kw) or Watched(-9, 3 * MB, "memory", 0.2,
+                                                                                         3 * MB, 0.1))
+    rows = ind.run_grid(TINY, tmp_path / "grid")
+    assert [r["excluded"] for r in rows] == ["killed by the watchdog for memory"] * 2
+    assert seen[0]["limit_bytes"] == 2048 * MB and seen[0]["timeout"] == 120
+
+
+def test_a_run_a_stage_refuses_is_an_excluded_row_with_the_refusal(tmp_path):
+    rows = ind.run_grid({**TINY, "world": {**TINY["world"], "depth": 0}}, tmp_path / "grid")
+    assert all(re.match(r"a stage refused: stage 0 \(world\): depth must be", r["excluded"]) for r in rows), rows
+    assert all(len(r["excluded"]) <= 256 for r in rows)
+
+
+def test_no_scored_steps_is_an_excluded_row():
+    assert ind.row_from_summary((2, 0.5), 3, {"steps": 0, "walks": None, "routes": None, "witnesses": None}) == {
+        "branching": 2, "copy_rate": 0.5, "run": 3, "excluded": "no scored steps", "mae": None}
+
+
+def test_a_failure_that_is_no_registered_exclusion_stops_the_grid_and_writes_no_row(tmp_path):
+    with pytest.raises(ports.PortError, match="b2-c0-run0: the run ended with exit 1.*not a registered exclusion"):
+        ind.run_grid(TINY, tmp_path / "grid", python=shutil.which("false"))
+    assert (tmp_path / "grid" / "rows.jsonl").read_text(encoding="utf-8") == ""
+
+
+def test_a_resumed_grid_must_be_the_same_run(tmp_path):
+    ind.run_grid(TINY, tmp_path / "grid")
+    with pytest.raises(ports.PortError, match="records other settings or code"):
+        ind.run_grid({**TINY, "runs": 2}, tmp_path / "grid")
+
+
+def test_a_rows_file_that_repeats_a_run_is_refused(tmp_path):
+    rows = ind.run_grid(TINY, tmp_path / "grid")
+    (tmp_path / "grid" / "rows.jsonl").write_text(json.dumps(rows[0]) + "\n" + json.dumps(rows[0]) + "\n",
+                                                  encoding="utf-8")
+    with pytest.raises(ports.PortError, match="row 1 repeats branching 2, copy_rate 0, run 0"):
+        ind.run_grid(TINY, tmp_path / "grid")
+
+
+def test_the_mac_refuses_the_registered_n_before_writing_anything(tmp_path, monkeypatch):
+    monkeypatch.setattr(ind, "ON_MAC", True)
+    with pytest.raises(ports.PortError, match="the Mac runs N of 100 or less"):
+        ind.run_grid(SETTINGS, tmp_path / "grid")
+    assert not (tmp_path / "grid").exists()
+
+
+def test_the_run_command_runs_the_grid_and_says_how_to_analyze_it(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(ind, "load_settings", lambda: TINY)
+    assert ind.main(["run", str(tmp_path / "grid")]) == 0
+    out = capsys.readouterr().out
+    assert "2 rows (0 excluded)" in out
+    assert f"python -m swarm.independence analyze {tmp_path / 'grid'}/rows.jsonl" in out
+
+
+def fake_python(tmp_path, code, said):
+    script = tmp_path / f"fake-{code}.sh"
+    script.write_text(f"#!/bin/sh\necho '{said}' >&2\nexit {code}\n", encoding="utf-8")
+    script.chmod(0o755)
+    return str(script)
+
+
+@pytest.mark.parametrize("code, said", [(1, "swarm.run: stage 0 (world): looks like a refusal"),
+                                        (2, "usage: something else entirely")])
+def test_only_exit_2_with_the_runners_own_line_is_a_refusal(tmp_path, code, said):
+    with pytest.raises(ports.PortError, match=f"the run ended with exit {code}"):
+        ind.run_grid(TINY, tmp_path / "grid", python=fake_python(tmp_path, code, said))
+
+
+def test_a_long_refusal_is_cut_to_a_reason_the_rows_accept(tmp_path):
+    rows = ind.run_grid(TINY, tmp_path / "grid", python=fake_python(tmp_path, 2, "swarm.run: " + "x" * 400))
+    assert [len(r["excluded"]) for r in rows] == [256, 256] and rows[0]["excluded"].startswith("a stage refused: x")
+    ind.check_rows(rows, TINY)
+
+
+@pytest.mark.parametrize("on_mac, agents", [(True, 100), (False, 1000)])
+def test_the_mac_limit_is_100_agents_and_only_on_the_mac(tmp_path, monkeypatch, on_mac, agents):
+    monkeypatch.setattr(ind, "ON_MAC", on_mac)
+    monkeypatch.setattr(ind, "_one_run", lambda settings, cell, number, folder, python: ind._excluded(cell, number,
+                                                                                                    "not run here"))
+    rows = ind.run_grid({**TINY, "swarm": {**TINY["swarm"], "agents": agents}}, tmp_path / "grid")
+    assert len(rows) == 2
+
+
+def test_a_rows_file_holding_a_row_off_the_grid_is_refused_on_resume(tmp_path):
+    rows = ind.run_grid(TINY, tmp_path / "grid")
+    (tmp_path / "grid" / "rows.jsonl").write_text(json.dumps({**rows[0], "branching": 9}) + "\n", encoding="utf-8")
+    with pytest.raises(ports.PortError, match="row 0: branching 9 and copy_rate 0 are not a cell of the grid"):
+        ind.run_grid(TINY, tmp_path / "grid")
+
+
+def test_the_code_record_names_the_commit_and_whether_the_folder_has_changes(tmp_path):
+    import subprocess
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    (repo / "a.txt").write_text("one\n", encoding="utf-8")
+    subprocess.run([*git, "add", "a.txt"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "one"], check=True)
+    head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    assert ind._code(repo) == {"commit": head, "dirty": False}
+    (repo / "a.txt").write_text("two\n", encoding="utf-8")
+    assert ind._code(repo) == {"commit": head, "dirty": True}
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    assert ind._code(outside) == {"commit": "unknown", "dirty": True}
