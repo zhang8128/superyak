@@ -1,11 +1,12 @@
 # Pre-registration: the swarm modules' predictions (a), (b) and (c)
 
-Draft 1, 2026-12-02 (UTC), by Serenity, on `serenity/swarm-phase-2` at `fcdc5d94`. Its spec is
+Draft 2, 2026-12-02 (UTC), by Serenity, on `serenity/swarm-phase-2` at `4cd0d869`; draft 1 (`ed26879c`) went to a
+fresh reviewer, whose findings are applied and listed under "Review". Its spec is
 `2026-12-01-swarm-modules-design.md` ("The measure": pre-registered in its own commit before any run). A fresh
 reviewer approves it in Andy's place (station law, section 3), and the approved text is committed alone before any
 run of (b). After that commit nothing here changes, except by an amendment committed before the run it governs that
-says what changed and why. No outcome of (b) has been seen: the only counts made so far are listed under "Seen before
-this" and touch no counter's error.
+says what changed and why. No run of this grid has been made: what has been seen, including one earlier look at the
+counters' errors on other data, is listed under "Seen before this".
 
 ## (a) Routing: decided by construction, not run
 
@@ -27,7 +28,10 @@ world's branching and the copy rate?
 **Instrument.** The modules at the commit that holds this file: `world` (graph form), `swarm`, `count`, and `score`
 (count half), run by `swarm/run.py` from one generated pipeline file per run. The truth is `score.planted_witnesses`:
 each arrived taker's step followed back through the labels, source by source while copied, to the walk that took it
-on its own; the number of such finders. Detection never reads the labels.
+on its own; the number of such finders. Detection never reads the labels. Labels list copied steps without their
+places, so the truth refuses a copied step that a walk took more than once (`4cd0d869`): which one was copied is not
+recorded. Without back steps that never happens (a station is revisited only through its own round trip, which loop
+erasure always removes); a refusal would be an exclusion below.
 
 **Grid.** 16 cells, 20 runs each, 320 runs:
 - World: `graph`, depth 6, width 10, arrivals 2, round_trips 0.2, back_steps 0; branching 1, 2, 3 or 5.
@@ -40,7 +44,11 @@ on its own; the number of such finders. Detection never reads the labels.
 run's scored steps (`summary[counter]["mean_abs"]`).
 
 **Primary.** In each cell and for each plain counter X (walks, routes): D_X = MAE(X) - MAE(witnesses), one value per
-run; its mean over the cell's 20 runs and a 95% percentile bootstrap interval (10,000 resamples of the runs, seed 0).
+run; its mean over the cell's 20 runs and a 95% percentile bootstrap interval on that mean. Per cell, in the table's
+order, `random.Random(0)` is made once and draws 10,000 resamples of 20 run indices with replacement; each resample
+gives both counters' mean D, one draw for both. The p-quantile of the 10,000 sorted means is the entry at index
+min(9999, floor(p * 10000)); the 95% interval is p = 0.025 and p = 0.975. The c = 0 cells are computed the same way;
+they are only left out of the headline.
 - (b) **holds** in a cell when both intervals lie above 0;
 - (b) **fails** in a cell when either interval lies below 0 (a plain counter is closer);
 - otherwise the cell is **undecided**.
@@ -50,12 +58,22 @@ differences and intervals. Predicted: (b) holds in all 12. The c = 0 row is repo
 copies; predicted there: (b) fails against walks, which is then exact, while the rule counts an exposed agent's chance
 match as a copy (my judgement from the mechanism, not a count).
 
+**Multiplicity.** Two claims are tested and nothing else; the per-cell table and the tally are descriptive.
+- "(b) holds wherever copying is planted": every one of the 24 intervals of the 12 copying cells lies above 0 at
+  95%. A conjunction (an intersection-union test), so it is at level 0.05 with no correction. It can't be claimed
+  while any copying cell is incomplete.
+- "(b) fails in cell X": an interval of X lies below 0 at the corrected level 1 - 0.05/32, over all 32 intervals:
+  p = 0.05/64 and 1 - 0.05/64, which are the entries at indexes 7 and 9992. A cell below 0 at 95% only is reported as
+  "fails at 95%, not after correction".
+
 **Secondary, reported and not decided on.** Each counter's bias and exact share per cell; the sign of the witness
 rule's bias, against its two named errors (a chance match after exposure counts low; copying the record doesn't show
 counts high).
 
-**Exclusions.** A run with no scored steps is reported and left out of its cell (none expected: see below). A run
-the watchdog kills is reported and its cell marked incomplete; no run is repeated with other settings.
+**Exclusions.** A run with no scored steps (none expected: see below), a run the watchdog kills, and a run a stage
+refuses are each reported with the reason and left out; no run is repeated with other settings. A cell left with
+fewer than 20 runs is **incomplete**. Its intervals come from the runs it has, and it is shown in the full table with
+its n, marked incomplete. It is left out of the headline, which then reads "k of the m complete copying cells".
 
 **Analysis code.** Written after this commit, tested on synthetic rows with known answers, and committed before the
 run; it reads its settings from a JSON block it shares with this file's grid, and its output is posted whole.
@@ -81,10 +99,33 @@ cell at 100 agents (world seeds 0 to 4, swarm seeds 1000 to 1004), the grid abov
 Steps are scored steps per run; "copied" is the share of them with at least one arrived taker that copied the step.
 Every cell has steps to score, and copying reaches 40% to 71% of steps wherever it is planted.
 
-Earlier, on one 12-agent pipeline run (`cf01e5de`, posted dee2ad44): the three counters' errors, a first look the
-grid above doesn't reuse (other world, other seeds, other N).
+Earlier, a look at the counters' errors, on other data. Step 5's rule was fixed at `9267df7f` (12-01, 19:25 UTC) and
+hasn't changed since (`cf01e5de` only moved loop erasure into ports). After that, two things were seen:
+- At `cf01e5de` (posted dee2ad44), on one 12-agent pipeline run (`swarm/pipelines/cells.json`: depth 3, width 3,
+  branching 2, swarm seed 7), the witness rule was exact on 8 of 10 steps (mean absolute error 0.2). Walks ran high by
+  0.9 on average, and routes low by 0.6.
+- The score tests: on four worlds with no chance matches and every copy shown, the witness rule is exact. This is a
+  check of its construction.
+
+The prediction "holds in all 12" was written with both in view; this grid shares none of their worlds, seeds or N.
+The guard's test (`4cd0d869`) computes the truth alone, on world seeds 100 to 103, and compares no counter.
 
 ## Not in this
 
 Model turns: the spec runs them only if (a) or (b) gains with stand-ins; that decision follows the (b) result and has
 its own pre-registration. No change to the kernels, to Engram, or to main.
+
+## Review
+
+Draft 1 (`ed26879c`): a fresh reviewer, APPROVE WITH CHANGES. It found (a)'s argument correct, checked by a stress
+test that loop erasure's steps are always a subset of the walk's, and found the truth's population the same as the
+count module's. Its findings, each applied in draft 2:
+1. Required: multiplicity was undecided. Now there are two tested claims, the conjunction and the corrected failure,
+   and the rest is descriptive.
+2. Required: incomplete cells weren't wired into the headline. Now they are left out of it and shown with their n.
+3. Suggested: name the percentiles, the resampling and the c = 0 treatment. All three are named now.
+4. Suggested: the truth's set-based copied-step test is unsound if a copied step repeats on a counted route.
+   It can't happen on this grid (the reviewer's proof). It is now a refusal in code (`4cd0d869`), not only a
+   sentence.
+5. Suggested: the first look's chronology was ambiguous. It came after the rule was fixed, and its numbers are now
+   disclosed.
