@@ -94,3 +94,41 @@ registered: no fit uses it, and the grid's rows are unchanged.
   6.5 to 7.8 times less peak traced memory in all nine cases (150, 450 and 1350 agents; seeds 9300 to 9302). At 1350
   agents: 0.72-0.73 s and 222-237 MiB against 0.17-0.18 s and 31 MiB. The largest gap between the two was 2.2e-14.
   It keeps its place by that gain, as a second implementation.
+
+## A second implementation of the sheaf rotations (built after this profile)
+
+`stages.rotations_sheaf_sparse` takes only what `rotations_sheaf` uses from its dense eigendecomposition: the top two
+eigenvalues and the top eigenvector. It builds the pair matrix sparse and runs Lanczos (scipy's `eigsh`) from fixed
+starts, so it is deterministic. Both stages now end in one shared rule, `_unit_rotations`: refuse a repeated top
+eigenvalue, then make each entry unit and turn it so the anchor's is 1. The registered stage's arithmetic is
+unchanged. Below 4 agents the sparse stage is the registered one, since ARPACK takes k < n - 1. Nothing registered
+uses it.
+- **Lanczos from one start sees one copy of a repeated eigenvalue,** so the first version (k = 2) accepted a loop
+  whose rotations compose to a half turn, which the registered stage refuses. The second eigenvalue now comes from
+  the matrix with the top eigenvector projected out on both sides. **That run needs a start of its own:** the first
+  start's part in a repeated top space is exactly the vector projected out. With one shared start, the deflated run
+  missed the repeat at 200 and 400 agents and caught it at 40 and 100 only through rounding. The tests refuse the
+  half-turn ring at 40, 200, 400 and 1000 agents, with a closed ring as the control.
+- **Held to the registered stage** (`tests/swarm/test_maps_fast_sheaf.py`): within 1e-10 on four development worlds
+  (measured at most 2.4e-13), deterministic, and the registered stage itself below 4 agents. It runs the rotations
+  port's conformance suite (`test_maps_ports.ROTATIONS`). A tracemalloc test holds its peak below a quarter of the
+  dense stage's at 450 agents.
+- **Refusals, all PortError:** a half-turn loop, agents with no pairs, a rotation that isn't a number, and a Lanczos
+  run that fails (tested with a stand-in that raises `ArpackNoConvergence` on either run). Before these, no pairs and
+  a NaN escaped as `ArpackError`. On a NaN rotation **the registered stage raises LinAlgError**, and LAPACK prints
+  to stderr: a gap of its own, recorded here as separate work like the offsets' one.
+- **12 mutants, all caught.** Two survived at first and were questions:
+  - Projecting only the input: x is an eigenvector of M, so M and the projection commute, and the answers didn't
+    change. x is only as exact as Lanczos's tolerance, though. A test now hands back an x that is a little off and
+    asks that the operator given to `eigsh` still be Hermitian, as `eigsh` requires.
+  - Not normalising x: `eigsh`'s vectors have length 1, but its documentation doesn't promise it, and the deflation
+    needs it. A test hands back a vector three times as long and asks for the same rotations.
+- **Where the two disagree:** on a 400-agent ring a hair (1e-3) short of a half turn, both accept, and they differ by
+  2.6e-7. There the top two eigenvalues are about 8e-8 apart, so the rotations are poorly fixed by the data for
+  either method (my judgement: an eigenvector's error grows as one over that gap). The development worlds' gaps are
+  wide; their disagreement is at most 2.4e-13.
+- **Measured gain** (`sheaf_gain.py`, `sheaf_gain.out`, one thread): **43 to 44 times faster at 1350 agents** (1.17 to
+  1.20 s against 27 to 28 ms), 11.0 to 12.6 times at 450 and 1.9 to 2.3 times at 150, with 3.6 to 4.7 times less peak
+  traced memory, in all nine cases. The gain grows with the agents: from 450 to 1350 agents the dense stage took
+  about 20 times longer and the sparse one about 5.5 times. It keeps its place by that gain, as a second
+  implementation.

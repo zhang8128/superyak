@@ -25,6 +25,7 @@ ROWS = ROOT / "docs/superpowers/results/2026-12-02-maps-glue-grid/grid/rows.json
 CASES = ((9200, 150, 1e-2), (9201, 450, 1e-3), (9203, 50, 1e-4))
 OFFSETS = {"tree": st.offsets_tree, "tree_refit": st.offsets_tree_refit, "global": st.offsets_global,
            "global_pairs": st.offsets_global_pairs}  # every implementation of the offsets port, by its declared name
+ROTATIONS = {**fits.ROTATIONS, "sheaf_sparse": st.rotations_sheaf_sparse}  # every implementation of the port
 TOLERANCE = 1e-9  # optimality, as a share of scale; measured at most 2.1e-13 (port_check.py)
 
 
@@ -60,10 +61,10 @@ def in_range(name):
 
 
 @pytest.mark.parametrize("case", CASES)
-@pytest.mark.parametrize("name", sorted(fits.ROTATIONS))
+@pytest.mark.parametrize("name", sorted(ROTATIONS))
 def test_rotations_have_modulus_1_and_are_exactly_1_at_the_anchor(case, name):
     world, g, _ = setup(*case)
-    z = fits.ROTATIONS[name](g)
+    z = ROTATIONS[name](g)
     assert z.shape == (len(g.agents),) and np.all(np.isfinite(z))
     assert np.abs(np.abs(z) - 1).max() < 1e-12
     assert z[g.anchor] == 1
