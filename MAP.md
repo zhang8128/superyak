@@ -22,7 +22,7 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   all 12 copying cells. On his section 5, many partial maps glued, rotation sync over a sheaf of complex lines beat
   chaining in 15 of 15 development cells. Next: that comparison's registered grid on the Pi.
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): readers
-  choose books, reflect in their own Engrams, and meet Tardis each chapter. No grades. [Invitation](https://github.com/zhang8128/superyak/issues/17) · [Letters](https://github.com/zhang8128/superyak/issues/18).
+  choose books, reflect in their own Engrams, and meet Tardis each chapter. No grades. [Invitation](https://github.com/zhang8128/superyak/issues/17) · [Public reading journal](https://github.com/zhang8128/superyak/issues/20).
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
   cite has no primary record on the Mac, the Pi or Tardis.
 
