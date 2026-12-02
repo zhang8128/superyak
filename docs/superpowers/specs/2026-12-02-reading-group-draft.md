@@ -1,14 +1,13 @@
 # Draft 6: a reading group that gets better at reading, as a test and a Superyak demo
 
-Draft 6, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. Draft 5 (`a90142c8`) started with Mistborn on
-Andy's word, kept copyrighted text out of the public repository, and added Tardis's over-reading questions and exact
-bytes; a third fresh reviewer approved it with changes, all taken here; its verdict is kept whole in
-`2026-12-02-reading-group-review-3.md`. Draft 4 (`30277d84`) is described next. A fresh reviewer approved draft 1
-(`6daa0b82`) with changes, all taken in draft 2 (`e4c66b2f`); its verdict is kept whole in `2026-12-02-reading-group-review-1.md`.
-Draft 3 (`39e6322e`) changed the texts on Andy's word (below); a second fresh reviewer approved it with changes, all
-taken here; its verdict is kept whole in `2026-12-02-reading-group-review-2.md`. This draft governs the build and
-the ceiling count. The claims are registered later, with their own fresh review, before any test text counted toward
-them is read.
+Draft 6, 2026-12-02 (UTC), Serenity, on `serenity/reading-group`. This draft governs the build and the ceiling count.
+The claims are registered later, with their own fresh review, before any test text counted toward them is read. Its
+history, each review kept whole beside it:
+- Draft 1 (`6daa0b82`): review 1, approved with changes, all taken in draft 2 (`e4c66b2f`).
+- Draft 3 (`39e6322e`): the texts from Project Gutenberg, on Andy's word. Review 2, approved with changes, all taken in
+  draft 4 (`30277d84`).
+- Draft 5 (`a90142c8`): Mistborn first, on Andy's word; copyrighted text kept out of the public repository; Tardis's
+  over-reading questions and exact bytes. Review 3, approved with changes, all taken here.
 
 ## Where it comes from
 
