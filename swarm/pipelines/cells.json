@@ -28,6 +28,14 @@
      "out": {"route": "route-cells.jsonl"}},
     {"module": "score",
      "in": {"walks": "walks.jsonl", "labels": "labels.jsonl", "steps": "steps.jsonl"},
-     "out": {"errors": "errors.jsonl", "summary": "summary.jsonl"}}
+     "out": {"errors": "errors.jsonl", "summary": "summary.jsonl"}},
+    {"module": "later",
+     "in": {"world": "world.jsonl", "route": "route.jsonl"},
+     "params": {"plan": {"agents": 8, "holdout": 2}, "seed": 11},
+     "out": {"later": "later.jsonl", "groups": "groups.jsonl"}},
+    {"module": "later",
+     "in": {"world": "world.jsonl", "route": "route-cells.jsonl"},
+     "params": {"plan": {"agents": 8, "holdout": 2}, "seed": 11},
+     "out": {"later": "later-cells.jsonl", "groups": "groups-cells.jsonl"}}
   ]
 }
