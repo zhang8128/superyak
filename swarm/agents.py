@@ -27,7 +27,7 @@ import hashlib
 from types import SimpleNamespace
 from typing import Any
 
-from swarm.ports import KINDS, PortError, _is_text, check_params, check_world, whole
+from swarm.ports import KINDS, PortError, _is_text, check_params, check_world, show, whole
 
 PORTS = {"in": ("world",), "out": ("walks", "exposure", "labels")}
 MAX_SEED = 2**63 - 1
@@ -49,9 +49,9 @@ def _check_plan(plan: Any) -> tuple[int, dict, int, int]:
         raise PortError("kinds must be an object of shares")
     for kind, share in kinds.items():
         if kind not in KINDS:
-            raise PortError(f"kinds: {kind!r} is not one of {', '.join(KINDS)}")
+            raise PortError(f"kinds: {show(kind)} is not one of {', '.join(KINDS)}")
         if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 1e9:
-            raise PortError(f"kinds: the share of {kind!r} must be a number from 0 to 1e9, got {share!r}")
+            raise PortError(f"kinds: the share of {show(kind)} must be a number from 0 to 1e9, got {show(share)}")
     if sum(kinds.values()) <= 0:
         raise PortError("kinds: the shares add up to nothing")
     shown = whole("shown", plan.get("shown"), 0, MAX_AGENTS)

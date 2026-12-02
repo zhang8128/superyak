@@ -27,7 +27,7 @@ import heapq
 from types import SimpleNamespace
 from typing import Any, Iterable
 
-from swarm.ports import PortError, _is_text, check_params, check_routes, check_walks
+from swarm.ports import PortError, _is_text, show, check_params, check_routes, check_walks
 
 PORTS = {"in": ("walks",), "out": ("route",)}
 
@@ -64,7 +64,7 @@ def _search(steps: dict[str, dict[str, float]], arrivals: set[str], start: str, 
 
 def _check_start(start: Any) -> None:
     if not _is_text(start):
-        raise PortError(f"start must be text of 1 to 256 characters, got {start!r}")
+        raise PortError(f"start must be text of 1 to 256 characters, got {show(start)}")
 
 
 def shortest(walks: list[dict], start: Any) -> dict:

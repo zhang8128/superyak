@@ -16,7 +16,7 @@ import importlib.util
 from pathlib import Path
 from typing import Any, Iterator
 
-from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError, check_params, whole
+from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError, check_params, show, whole
 
 PORTS = {"in": (), "out": ("world",)}
 GRAPH_PARAMS = ("seed", "depth", "width", "branching", "arrivals", "round_trips", "back_steps")
@@ -53,7 +53,7 @@ def graph_world(*, seed: int, depth: int, width: int, branching: int, arrivals: 
     whole("arrivals", arrivals, 1, width)
     for name, share in (("round_trips", round_trips), ("back_steps", back_steps)):
         if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 1:
-            raise PortError(f"{name} must be a share from 0 to 1, got {share!r}")
+            raise PortError(f"{name} must be a share from 0 to 1, got {show(share)}")
     if depth * width > MAX_LAYER_STATIONS:
         raise PortError(f"depth x width is {depth * width} stations, over the cap of {MAX_LAYER_STATIONS}")
 
@@ -161,5 +161,5 @@ def stage(inputs: dict, params: Any) -> dict:
         for table in test4_worlds():
             if table["name"] == params["name"]:
                 return {"world": [table]}
-        raise PortError(f"no test 4 world is named {params['name']!r}")
-    raise PortError(f"params: form must be graph or test4, got {form!r}")
+        raise PortError(f"no test 4 world is named {show(params['name'])}")
+    raise PortError(f"params: form must be graph or test4, got {show(form)}")

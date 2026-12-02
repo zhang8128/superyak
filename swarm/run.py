@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from swarm import agents, cells, count, route, score, world
-from swarm.ports import PortError, _is_text, _is_whole, read_jsonl, write_jsonl
+from swarm.ports import PortError, _is_text, _is_whole, read_jsonl, show, write_jsonl
 
 PIPELINE_KIND = "swarm.pipeline"
 PIPELINE_VERSION = 1
@@ -45,15 +45,17 @@ def load_pipeline(path: str | Path) -> dict:
         return json.loads(path.read_text(encoding="utf-8"), parse_constant=_refuse_constant)
     except (OSError, ValueError) as error:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
         raise PortError(f"the pipeline file {path}: {error}") from None
+    except RecursionError:
+        raise PortError(f"the pipeline file {path}: JSON nested too deeply to read") from None
 
 
 def _check_ports(where: str, given: Any, names: tuple[str, ...], side: str) -> dict:
     if not isinstance(given, dict) or set(given) != set(names):
         shown = sorted(map(str, given)) if isinstance(given, dict) else given
-        raise PortError(f"{where}: {side}-ports must be exactly {', '.join(names) or 'none'}, got {shown!r}")
+        raise PortError(f"{where}: {side}-ports must be exactly {', '.join(names) or 'none'}, got {show(shown)}")
     for port, name in given.items():
         if not _is_text(name) or not FILE_NAME.fullmatch(name):
-            raise PortError(f"{where}: the file name for {port} must be a plain name ending .jsonl, got {name!r}")
+            raise PortError(f"{where}: the file name for {port} must be a plain name ending .jsonl, got {show(name)}")
     return given
 
 
@@ -65,10 +67,10 @@ def check_pipeline(pipeline: Any) -> list[dict]:
     if unknown:
         raise PortError(f"pipeline: unknown key {', '.join(unknown)}")
     if pipeline.get("kind") != PIPELINE_KIND:
-        raise PortError(f"kind must be {PIPELINE_KIND}, got {pipeline.get('kind')!r}")
+        raise PortError(f"kind must be {PIPELINE_KIND}, got {show(pipeline.get('kind'))}")
     version = pipeline.get("version")
     if not _is_whole(version) or version != PIPELINE_VERSION:  # 1.0 == 1 in Python; JSON's 1.0 is not 1
-        raise PortError(f"version must be {PIPELINE_VERSION}, got {version!r}")
+        raise PortError(f"version must be {PIPELINE_VERSION}, got {show(version)}")
     if not _is_text(pipeline.get("name")):
         raise PortError("name must be text of 1 to 256 characters")
     raw = pipeline.get("stages")
@@ -86,7 +88,7 @@ def check_pipeline(pipeline: Any) -> list[dict]:
             raise PortError(f"{where}: unknown key {', '.join(unknown)}")
         name = stage.get("module")
         if not isinstance(name, str) or name not in MODULES:
-            raise PortError(f"{where}: module must be one of {', '.join(sorted(MODULES))}, got {name!r}")
+            raise PortError(f"{where}: module must be one of {', '.join(sorted(MODULES))}, got {show(name)}")
         where = f"stage {index} ({name})"
         module = MODULES[name]
         inputs = _check_ports(where, stage.get("in", {}), module.PORTS["in"], "in")
@@ -121,7 +123,7 @@ def run_pipeline(pipeline_path: str | Path, out_dir: str | Path, *, stage: int |
         chosen = list(enumerate(stages))
     else:
         if not _is_whole(stage) or not 0 <= stage < len(stages):
-            raise PortError(f"stage must be a whole number from 0 to {len(stages) - 1}, got {stage!r}")
+            raise PortError(f"stage must be a whole number from 0 to {len(stages) - 1}, got {show(stage)}")
         for name in stages[stage]["in"].values():
             if not (out / name).is_file():
                 raise PortError(f"stage {stage} needs {name} from an earlier stage in {out}")

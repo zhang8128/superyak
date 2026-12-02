@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from swarm.ports import PortError, whole
+from swarm.ports import PortError, show, whole
 
 MB = 1024 * 1024
 DEFAULT_LIMIT = 2048 * MB
@@ -74,7 +74,7 @@ def group_rss(pgid: int) -> int:
 def _number(name: str, value: Any, low: float, high: float, *, open_low: bool = False) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high or (
             open_low and value == low):
-        raise PortError(f"{name} must be a number from {low} to {high}, got {value!r}")
+        raise PortError(f"{name} must be a number from {low} to {high}, got {show(value)}")
     return value
 
 

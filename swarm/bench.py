@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from swarm.agents import MAX_AGENTS
-from swarm.ports import PortError, _is_whole, read_jsonl, write_jsonl
+from swarm.ports import PortError, _is_whole, read_jsonl, show, write_jsonl
 from swarm.watchdog import MB, run_watched
 
 ON_MAC = sys.platform == "darwin"
@@ -40,7 +40,7 @@ def check_agents(agents: Any) -> list[int]:
         raise PortError("agents must be a non-empty list of whole numbers")
     for count in agents:
         if not _is_whole(count) or not 1 <= count <= MAX_AGENTS:
-            raise PortError(f"agents: each N must be a whole number from 1 to {MAX_AGENTS}, got {count!r}")
+            raise PortError(f"agents: each N must be a whole number from 1 to {MAX_AGENTS}, got {show(count)}")
     if len(set(agents)) != len(agents):
         raise PortError("agents: each N once")
     if ON_MAC and max(agents) > MAX_AGENTS_ON_MAC:
@@ -96,7 +96,7 @@ def _agents(text: str) -> list[int]:
     try:
         return [int(part) for part in text.split(",")]
     except ValueError:
-        raise argparse.ArgumentTypeError(f"agents must be whole numbers joined by commas, got {text!r}") from None
+        raise argparse.ArgumentTypeError(f"agents must be whole numbers joined by commas, got {show(text)}") from None
 
 
 def main(argv: list[str]) -> int:

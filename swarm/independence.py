@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import Any
 
 from swarm import score
-from swarm.ports import PortError, _is_text, _is_whole, read_jsonl
+from swarm.ports import PortError, _is_text, _is_whole, read_jsonl, show
 from swarm.watchdog import MB, run_watched
 
 PREREGISTERED = Path(__file__).resolve().parent / "preregistered"
@@ -65,11 +65,11 @@ def load_settings(prediction: str = "b") -> dict:
     against the files there (a Mac's file system ignores case; the Pi's doesn't) and declared by the file itself."""
     registered = {path.stem: path for path in PREREGISTERED.glob("*.json")}
     if not isinstance(prediction, str) or prediction not in registered:
-        raise PortError(f"no registered settings named {prediction!r}")
+        raise PortError(f"no registered settings named {show(prediction)}")
     path = registered[prediction]
     settings = json.loads(path.read_text(encoding="utf-8"))
     if settings.get("prediction") != prediction:
-        raise PortError(f"{path.name} declares prediction {settings.get('prediction')!r}, not {prediction!r}")
+        raise PortError(f"{path.name} declares prediction {show(settings.get('prediction'))}, not {show(prediction)}")
     rule, counters = settings["rule"], settings["counters"]
     names = isinstance(counters, list) and counters and all(map(_is_text, counters)) \
         and len(set(counters)) == len(counters)
@@ -180,11 +180,11 @@ def _check_row(index: int, row: Any, grid: list[tuple[int, float]], runs: int, a
         raise PortError(f"row {index}: unknown {', '.join(unknown)}")
     cell = _cell_of(row, grid)
     if cell is None:
-        raise PortError(f"row {index}: branching {row['branching']!r} and copy_rate {row['copy_rate']!r} are not a "
-                        "cell of the grid")
+        raise PortError(f"row {index}: branching {show(row['branching'])} and copy_rate {show(row['copy_rate'])} "
+                        "are not a cell of the grid")
     number = row["run"]
     if not _is_whole(number) or not 0 <= number < runs:
-        raise PortError(f"row {index}: run must be a whole number from 0 to {runs - 1}, got {number!r}")
+        raise PortError(f"row {index}: run must be a whole number from 0 to {runs - 1}, got {show(number)}")
     if row["excluded"] is not None and not _is_text(row["excluded"]):
         raise PortError(f"row {index}: excluded must be None or a reason of 1 to 256 characters")
     mae = row["mae"]
@@ -197,7 +197,7 @@ def _check_row(index: int, row: Any, grid: list[tuple[int, float]], runs: int, a
         for name in names:
             if not _error(mae[name], agents):
                 raise PortError(f"row {index}: mae {name} must be a finite number from 0 to {agents}, "
-                                f"got {mae[name]!r}")
+                                f"got {show(mae[name])}")
     return cell, number
 
 
