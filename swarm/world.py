@@ -10,7 +10,9 @@ Every draw is a sha256 of the seed and a key, so a world is the same on any mach
 from __future__ import annotations
 
 import hashlib
-from typing import Any
+import importlib.util
+from pathlib import Path
+from typing import Any, Iterator
 
 from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError
 
@@ -94,3 +96,38 @@ def graph_world(*, seed: int, depth: int, width: int, branching: int, arrivals: 
         "arrivals": sorted(chosen),
         "states": states,
     }
+
+
+TEST4_WORLDS = Path(__file__).resolve().parents[1] / "engram" / "experiments" / "northstar" / "test4_worlds.py"
+
+
+def test4_worlds() -> Iterator[dict]:
+    """Test 4's 800 worlds as world tables, the control: start L0, arrive at G, every step costs 1.
+
+    Test 4's own builder makes them (it draws with numpy), in its fingerprint's order. A station a step reaches that
+    the builder lists no options for, such as G, comes through as a station with none.
+    """
+    if not TEST4_WORLDS.is_file():
+        raise PortError(f"test 4's worlds are not at {TEST4_WORLDS}")
+    spec = importlib.util.spec_from_file_location("_swarm_test4_worlds", TEST4_WORLDS)
+    assert spec is not None and spec.loader is not None  # a .py file that exists always gets a loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    for source in module.all_worlds_as_dicts():
+        states = {}
+        for station, entry in source["states"].items():
+            step = {content: [outcome[0], outcome[1], 1] for content, outcome in entry["step"].items()}
+            states[station] = {"options": [list(option) for option in entry["options"]], "step": step}
+        reached = {outcome[0] for entry in states.values() for outcome in entry["step"].values()}
+        for station in sorted(reached - states.keys()):
+            states[station] = {"options": [], "step": {}}
+        flag = module.TRAP_FLAGS[source["trap"]]
+        yield {
+            "kind": WORLD_KIND,
+            "version": WORLD_VERSION,
+            "name": f"test4-{flag}-D{source['D']}-k{source['k']}-w{source['w']}-{source['form']}",
+            "start": "L0",
+            "budget": source["budget"],
+            "arrivals": ["G"],
+            "states": states,
+        }

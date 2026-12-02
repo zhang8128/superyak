@@ -10,20 +10,6 @@ from swarm import ports, world
 PARAMS = dict(depth=4, width=6, branching=3, arrivals=2, round_trips=0.0)
 
 
-def routes_to(table, target, cap=100_000):
-    """Simple routes from the start to `target`, counted by a depth-first walk that never revisits a station."""
-    count, stack = 0, [(table["start"], frozenset([table["start"]]))]
-    while stack and count < cap:
-        station, seen = stack.pop()
-        if station == target:
-            count += 1
-            continue
-        for next_station, _verdict, _cost in table["states"][station]["step"].values():
-            if next_station not in seen:
-                stack.append((next_station, seen | {next_station}))
-    return count
-
-
 def test_the_same_seed_gives_the_same_world_and_another_seed_another():
     assert world.graph_world(seed=7, **PARAMS) == world.graph_world(seed=7, **PARAMS)
     assert world.graph_world(seed=7, **PARAMS) != world.graph_world(seed=8, **PARAMS)
@@ -35,7 +21,7 @@ def test_every_world_passes_the_port_check(seed):
 
 
 @pytest.mark.parametrize("seed", range(50))
-def test_every_arrival_has_at_least_two_routes_into_it(seed):
+def test_every_arrival_has_at_least_two_routes_into_it(seed, routes_to):
     table = world.graph_world(seed=seed, **PARAMS)
     assert len(table["arrivals"]) == 2
     for arrival in table["arrivals"]:
@@ -96,7 +82,7 @@ def test_a_world_over_the_station_cap_is_refused_before_it_is_built(monkeypatch)
 
 
 @pytest.mark.parametrize("seed", range(30))
-def test_with_one_branch_each_every_station_past_layer_1_still_has_two_ways_in(seed):
+def test_with_one_branch_each_every_station_past_layer_1_still_has_two_ways_in(seed, routes_to):
     params = {**PARAMS, "branching": 1}
     table = world.graph_world(seed=seed, **params)
     ways_in = {name: 0 for name in table["states"]}
