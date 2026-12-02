@@ -5,6 +5,7 @@
   "rule": "forced",
   "rule_words": "forced",
   "counters": ["witnesses", "routes"],
+  "claim_against": ["witnesses"],
   "world": {"form": "graph", "depth": 6, "width": 10, "arrivals": 2, "round_trips": 0.2, "back_steps": 0},
   "branching": [1, 2, 3, 5],
   "copy_rates": [0, 0.25, 0.5, 0.75],

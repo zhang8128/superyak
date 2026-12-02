@@ -73,9 +73,11 @@ def load_settings(prediction: str = "b") -> dict:
     rule, counters = settings["rule"], settings["counters"]
     names = isinstance(counters, list) and counters and all(map(_is_text, counters)) \
         and len(set(counters)) == len(counters)
-    if not (_is_text(rule) and _is_text(settings["rule_words"]) and names):
+    against = settings["claim_against"]
+    claim = isinstance(against, list) and against and all(name in counters for name in against) if names else False
+    if not (_is_text(rule) and _is_text(settings["rule_words"]) and names and claim):
         raise PortError(f"{prediction}: the rule and its words must be names, and the counters a list of distinct "
-                        "names")
+                        "names that holds every counter the claim is against")
     if rule in counters:
         raise PortError(f"{prediction}: the rule {rule} can't also be a comparison counter")
     return settings
@@ -235,11 +237,15 @@ def analyze(rows: Any, settings: dict) -> dict:
                              "counters": result["counters"], "verdict": result["verdict"]})
     copying = [cell for cell in report_cells if cell["copy_rate"] > 0]
     complete = [cell for cell in copying if not cell["incomplete"]]
+    against = settings["claim_against"]  # (b): both counters, as its verdict; forced: witnesses only (its Claim 1)
+
+    def claimed(cell: dict) -> bool:  # called only when every copying cell is complete, so has intervals
+        return all(cell["counters"][name]["ci95"][0] > 0 for name in against)
+
     return {"registered": settings["registered"], "cells": report_cells,
             "headline": {"holds": sum(cell["verdict"] == "holds" for cell in complete),
                          "complete_copying": len(complete), "copying": len(copying)},
-            "claims": {"holds_wherever_copying": len(complete) == len(copying)
-                       and all(cell["verdict"] == "holds" for cell in copying),
+            "claims": {"holds_wherever_copying": len(complete) == len(copying) and all(map(claimed, copying)),
                        "fails_in": [[cell["branching"], cell["copy_rate"]] for cell in report_cells
                                     if not cell["incomplete"] and cell["verdict"] == "fails"]}}
 
@@ -431,7 +437,9 @@ def format_report(report: dict, settings: dict) -> str:
     head, claims = report["headline"], report["claims"]
     lines.append(f"({prediction}) holds in {head['holds']} of the {head['complete_copying']} complete copying cells "
                  f"({head['copying']} planted).")
-    lines.append(f"Holds wherever copying is planted: {'yes' if claims['holds_wherever_copying'] else 'no'}.")
+    against = "" if settings["claim_against"] == settings["counters"] else \
+        ", against " + ", ".join(settings["claim_against"])
+    lines.append(f"Holds wherever copying is planted{against}: {'yes' if claims['holds_wherever_copying'] else 'no'}.")
     fails = "; ".join(f"branching {b} c {c}" for b, c in claims["fails_in"]) or "none"
     lines.append(f"Fails, after correction, in: {fails}.")
     return "\n".join(lines)

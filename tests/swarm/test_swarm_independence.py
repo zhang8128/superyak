@@ -83,6 +83,8 @@ def test_the_forced_settings_are_its_registered_grid():
         f"D_X = MAE(X) - MAE({FORCED['rule']})",
     ]:
         assert phrase in doc, phrase
+    assert f"All 12 copying cells' D_{FORCED['claim_against'][0]} intervals lie above 0 at 95%." in doc
+    assert FORCED["claim_against"] == ["witnesses"] and SETTINGS["claim_against"] == SETTINGS["counters"]
     assert boot == SETTINGS["bootstrap"]  # "The bootstrap is (b)'s exactly"
     assert boot["intervals"] == len(FORCED["counters"]) * count
     assert FORCED["registered"] == "763c9457" and FORCED["prediction"] == "forced"
@@ -113,6 +115,34 @@ def test_under_the_forced_settings_d_is_each_comparison_counters_error_less_forc
     walks_row = {**rows[0], "mae": {"walks": 0.0, "witnesses": 2.0, "routes": 1.0, "forced": 0.5}}
     with pytest.raises(ports.PortError, match="mae must be an object of witnesses, routes and forced"):
         ind.analyze([walks_row, *rows[1:]], FORCED)
+
+
+def test_forceds_claim_1_is_against_the_witness_rule_alone():
+    # Every cell: forced beats witnesses clearly (D 1.5). One copying cell: routes beats forced clearly (D -1).
+    rows = [{"branching": b, "copy_rate": c, "run": r, "excluded": None,
+             "mae": {"witnesses": 3.0 + r % 2, "routes": (0.5 if (b, c) == (3, 0.5) else 2.5) + r % 2,
+                     "forced": 1.5 + r % 2}}
+            for b, c in ind.cells(FORCED) for r in range(FORCED["runs"])]
+    report = ind.analyze(rows, {**FORCED, "bootstrap": {**FORCED["bootstrap"], "resamples": 200}})
+    assert report["headline"]["holds"] == 11  # the headline is against both counters, as registered
+    assert report["claims"]["holds_wherever_copying"] is True  # Claim 1 is against witnesses only
+    assert report["claims"]["fails_in"] == [[3, 0.5]]
+    text = ind.format_report(report, FORCED)
+    assert "Holds wherever copying is planted, against witnesses: yes." in text
+    as_b = ind.analyze(rows, {**FORCED, "claim_against": ["witnesses", "routes"],
+                              "bootstrap": {**FORCED["bootstrap"], "resamples": 200}})
+    assert as_b["claims"]["holds_wherever_copying"] is False  # the control: (b)'s shape of claim fails here
+
+
+def test_forceds_claim_1_fails_when_one_copying_cells_witnesses_interval_touches_zero():
+    rows = [{"branching": b, "copy_rate": c, "run": r, "excluded": None,
+             "mae": {"witnesses": (1.5 if (b, c) == (2, 0.25) else 3.0) + r % 2, "routes": 2.5 + r % 2,
+                     "forced": 1.5 + r % 2}}
+            for b, c in ind.cells(FORCED) for r in range(FORCED["runs"])]
+    report = ind.analyze(rows, {**FORCED, "bootstrap": {**FORCED["bootstrap"], "resamples": 200}})
+    touching = next(cell for cell in report["cells"] if (cell["branching"], cell["copy_rate"]) == (2, 0.25))
+    assert touching["counters"]["witnesses"]["ci95"] == [0.0, 0.0]  # D is 0 in every run there
+    assert report["claims"]["holds_wherever_copying"] is False
 
 
 def test_a_forced_runs_row_carries_the_rule_and_the_comparison_counters():
@@ -154,7 +184,7 @@ def test_settings_must_declare_the_name_they_are_filed_under(tmp_path, monkeypat
 
 
 def test_settings_whose_rule_is_also_a_comparison_counter_are_refused(tmp_path, monkeypatch):
-    bad = {**FORCED, "prediction": "bad", "counters": ["forced", "routes"]}
+    bad = {**FORCED, "prediction": "bad", "counters": ["forced", "routes"], "claim_against": ["routes"]}
     (tmp_path / "bad.json").write_text(json.dumps(bad), encoding="utf-8")
     monkeypatch.setattr(ind, "PREREGISTERED", tmp_path)
     with pytest.raises(ports.PortError, match="the rule forced can't also be a comparison counter"):
@@ -445,7 +475,8 @@ def test_a_forced_grid_runs_on_its_fresh_seeds_and_resumes_with_its_own_counters
     assert ind.run_grid(tiny, tmp_path / "grid") == rows and calls == []  # resumed: every row read back, none rerun
 
 
-MALFORMED = "the rule and its words must be names, and the counters a list of distinct names"
+MALFORMED = ("the rule and its words must be names, and the counters a list of distinct names that holds "
+             "every counter the claim is against")
 
 
 @pytest.mark.parametrize("change, message", [
@@ -455,6 +486,10 @@ MALFORMED = "the rule and its words must be names, and the counters a list of di
     ({"counters": []}, MALFORMED),
     ({"counters": ["routes", 3]}, MALFORMED),
     ({"counters": ["routes", "routes"]}, MALFORMED),
+    ({"claim_against": []}, MALFORMED),
+    ({"claim_against": "witnesses"}, MALFORMED),
+    ({"claim_against": ["walks"]}, MALFORMED),
+    ({"claim_against": {"witnesses": 1}}, MALFORMED),
 ])
 def test_settings_whose_rule_or_counters_are_malformed_are_refused(tmp_path, monkeypatch, change, message):
     (tmp_path / "bad.json").write_text(json.dumps({**FORCED, "prediction": "bad", **change}), encoding="utf-8")
