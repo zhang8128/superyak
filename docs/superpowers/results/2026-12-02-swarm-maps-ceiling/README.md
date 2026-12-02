@@ -1,0 +1,56 @@
+# Partial maps in agents' own frames: the ceiling, before any design
+
+2026-12-02, Serenity, on the Mac (bounded: about 30 s and 300 MB in all). This counts what can be determined, not how
+well, so no outcome is measured. The seeds (3000 to 3004, 3100 to 3102) were not used before.
+
+## Why this, and the model
+
+Andy's section 5: "if you ask one person to draw a world map it will be kinda shitty, but 100k gets you a pretty good
+world map". The glue design (`2026-12-02-swarm-glue-design.md`) found the sheaf's only door in the swarm is agents'
+accounts in their own terms. The carried `sheaf_core` has vector sheaves, gluing and holonomy, and the standard's
+`vector-frames-*` known answers. Its standard says it "does not say where maps come from". Here the maps come from
+partial maps that overlap.
+
+- **The world.** 400 stations uniform in the unit square. Each agent maps the stations within radius r of a random
+  centre, in its own similarity frame: true position = z p + w, with z and w complex, a random rotation, a scale
+  from 0.5 to 1.5, and an offset.
+- **The sheaf.** A station two maps share gives one linear constraint, z_a p_a + w_a = z_b p_b + w_b. So the frames
+  form a vector sheaf: R^4 per agent and R^2 per shared station. Its nearest global section is global least squares
+  over every constraint.
+- **The plain method.** A pair sharing 2 or more stations pins its relative frame. Pairwise alignment places the
+  clusters joined by such pairs. A pair sharing 3 or more stations can also check itself, since a distorted map
+  leaves a residual. A pair sharing exactly 2 fits any two maps exactly (4 equations, 4 unknowns), so it can't.
+
+## Placement (`placement.py`, `placement.txt`)
+
+The global method pins agent a to an anchor when, in the null space of the sheaf Laplacian, a's block is a function
+of the anchor's. Its gain over pairwise alignment is at most 2.8 agents of 150 (radius 0.09), and +1.0 of 50 at the
+same radius. It is 0 below the point where maps connect, and 0 or near 0 above it. Of the overlapping pairs, 14% to
+66% share exactly one station, but those links rarely add up to a frame that pairwise alignment misses.
+
+## Detection (`detection.py`, `detection.txt`)
+
+For each agent with 2 or more stations, its map is distorted (Gaussian, 0.05) and the rest kept exact. Two questions:
+- Does any partner sharing 3 or more stations show a residual (pairwise)?
+- Does the distortion remove the consistent frames (global: the Laplacian's nullity drops)?
+
+Hand-built controls come first, and each gives the wanted answer:
+- placement: C sharing 1 station with each of A and B is pinned globally only;
+- a triangle of 2-station overlaps: the distortion is seen globally, not pairwise;
+- a pair sharing 4 stations: seen by both.
+
+Over 3 seeds, a distortion was seen globally only for 1 of 150 agents (50 agents, radius 0.09) and 3 of 300 (100
+agents, 0.09), and never at radius 0.13. Pairwise checks saw none that the global method missed.
+
+## What it says (my judgement)
+
+- **In a world of random overlapping patches, the sheaf's structural ceiling is close to a tie by construction.**
+  Overlaps big enough to connect maps are mostly big enough to check pairwise. The twisted case, where every pair
+  fits and the loop doesn't, needs overlaps of exactly 2 around a loop, and here it is rare.
+- **What's left is accuracy.** Under noise, the nearest global section averages over loops, where chained pairwise
+  alignments accumulate error along the chain. But the nearest global section is global least squares. A gain there
+  is least squares' gain over chaining, and `sheaf_core` against a direct least-squares solver is the same answer by
+  construction: a tie to write down, with the kernel kept as a conformance check, as the cells kernel was.
+- **A world where landmarks are sparse could open it.** There, maps would share 2 landmarks with each neighbour by
+  design, the case the controls show only the global method sees. Whether that world is Andy's picture, or one built
+  to make the sheaf win, is the question to settle before any spec.
