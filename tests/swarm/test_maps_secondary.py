@@ -132,3 +132,82 @@ def test_a_long_reason_is_cut_as_a_row_s_is(monkeypatch):
     m = secondary.measure(9100, 50, 1e-3)
     assert m["A3"]["raised"] == ("PortError: " + "x" * 100_000)[:MAX_TEXT]
     assert len(m["sync_scale"]["raised"]) == MAX_TEXT
+
+
+# The sweep: every grid run's measures, each in a child of its own under the watchdog, after the grid. It is the
+# driver's loop (swarm.maps.drive.sweep), not a copy, so a measure that fails stops the sweep, never the grid.
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ENV = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def lines(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_the_sweep_writes_each_run_s_measures_from_a_child_of_its_own(tmp_path):
+    out = tmp_path / "secondary"
+    got = secondary.sweep(out, seeds=(9100,), agents=(50,), noises=(1e-3, 1e-2))
+    expected = [secondary.measure(9100, 50, 1e-3), secondary.measure(9100, 50, 1e-2)]
+    assert got == expected and lines(out / "measures.jsonl") == expected
+    assert [c["noise"] for c in lines(out / "costs.jsonl")] == [1e-3, 1e-2]
+    stamp = json.loads((out / "run.json").read_text())
+    assert stamp["measures"] == "swarm.maps.secondary" and stamp["threads"] == dict.fromkeys(drive.THREADS, "1")
+    assert not (out / "rows.jsonl").exists()
+
+
+def test_each_child_is_the_secondary_module_with_one_maths_thread(tmp_path, monkeypatch):
+    seen = []
+
+    def watched(argv, **kwargs):
+        seen.append((argv[1:4], os.environ.get("OPENBLAS_NUM_THREADS")))
+        Path(argv[argv.index("--out") + 1]).write_text(json.dumps(secondary.measure(9100, 50, 1e-3)))
+        return drive.watchdog.Watched(returncode=0, peak_bytes=1, killed=None, seconds=0.1, child_peak_bytes=1,
+                                      child_cpu_seconds=0.1)
+
+    monkeypatch.setattr(drive.watchdog, "run_watched", watched)
+    secondary.sweep(tmp_path / "secondary", seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert seen == [(["-m", "swarm.maps.secondary", "one"], "1")]
+
+
+def test_a_killed_measure_stops_the_sweep_and_names_the_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(drive.watchdog, "run_watched", lambda argv, **kwargs: drive.watchdog.Watched(
+        returncode=-9, peak_bytes=1, killed="memory", seconds=0.1, child_peak_bytes=1, child_cpu_seconds=0.1))
+    with pytest.raises(drive.Stopped, match="seed 9100, 50 agents, noise 0.001: killed by the watchdog for memory"):
+        secondary.sweep(tmp_path / "secondary", seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert (tmp_path / "secondary" / "measures.jsonl").read_text() == ""
+
+
+def test_the_sweep_refuses_uncommitted_code_on_the_registered_seeds(tmp_path, monkeypatch):
+    monkeypatch.setattr(drive, "code", lambda: {"commit": "abc", "dirty": True})
+    with pytest.raises(PortError, match="uncommitted"):
+        secondary.sweep(tmp_path / "secondary", seeds=(6000,), agents=(50,), noises=(1e-3,))
+    assert not (tmp_path / "secondary").exists()
+
+
+def test_the_sweep_defaults_to_the_registered_grid():
+    import inspect
+    from swarm.maps import analysis as an
+    defaults = {k: v.default for k, v in inspect.signature(secondary.sweep).parameters.items()}
+    assert (tuple(defaults["seeds"]), tuple(defaults["agents"]), tuple(defaults["noises"])) == (
+        tuple(an.SEEDS), tuple(an.AGENTS), tuple(an.NOISES))
+
+
+def test_the_command_line_one_and_sweep(tmp_path):
+    row = tmp_path / "m.json"
+    done = subprocess.run([sys.executable, "-m", "swarm.maps.secondary", "one", "9100", "50", "0.001", "--out",
+                           str(row)], env=ENV, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(row.read_text()) == secondary.measure(9100, 50, 1e-3)
+    out = tmp_path / "sweep"
+    done = subprocess.run([sys.executable, "-m", "swarm.maps.secondary", "sweep", "--out-dir", str(out), "--seeds",
+                           "9100-9100", "--agents", "50"], env=ENV, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    assert len(lines(out / "measures.jsonl")) == 3  # one seed, one agent count, the three registered noises
+    done = subprocess.run([sys.executable, "-m", "swarm.maps.secondary", "sweep", "--out-dir", str(out)], env=ENV,
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 1 and "already exists" in done.stderr
