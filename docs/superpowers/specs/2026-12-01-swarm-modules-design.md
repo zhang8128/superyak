@@ -148,8 +148,8 @@ through v2's room or the Stampede launcher, only if (a) or (b) gains with stand-
 
 1. `swarm/`: ports, the runner, the watchdog, the planted graph world with test 4's as control, the swarm, and the
    count module with its three plain counters (no kernel yet); conformance and the tiny CI case.
-2. The cells module over the kernel (round trips, as a conformance check) and the glue module over `sheaf_core.py` (landed through a train with
-   Tardis), each against the plain one; route and score; benchmarks.
+2. The cells module over the kernel (round trips, as a conformance check) and the glue module over
+   `sheaf_core.py` (landed through a train with Tardis), each against the plain one; route and score; benchmarks.
 3. The pre-registration, then (a), (b) and (c) with stand-ins.
 4. Model turns, if (a) or (b) gains.
 
