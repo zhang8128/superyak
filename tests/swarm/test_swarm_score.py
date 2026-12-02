@@ -260,3 +260,28 @@ def test_malformed_later_walks_are_refused_by_the_port():
     bad = [{"agent": 0, "stations": [], "costs": [], "arrived": None}]  # one walk for one group, so only the walk is bad
     with pytest.raises(ports.PortError, match="stations must be a non-empty list"):
         score.route_outcomes(bad, [group(0)])
+
+
+def test_a_copied_step_that_survives_loop_erasure_twice_over_is_refused_not_guessed():
+    # X -> Y taken, a back step to X, X -> Y again: one occurrence copied, which one survived is unknown from a set
+    walks = [walk(0, ["S", "X", "Y", "G"]), walk(1, ["S", "X", "Y", "X", "Y", "G"])]
+    labels = [label(0), label(1, "partial", 0, [("X", "Y")])]
+    with pytest.raises(ports.PortError, match="label 1: copied step X -> Y occurs 2 times in walk 1"):
+        score.planted_witnesses(walks, labels)
+
+
+def test_a_copied_step_repeated_only_inside_an_erased_round_trip_is_fine():
+    walks = [walk(0, ["S", "R", "S", "G"]), walk(1, ["S", "R", "S", "R", "S", "G"])]
+    labels = [label(0), label(1, "partial", 0, [("S", "R")])]
+    assert truth(walks, labels) == {("S", "G"): 2}  # S -> R is erased, so its occurrences never reach a count
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_the_registered_grids_worlds_never_meet_the_ambiguity(seed):
+    for branching in (1, 5):
+        table = world.graph_world(seed=100 + seed, depth=6, width=10, branching=branching, arrivals=2,
+                                  round_trips=0.2)  # world seeds outside the registered 0 to 19
+        kinds = {"own": 0.125, "ignores": 0.125, "whole": 0.375, "partial": 0.375}
+        walks, _exposure, labels = agents.run_swarm(table, {"agents": 100, "kinds": kinds, "shown": 3, "segment": 2},
+                                                    seed=2000 + seed)
+        assert score.planted_witnesses(walks, labels)  # refuses if any counted copied step is ambiguous

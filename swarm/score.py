@@ -13,6 +13,11 @@ source, while the step was copied, to the walk that took it on its own (arrived 
 counts a copied source that never arrived once). The truth is how many such finders there are; each counter's error
 is its count less the truth. The witness rule's two named errors show up here: a chance match after exposure counts
 low, and copying the record doesn't show counts high.
+
+A label lists copied steps as a set, without their places in the walk. So a copied step that a walk took more than once
+is refused when the truth follows it: which occurrence was copied is not recorded, and the truth would be a guess. In
+graph worlds without back steps it never happens (a station is revisited only through its own dead-end round trip,
+whose steps loop erasure always removes); with back steps it can, and the refusal says so rather than miscount.
 """
 from __future__ import annotations
 
@@ -41,12 +46,18 @@ def planted_witnesses(walks: list[dict], labels: list[dict]) -> list[dict]:
     for step in sorted(takers):
         arrived = [agent for agent in takers[step] if walks[agent]["arrived"] is not None]
         if arrived:
-            rows.append({"step": list(step), "truth": len({_finder(step, agent, labels, copied) for agent in arrived})})
+            rows.append({"step": list(step),
+                         "truth": len({_finder(step, agent, walks, labels, copied) for agent in arrived})})
     return rows
 
 
-def _finder(step: tuple[str, str], agent: int, labels: list[dict], copied: list[set]) -> int:
+def _finder(step: tuple[str, str], agent: int, walks: list[dict], labels: list[dict], copied: list[set]) -> int:
     while step in copied[agent]:  # sources are earlier agents (check_labels), so this ends
+        stations = walks[agent]["stations"]
+        taken = sum(pair == step for pair in zip(stations, stations[1:]))
+        if taken > 1:
+            raise PortError(f"label {agent}: copied step {step[0]} -> {step[1]} occurs {taken} times in walk {agent}; "
+                            "which one was copied is not recorded, so the truth would be a guess")
         agent = labels[agent]["source"]
     return agent
 
