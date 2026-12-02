@@ -208,3 +208,14 @@ CHANGES, kept whole in `2026-12-02-maps-glue-review.md` (`bddc2570`). Taken here
   against the dense solve at 150 agents and noise 1e-2 on development seeds.
 - **Optional 4 to 6:** reasons for the exclusion thresholds; Claim 4b named as an interaction; pair and constraint
   counts added to the secondary.
+
+## Amendment 1, before any run of the grid (2026-12-02)
+
+Committed after the module was built and before any run on seeds 6000 to 6019. No claim, prediction, grid, seed,
+exclusion or analysis changes.
+- **"`chain` equals `glue.py`'s chain exactly"** (in "The fits") means to floating-point rounding, not bit for bit.
+  The module builds each frame as a rotation times a scale, where `glue.py` multiplied the pairwise similarities
+  directly. A test holds the module's chain frames to `glue.py`'s, quoted, within 1e-12 relative.
+- **"Development reproduction"** reads the noisy rows, at noise 1e-4, 1e-3, 1e-2 and 3e-2, to the printed digits. At
+  noise 0 both errors are rounding, so the check there is that both are below 1e-11. It holds in all 20 noisy rows
+  and all 5 noise-0 rows.
