@@ -108,3 +108,36 @@ What it says (my judgement):
 - So "all overlaps at once" gains up to noise 1e-3 with the right gauge, and at 1e-2 neither linear global fit is
   safe. A fit whose residual can't shrink with scale is the next candidate, untested.
 - A design that adopts `eig` or any later fit must register on fresh seeds. These seeds now hold the fits' choice.
+
+## A fit that can't shrink: synchronization (`sync.py`, `sync.txt`)
+
+The seeds are development seeds 3300 to 3304, declared in the script before its first run. They choose among fits
+and are spent by it, so a registration draws from a range none of these scripts has used. The world, the chain's
+placed agents and the error are as in `shrink.py`. `sync` works in four steps:
+1. Each pair sharing 2 or more stations gives its relative frame by pairwise least squares.
+2. Rotations come from the top eigenvector of the connection Laplacian's matrix: a sheaf of complex lines on the pair
+   graph, with the pairwise rotations as its maps.
+3. Log scales are solved by least squares, so no scale can reach 0.
+4. Offsets are solved by least squares over every shared station, with the scales fixed.
+
+- **Control:** at noise 0, all four fits are below 5e-12.
+- **`sync` beats chaining in all 15 cells from noise 1e-4 to 1e-2:**
+  - at 1e-4: 1.1 to 5.8 times lower error;
+  - at 1e-3: 1.2 to 4.9 times;
+  - at 1e-2: 1.2 to 2.7 times.
+  At 3e-2 it beats chaining in 4 of 5 seeds.
+- **At noise 1e-2, `sync` has the lowest error of the four fits in all 5 seeds.** At that noise both linear global
+  fits lose to the chain in most seeds, as on the spent seeds.
+- **At low noise the linear fits are better.** At 1e-4, `lsq` or `eig` is best in all 5 seeds, at 3.6 to 64 times
+  below the chain. At 1e-3, `sync` is best in 2 seeds and `eig` in 3.
+- **At 3e-2 every fit's error is 0.20 to 0.38 on a unit square,** so no map is left to glue.
+- `sync`'s scale ratios at 1e-2 run from 0.62 to 1.27. It shrinks far less than `lsq` did, but its scales aren't
+  exact.
+
+What it says (my judgement):
+- This is the first fit in this work whose core is a sheaf object, the connection Laplacian, and that beats the plain
+  method where the linear fits failed. It holds on development seeds only.
+- Untested: whether the gain comes from step 2 (the sheaf) or step 3 (log scales). The design draft should register
+  an ablation that swaps each step for the chain's, on fresh seeds, before the sheaf is credited.
+- No one fit wins at every noise level. The draft should register the noise bands and let a tie or a loss in any band
+  be written down.
