@@ -9,6 +9,10 @@ The command starts in a session of its own. Each poll sums the resident memory o
 it on macOS and Linux alike), so a grandchild's memory counts. When the run ends, however it ends, the whole group is
 killed, so nothing it started outlives it.
 
+Two peaks come back. `peak_bytes` is the group's, polled, so a run shorter than a poll or two reads low.
+`child_peak_bytes` is the direct child's exact peak, from wait4's ru_maxrss when the child is reaped; it doesn't
+count a grandchild the child never waited for. Benchmarks of a single-process run quote the exact one.
+
 Known limits: a run can grow past the limit for up to one poll (plus a ps call) before the kill; a process that left
 the group (setsid) is not seen; and SIGKILL waits for a process stuck in an uninterruptible read.
 """
@@ -39,6 +43,18 @@ class Watched:
     peak_bytes: int
     killed: str | None  # None, "memory" or "time"
     seconds: float
+    child_peak_bytes: int  # exact, from wait4
+
+
+RU_MAXRSS_UNIT = 1 if sys.platform == "darwin" else 1024  # ru_maxrss counts bytes on macOS, kilobytes on Linux
+
+
+def _reap(pid: int, flags: int) -> tuple[int, int] | None:
+    """(return code, peak resident bytes) once `pid` has ended and is reaped; None while it runs (os.WNOHANG)."""
+    reaped, status, usage = os.wait4(pid, flags)
+    if reaped == 0:
+        return None
+    return os.waitstatus_to_exitcode(status), usage.ru_maxrss * RU_MAXRSS_UNIT
 
 
 def group_rss(pgid: int) -> int:
@@ -90,9 +106,9 @@ def run_watched(argv: list[str], *, limit_bytes: int = DEFAULT_LIMIT, poll: floa
 
     started = time.monotonic()
     child = subprocess.Popen(argv, start_new_session=True)
-    peak, killed = 0, None
+    peak, killed, ended = 0, None, None
     try:
-        while child.poll() is None:
+        while (ended := _reap(child.pid, os.WNOHANG)) is None:
             resident = group_rss(child.pid)
             peak = max(peak, resident)
             if resident > limit_bytes:
@@ -104,8 +120,12 @@ def run_watched(argv: list[str], *, limit_bytes: int = DEFAULT_LIMIT, poll: floa
             time.sleep(poll)
     finally:
         _kill_group(child.pid)  # always: whatever the run started dies with it
-        child.wait()
-    return Watched(child.returncode, peak, killed, time.monotonic() - started)
+        if ended is None:
+            ended = _reap(child.pid, 0)
+            assert ended is not None  # a blocking wait4 returns only once the child is reaped
+        # reaped here, so Popen must not wait on the pid again: by then it may be another child of this process
+        child.returncode = ended[0]
+    return Watched(ended[0], peak, killed, time.monotonic() - started, ended[1])
 
 
 def main(argv: list[str]) -> int:
@@ -125,9 +145,8 @@ def main(argv: list[str]) -> int:
     except OSError as error:
         print(f"swarm.watchdog: cannot run {command[0]}: {error}", file=sys.stderr)
         return 127
-    # polled, so a run shorter than a poll or two reads low; the child's true peak needs wait4's ru_maxrss
-    print(f"swarm.watchdog: polled peak resident memory {result.peak_bytes / MB:.0f} MB, {result.seconds:.1f} s",
-          file=sys.stderr)
+    print(f"swarm.watchdog: resident memory: the command's exact peak {result.child_peak_bytes / MB:.0f} MB; "
+          f"its group's polled peak {result.peak_bytes / MB:.0f} MB; {result.seconds:.1f} s", file=sys.stderr)
     if result.killed == "memory":
         print(f"swarm.watchdog: killed: resident memory over {args.limit_mb} MB", file=sys.stderr)
         return 137

@@ -187,3 +187,45 @@ def test_the_command_line_says_when_it_killed_a_run_for_time():
 def test_the_command_line_maps_a_child_killed_by_a_signal_to_128_plus_the_signal():
     done = cli("--", PYTHON, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGTERM)")
     assert done.returncode == 128 + 15
+
+
+# --- the child's exact peak, from wait4 (ru_maxrss: bytes on macOS, kilobytes on Linux) -----------------------------
+
+QUICK = "import time\nblock = b'\\x01' * (60 * 1024 * 1024)\ntime.sleep(0.01)\n"
+
+
+def test_a_run_too_short_to_poll_still_gets_its_exact_peak():
+    result = watchdog.run_watched([PYTHON, "-c", QUICK], limit_bytes=500 * MB, poll=1.0)
+    assert result.killed is None and result.returncode == 0
+    assert 60 * MB <= result.child_peak_bytes <= 400 * MB  # both ends: a wrong unit is 1024 times off either way
+
+
+def test_a_killed_run_still_gets_its_exact_peak():
+    result = watchdog.run_watched(grow(60, 20), limit_bytes=150 * MB, poll=0.05)
+    assert result.killed == "memory"
+    assert 150 * MB < result.child_peak_bytes < 700 * MB
+
+
+def test_the_exact_peak_is_at_least_the_polled_one_for_a_single_process():
+    result = watchdog.run_watched(grow(5, 0.6), limit_bytes=500 * MB, poll=0.05)
+    assert result.child_peak_bytes >= result.peak_bytes > 0
+
+
+def test_the_command_line_reports_the_exact_peak():
+    done = cli("--", PYTHON, "-c", QUICK)
+    assert done.returncode == 0
+    line = next(line for line in done.stderr.splitlines() if "exact" in line)
+    assert int(line.split("exact peak ")[1].split(" MB")[0]) >= 60
+
+
+def test_the_popen_object_learns_the_return_code_so_it_never_waits_on_the_pid_again(monkeypatch):
+    made = []
+    real = subprocess.Popen
+
+    def capture(*args, **kwargs):
+        made.append(real(*args, **kwargs))
+        return made[-1]
+
+    monkeypatch.setattr(watchdog.subprocess, "Popen", capture)
+    result = watchdog.run_watched([PYTHON, "-c", "import sys; sys.exit(4)"], limit_bytes=500 * MB, poll=0.05)
+    assert result.returncode == 4 and made[0].returncode == 4
