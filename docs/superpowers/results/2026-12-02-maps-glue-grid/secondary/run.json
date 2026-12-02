@@ -1,0 +1,51 @@
+{
+ "registered": "2026-12-02-maps-glue-preregistration.md",
+ "seeds": [
+  6000,
+  6001,
+  6002,
+  6003,
+  6004,
+  6005,
+  6006,
+  6007,
+  6008,
+  6009,
+  6010,
+  6011,
+  6012,
+  6013,
+  6014,
+  6015,
+  6016,
+  6017,
+  6018,
+  6019
+ ],
+ "agents": [
+  50,
+  150,
+  450
+ ],
+ "noises": [
+  0.0001,
+  0.001,
+  0.01
+ ],
+ "limit_mb": 2048,
+ "timeout": null,
+ "threads": {
+  "OPENBLAS_NUM_THREADS": "1",
+  "OMP_NUM_THREADS": "1",
+  "MKL_NUM_THREADS": "1",
+  "VECLIB_MAXIMUM_THREADS": "1"
+ },
+ "versions": {
+  "python": "3.14.8",
+  "numpy": "2.4.3",
+  "scipy": "1.17.1"
+ },
+ "measures": "swarm.maps.secondary",
+ "commit": "81bd1c497a50474e92835c97f6a2baca91e7afee",
+ "dirty": false
+}
