@@ -99,11 +99,13 @@ def memory(*, seed: int = MEMORY_SEED, agents: int = MEMORY_AGENTS, noise: float
     """One run under the watchdog: it holds if the run completes, with its row, under the limit."""
     with tempfile.TemporaryDirectory(prefix="maps-memory-") as scratch:
         row = Path(scratch) / "row.json"
-        result = watchdog.run_watched(
-            [sys.executable, "-m", "swarm.maps.drive", "one", str(seed), str(agents), repr(noise), "--out", str(row)],
-            limit_bytes=limit_mb * watchdog.MB, output=Path(scratch) / "run.log")
+        with drive.one_thread():  # as the grid runs it
+            result = watchdog.run_watched(
+                [sys.executable, "-m", "swarm.maps.drive", "one", str(seed), str(agents), repr(noise), "--out",
+                 str(row)], limit_bytes=limit_mb * watchdog.MB, output=Path(scratch) / "run.log")
         wrote = row.exists()
-    return {"seed": seed, "agents": agents, "noise": noise, "limit_mb": limit_mb, "machine": platform.machine(),
+    return {"seed": seed, "agents": agents, "noise": noise, "limit_mb": limit_mb, "threads": dict(drive.THREADS),
+            "machine": platform.machine(),
             "system": platform.system(), "returncode": result.returncode, "killed": result.killed,
             "seconds": result.seconds, "peak_bytes": result.child_peak_bytes, "cpu_seconds": result.child_cpu_seconds,
             "holds": result.killed is None and result.returncode == 0 and wrote}

@@ -122,7 +122,7 @@ def test_the_grid_stamps_its_settings_and_the_code_it_ran(tmp_path):
     drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,), limit_mb=900, timeout=600.0)
     assert json.loads((out / "run.json").read_text()) == {
         "registered": "2026-12-02-maps-glue-preregistration.md", "seeds": [9100], "agents": [50], "noises": [1e-3],
-        "limit_mb": 900, "timeout": 600.0, **stamp.code(ROOT / "swarm")}
+        "limit_mb": 900, "timeout": 600.0, "threads": dict.fromkeys(drive.THREADS, "1"), **stamp.code(ROOT / "swarm")}
 
 
 def test_uncommitted_code_is_refused_on_the_registered_seeds_before_any_run(tmp_path, monkeypatch):
@@ -265,3 +265,54 @@ def test_a_run_that_exits_0_with_no_row_stops_the_grid_and_names_the_run(tmp_pat
     with pytest.raises(drive.Stopped, match="seed 9100, 50 agents, noise 0.001: exited 0 with no row"):
         drive.grid(out, seeds=(9100,), agents=(50,), noises=(1e-3,))
     assert (out / "rows.jsonl").read_text() == "" and (out / "stopped.log").exists()
+
+
+# One maths thread per run. On a busy Pi, OpenBLAS's default threads (one per core) spun against the other load: a
+# 450-agent run took 19.5 to 27.7 s, and 3.8 to 3.9 s with one thread. The thread count also moves the last digits of
+# the errors (rounding order), so it is part of what a row depends on, and the stamp records it.
+def test_each_run_s_child_starts_with_one_maths_thread(tmp_path, monkeypatch):
+    seen = []
+
+    def watched(argv, **kwargs):
+        seen.append({name: os.environ.get(name) for name in drive.THREADS})
+        Path(argv[argv.index("--out") + 1]).write_text(json.dumps(drive.run(9100, 50, 1e-3)))
+        return drive.watchdog.Watched(returncode=0, peak_bytes=1, killed=None, seconds=0.1, child_peak_bytes=1,
+                                      child_cpu_seconds=0.1)
+
+    monkeypatch.setattr(drive.watchdog, "run_watched", watched)
+    drive.grid(tmp_path / "grid", seeds=(9100,), agents=(50,), noises=(1e-4, 1e-3))
+    assert seen == [dict.fromkeys(drive.THREADS, "1")] * 2
+    assert set(drive.THREADS) >= {"OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS",
+                                  "VECLIB_MAXIMUM_THREADS"}
+
+
+def test_the_grid_puts_this_process_s_environment_back_after_a_stop(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "7")
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+    monkeypatch.setattr(drive.watchdog, "run_watched", lambda argv, **kwargs: drive.watchdog.Watched(
+        returncode=0, peak_bytes=1, killed="memory", seconds=0.1, child_peak_bytes=1, child_cpu_seconds=0.1))
+    with pytest.raises(drive.Stopped):
+        drive.grid(tmp_path / "grid", seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert os.environ["OPENBLAS_NUM_THREADS"] == "7" and "OMP_NUM_THREADS" not in os.environ
+
+
+def test_the_stamp_records_the_thread_setting(tmp_path, monkeypatch):
+    monkeypatch.setattr(drive.watchdog, "run_watched", lambda argv, **kwargs: drive.watchdog.Watched(
+        returncode=1, peak_bytes=1, killed=None, seconds=0.1, child_peak_bytes=1, child_cpu_seconds=0.1))
+    with pytest.raises(drive.Stopped):
+        drive.grid(tmp_path / "grid", seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert json.loads((tmp_path / "grid" / "run.json").read_text())["threads"] == dict.fromkeys(drive.THREADS, "1")
+
+
+def test_the_environment_is_put_back_when_the_watchdog_itself_raises(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "7")
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+
+    def broken(argv, **kwargs):  # a fault inside the block, as a launcher that can't start would raise
+        assert os.environ["OPENBLAS_NUM_THREADS"] == "1"
+        raise drive.watchdog.Fault("the launcher did not report")
+
+    monkeypatch.setattr(drive.watchdog, "run_watched", broken)
+    with pytest.raises(drive.watchdog.Fault):
+        drive.grid(tmp_path / "grid", seeds=(9100,), agents=(50,), noises=(1e-3,))
+    assert os.environ["OPENBLAS_NUM_THREADS"] == "7" and "OMP_NUM_THREADS" not in os.environ

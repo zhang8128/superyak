@@ -21,8 +21,17 @@ Exit 0. Every check holds (report.txt; checks.json):
 Sparse against dense and the development reproduction were recorded before (e108aa14; test_maps_fits.py) and are not
 rerun here. The swarm suite in the same clone: 1272 passed on the Pi.
 
-**A cost seen, cause not checked:** 450-agent runs at noise 0 took 3.4 to 25.8 s depending on the seed (6001: 25.8 s
-wall, 65.9 s CPU; 6002 and 6005 about 12 s; the rest 3.4 to 7.4 s). CPU time tracks wall time, so it is work in the
-run, not waiting on the Pi's other load (load average 3.88 just after). Which stage takes the time is not measured.
-The grid's time is therefore not the 5 minutes estimated from noise 1e-2 at seed 3300 alone: up to about 15 minutes
-if its 450-agent runs vary like these (my estimate, not measured).
+**A cost seen, and its cause (corrected the same evening):** 450-agent runs at noise 0 took 3.4 to 25.8 s depending
+on the seed (6001: 25.8 s wall, 65.9 s CPU; 6002 and 6005 about 12 s; the rest 3.4 to 7.4 s). This README first said
+that CPU time tracking wall time showed the time was work in the run, not waiting on the Pi's other load. That was
+wrong: OpenBLAS's threads spin while they wait, so they spend CPU time when they are only contending. Measured after
+(on the Pi's 4 cores, load average 3.25, with other jobs at 85.7% and 46.8% CPU): seed 6001 at 450 agents, noise 0,
+took 27.7, 21.5 and 19.5 s with the default threads and 3.8 and 3.9 s with OPENBLAS_NUM_THREADS=1; on the Mac every
+stage of seeds 6000, 6001 and 6002 takes the same time (about 0.6 s in all). On the Pi the slow stage was the sheaf
+rotations (a dense eigh): 3.5 and 4.0 s alone, against 0.05 s on the Mac, and the fits that call it took up to 14.4
+s. So the seed was not the cause; the load at the time was.
+
+The thread count also moves the errors' last digits (seed 6001, sync: 1.4360e-15 with the default threads, 1.4418e-15
+with one), so from the next commit each run's child gets one maths thread and the stamp records it. These checks ran
+with the default threads. Their verdicts stand: the worst zero-noise error, 8.4e-14, is four orders under the bound,
+where the thread count moves digits near 1e-16 (my judgement, from that one comparison).

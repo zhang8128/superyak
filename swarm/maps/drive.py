@@ -27,12 +27,14 @@ The secondary reports (A3, sync's scale ratios, pair and constraint counts per r
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import math
+import os
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 from swarm import watchdog
 from swarm.stamp import code
@@ -44,6 +46,12 @@ from swarm.ports import MAX_TEXT, PortError, show
 
 SMALL = 50  # the world whose anchor and placed agents every agent count uses
 REGISTERED = "2026-12-02-maps-glue-preregistration.md"
+# Each run's child gets one maths thread. On the busy Pi, OpenBLAS's default (a thread per core) spun against other
+# load: a 450-agent run took 19.5 to 27.7 s, and 3.8 to 3.9 s with one thread. The count also moves the errors' last
+# digits (rounding order), so a row depends on it and the stamp records it. Read by the libraries when they load, so
+# it is set in the child's environment, before numpy starts.
+THREADS = {name: "1" for name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS",
+                                  "VECLIB_MAXIMUM_THREADS")}
 
 
 class Stopped(RuntimeError):
@@ -78,6 +86,22 @@ def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
     return row
 
 
+@contextlib.contextmanager
+def one_thread() -> Iterator[None]:
+    """THREADS in this process's environment while the block runs, so a child started in it inherits them; the
+    environment is put back as it was, even on an exception. The watchdog passes on the environment it gets."""
+    before = {name: os.environ.get(name) for name in THREADS}
+    os.environ.update(THREADS)
+    try:
+        yield
+    finally:
+        for name, value in before.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
 def _where(seed: int, agents: int, noise: float) -> str:
     return f"seed {show(seed)}, {show(agents)} agents, noise {show(noise)}"
 
@@ -93,7 +117,7 @@ def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[
     if out.exists():
         raise PortError(f"{out} already exists; a grid starts in a new folder and never writes into an old one")
     stamp = {"registered": REGISTERED, "seeds": list(seeds), "agents": list(agents), "noises": list(noises),
-             "limit_mb": limit_mb, "timeout": timeout, **code()}
+             "limit_mb": limit_mb, "timeout": timeout, "threads": dict(THREADS), **code()}
     spent = sorted(set(seeds) & set(SEEDS))
     if stamp["dirty"] and spent:
         raise PortError(f"the swarm package has uncommitted changes (or no commit: {stamp['commit']}); the registered "
@@ -107,9 +131,10 @@ def grid(out_dir: str | Path, *, seeds: Iterable[int] = SEEDS, agents: Iterable[
         for number, (seed, n, noise) in enumerate(runs):
             where, row_file = _where(seed, n, noise), Path(scratch) / f"row-{number}.json"  # never a stale one
             log = Path(scratch) / f"run-{number}.log"
-            result = watchdog.run_watched(
-                [sys.executable, "-m", "swarm.maps.drive", "one", str(seed), str(n), repr(noise), "--out",
-                 str(row_file)], limit_bytes=limit_mb * watchdog.MB, timeout=timeout, output=log)
+            with one_thread():
+                result = watchdog.run_watched(
+                    [sys.executable, "-m", "swarm.maps.drive", "one", str(seed), str(n), repr(noise), "--out",
+                     str(row_file)], limit_bytes=limit_mb * watchdog.MB, timeout=timeout, output=log)
             costs.write(json.dumps({"seed": seed, "agents": n, "noise": noise, "returncode": result.returncode,
                                     "killed": result.killed, "seconds": result.seconds,
                                     "peak_bytes": result.child_peak_bytes,

@@ -178,3 +178,17 @@ def test_memory_fails_when_the_watchdog_reports_a_kill_even_with_a_row_and_exit_
 
     monkeypatch.setattr(checks.watchdog, "run_watched", watched)
     assert checks.memory(seed=9100, agents=50, noise=1e-3)["holds"] is False
+
+
+def test_the_memory_check_runs_with_the_grid_s_one_maths_thread(monkeypatch):
+    seen = []
+
+    def watched(argv, **kwargs):
+        seen.append({name: os.environ.get(name) for name in checks.drive.THREADS})
+        Path(argv[argv.index("--out") + 1]).write_text("{}")
+        return checks.watchdog.Watched(returncode=0, peak_bytes=1, killed=None, seconds=0.1, child_peak_bytes=1,
+                                       child_cpu_seconds=0.1)
+
+    monkeypatch.setattr(checks.watchdog, "run_watched", watched)
+    verdict = checks.memory(seed=9100, agents=50, noise=1e-3)
+    assert seen == [dict.fromkeys(checks.drive.THREADS, "1")] and verdict["threads"] == seen[0]
