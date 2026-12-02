@@ -47,7 +47,7 @@ from swarm.stamp import code
 from swarm.maps import fits
 from swarm.maps import stages as st
 from swarm.maps.analysis import AGENTS, FITS, KEYS, NOISES, SEEDS
-from swarm.maps.world import nested
+from swarm.maps.world import World, nested
 from swarm.ports import MAX_TEXT, PortError, show
 
 SMALL = 50  # the world whose anchor and placed agents every agent count uses
@@ -64,8 +64,9 @@ class Stopped(RuntimeError):
     """A run of the grid ended with no row: killed by the watchdog, or failed outside every fit."""
 
 
-def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
-    """One run's row: {"seed", "agents", "noise", "evaluated", "errors", "raised"}."""
+def setup(seed: int, agents: int, noise: float) -> tuple[World, st.Graph, list[int]]:
+    """A run's world, its placed agents' graph from the 50-agent world's anchor, and the evaluated agents (the ones the
+    chain places in the 50-agent world); shared by run() and swarm.maps.secondary."""
     if not isinstance(agents, int) or isinstance(agents, bool) or agents < SMALL:
         raise PortError(f"agents must be a whole number of at least {SMALL}, the world the evaluated agents come from;"
                         f" got {show(agents)}")
@@ -77,6 +78,12 @@ def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
     lost = sorted(set(evaluated) - set(g.agents))
     if lost:  # the pre-registration says this can't happen; if it does, it is no fit's failure
         raise PortError(f"evaluated agents {lost[:10]} are not placed in the {agents}-agent world")
+    return world, g, evaluated
+
+
+def run(seed: int, agents: int, noise: float) -> dict[str, Any]:
+    """One run's row: {"seed", "agents", "noise", "evaluated", "errors", "raised"}."""
+    world, g, evaluated = setup(seed, agents, noise)
     errors: dict[str, float] | None = {}
     raised = None
     for name in FITS:
