@@ -43,13 +43,13 @@ import json
 import math
 import random
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 from swarm import score
 from swarm.ports import PortError, _is_text, _is_whole, read_jsonl, show
+from swarm.stamp import code as _code  # shared with swarm.maps.drive
 from swarm.watchdog import MB, run_watched
 
 PREREGISTERED = Path(__file__).resolve().parent / "preregistered"
@@ -266,21 +266,6 @@ def row_from_summary(settings: dict, cell: tuple[int, float], number: int, summa
 
 def _excluded(cell: tuple[int, float], number: int, reason: str) -> dict:
     return {"branching": cell[0], "copy_rate": cell[1], "run": number, "excluded": reason[:MAX_REASON], "mae": None}
-
-
-def _code(here: Path | None = None) -> dict:
-    """The commit a folder (the swarm package) is at, and whether it has uncommitted changes; "unknown" outside git."""
-    here = here or Path(__file__).resolve().parent
-    try:
-        head = subprocess.run(["git", "-C", str(here), "rev-parse", "HEAD"], capture_output=True, text=True,
-                              timeout=30)
-        status = subprocess.run(["git", "-C", str(here), "status", "--porcelain", "--", "."], capture_output=True,
-                                text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return {"commit": "unknown", "dirty": True}
-    if head.returncode != 0 or status.returncode != 0:
-        return {"commit": "unknown", "dirty": True}
-    return {"commit": head.stdout.strip(), "dirty": bool(status.stdout.strip())}
 
 
 def _run_name(cell: tuple[int, float], number: int) -> str:

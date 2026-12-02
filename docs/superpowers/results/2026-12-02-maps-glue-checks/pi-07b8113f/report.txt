@@ -1,0 +1,7 @@
+zero noise: HOLDS
+nesting: HOLDS
+memory: HOLDS
+  450 agents, noise 0.01, seed 3300 on Linux aarch64: peak 104.4 MB against 2048 MB, 3.8 s
+recorded, sparse against dense: docs/superpowers/results/2026-12-02-maps-glue-checks/sparse_dense.txt: HOLDS (e108aa14)
+recorded, development reproduction: tests/swarm/test_maps_fits.py::test_the_module_reproduces_the_development_errors_to_the_printed_digits
+all: HOLDS

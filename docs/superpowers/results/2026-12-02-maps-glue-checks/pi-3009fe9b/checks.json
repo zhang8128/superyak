@@ -1,0 +1,50 @@
+{
+ "zero_noise": {
+  "bound": 1e-09,
+  "runs": 60,
+  "worst": 8.401607706533129e-14,
+  "failures": [],
+  "holds": true
+ },
+ "nesting": {
+  "seeds": 20,
+  "agents": [
+   150,
+   450
+  ],
+  "noises": [
+   0.0,
+   0.0001,
+   0.001,
+   0.01
+  ],
+  "failures": [],
+  "control_differs": true,
+  "holds": true
+ },
+ "memory": {
+  "seed": 3300,
+  "agents": 450,
+  "noise": 0.01,
+  "limit_mb": 2048,
+  "threads": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "VECLIB_MAXIMUM_THREADS": "1"
+  },
+  "machine": "aarch64",
+  "system": "Linux",
+  "returncode": 0,
+  "killed": null,
+  "seconds": 2.9596088328398764,
+  "peak_bytes": 104349696,
+  "cpu_seconds": 2.9329769999999997,
+  "holds": true
+ },
+ "recorded": {
+  "sparse against dense": "docs/superpowers/results/2026-12-02-maps-glue-checks/sparse_dense.txt: HOLDS (e108aa14)",
+  "development reproduction": "tests/swarm/test_maps_fits.py::test_the_module_reproduces_the_development_errors_to_the_printed_digits"
+ },
+ "holds": true
+}
