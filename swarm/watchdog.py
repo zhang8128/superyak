@@ -21,7 +21,9 @@ until this process holds its pid, and if the launcher dies or goes silent, the c
 raises Fault, never a clean exit.
 
 Known limits: a run can grow past the limit for up to one poll (plus a ps call) before the kill; a process that left
-the group (setsid) is not seen; and SIGKILL waits for a process stuck in an uninterruptible read.
+the group (setsid) is not seen; and SIGKILL waits for a process stuck in an uninterruptible read. A SIGKILL to the
+watchdog itself leaves the command running with no limit. "Goes silent" is caught at startup and after a kill; a
+launcher stopped mid-run (SIGSTOP) with no timeout is waited for.
 """
 from __future__ import annotations
 
@@ -210,7 +212,9 @@ def _watch(argv: list[str], limit_bytes: int, poll: float, timeout: float | None
     report_r, report_w = os.pipe()
     go_r, go_w = os.pipe()
     try:
-        launcher = subprocess.Popen([sys.executable, "-I", "-S", str(LAUNCHER), str(report_w), str(go_r), "--", *argv],
+        lc_ctype = "=" + os.environ["LC_CTYPE"] if "LC_CTYPE" in os.environ else "-"  # restored before the exec
+        launcher = subprocess.Popen([sys.executable, "-I", "-S", str(LAUNCHER), str(report_w), str(go_r), lc_ctype,
+                                     "--", *argv],
                                     start_new_session=True, stdout=sink, stderr=sink, pass_fds=(report_w, go_r))
     except BaseException:
         for fd in (report_r, report_w, go_r, go_w):

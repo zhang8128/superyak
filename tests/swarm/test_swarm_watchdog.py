@@ -262,7 +262,7 @@ def test_the_exact_cpu_time_counts_system_time_too():
     assert result.child_cpu_seconds >= 0.35  # user time alone is well short of this for a loop of system calls
 
 
-# --- the launcher (Rio Grande's item 2, 301b02f6, and his list, 166815a8) -------------------------------------------
+# --- the launcher (Rio Grande's item 2, 301b02f6, and its list, 166815a8) ---------------------------------------
 # On Linux a child started straight from a process reported that process's peak as its own: 316 MB for a child that
 # does nothing, under a 300 MB parent. Through a small launcher it reads its own: 13.3 MB
 # (docs/superpowers/results/2026-12-02-child-peak-floor).
@@ -289,7 +289,8 @@ def launch(argv):
     Returns the launcher, its report as text lines, and the go pipe's write end."""
     report_r, report_w = os.pipe()
     go_r, go_w = os.pipe()
-    launcher = subprocess.Popen([PYTHON, "-I", "-S", str(watchdog.LAUNCHER), str(report_w), str(go_r), "--", *argv],
+    launcher = subprocess.Popen([PYTHON, "-I", "-S", str(watchdog.LAUNCHER), str(report_w), str(go_r), "-", "--",
+                                 *argv],
                                 pass_fds=(report_w, go_r), start_new_session=True)
     os.close(report_w)
     os.close(go_r)
@@ -573,3 +574,50 @@ def test_a_first_line_that_names_the_real_pid_under_another_word_is_a_fault_and_
         watchdog.run_watched([PYTHON, "-c", f"open({str(marker)!r}, 'w')"], limit_bytes=500 * MB, poll=0.05)
     time.sleep(0.3)
     assert not marker.exists()
+
+
+# --- Rio Grande's read of c99580b0 (90592bbd) --------------------------------------------------------------------
+
+@pytest.mark.parametrize("script, default", [
+    ("yes | head -n 1 >/dev/null; echo ${PIPESTATUS[0]} > {mark}", "141"),  # yes dies of SIGPIPE: 128 + 13
+    # head dies of SIGXFSZ: 128 + 25
+    ("ulimit -f 1; head -c 100000 /dev/zero > {out} 2>/dev/null; echo $? > {mark}", "153"),
+], ids=["SIGPIPE", "SIGXFSZ"])
+def test_the_command_starts_with_python_s_ignored_signals_back_at_their_defaults(script, default, tmp_path):
+    # Python ignores SIGPIPE and SIGXFSZ at startup and exec keeps an ignored signal ignored; Popen's restore_signals
+    # used to reset them. Ignored, `yes` exits 1 on "Broken pipe" and `head` 1 on "File too large".
+    mark = tmp_path / "status"
+    command = ["/bin/bash", "-c", script.replace("{mark}", str(mark)).replace("{out}", str(tmp_path / "big"))]
+    result = watchdog.run_watched(command, limit_bytes=500 * MB, poll=0.05)
+    assert result.returncode == 0 and mark.read_text().strip() == default
+
+
+def test_the_command_line_returns_125_when_the_watchdog_faults(tmp_path, monkeypatch, capsys):
+    broken = tmp_path / "broken_launcher.py"
+    broken.write_text("raise SystemExit(0)\n")
+    monkeypatch.setattr(watchdog, "LAUNCHER", broken)
+    assert watchdog.main(["--", PYTHON, "-c", "pass"]) == 125
+    assert "swarm.watchdog: fault:" in capsys.readouterr().err
+
+
+def test_the_command_sees_the_locale_variable_it_was_given_not_the_launchers_coerced_one(tmp_path, monkeypatch):
+    # The launcher runs with -I, which ignores PYTHONCOERCECLOCALE, so in a C locale its Python sets LC_CTYPE for
+    # itself, and exec would hand that on.
+    for name in ("LC_ALL", "LANG"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LC_CTYPE", "C")
+    monkeypatch.setenv("PYTHONCOERCECLOCALE", "0")
+    out = tmp_path / "lc"
+    code = f"import os; open({str(out)!r}, 'w').write(os.environ.get('LC_CTYPE', '(unset)'))"
+    result = watchdog.run_watched([PYTHON, "-c", code], limit_bytes=500 * MB, poll=0.05)
+    assert result.returncode == 0 and out.read_text() == "C"
+
+
+def test_a_command_given_no_locale_variable_gets_none(tmp_path, monkeypatch):
+    for name in ("LC_ALL", "LANG", "LC_CTYPE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PYTHONCOERCECLOCALE", "0")
+    out = tmp_path / "lc"
+    code = f"import os; open({str(out)!r}, 'w').write(os.environ.get('LC_CTYPE', '(unset)'))"
+    result = watchdog.run_watched([PYTHON, "-c", code], limit_bytes=500 * MB, poll=0.05)
+    assert result.returncode == 0 and out.read_text() == "(unset)"
