@@ -19,7 +19,8 @@ from swarm.maps import stages as st
 from swarm.ports import PortError
 
 K, M, SMALL = 20, 4, 50  # the pairs runs' cap and draw; the world the evaluated agents come from
-ARMS = {"D": lambda: st._anchored_solve, "C": lambda: solve.CG(), "C0": lambda: solve.CG(jacobi=False)}
+ARMS = {"D": lambda: st._anchored_solve, "C": lambda: solve.CG(jacobi=True),
+        "C0": lambda: solve.CG(jacobi=False)}
 
 
 def main(seed: int, agents: int, noise: float, arm: str) -> dict:

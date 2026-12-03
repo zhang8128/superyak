@@ -94,10 +94,23 @@ def test_the_preconditioner_acts_where_the_weights_spread():
     w = 10.0 ** rng.uniform(0, 4, m)
     vals = list(np.concatenate([w, w, -w, -w]))
     rhs = right_side(9327, n, "real")
-    with_j, without = solve.CG(), solve.CG(jacobi=False)
+    with_j, without = solve.CG(jacobi=True), solve.CG(jacobi=False)
     with_j(n, 0, rows, cols, vals, rhs)
     without(n, 0, rows, cols, vals, rhs)
     assert with_j.calls[0][0] < without.calls[0][0]
+
+
+def test_the_default_runs_without_the_preconditioner_as_the_confirm_decided():
+    """The solve confirm's rule: Jacobi keeps its place as the default only by a fit at least 15% faster than C0's at
+    100,000 on the Pi. It was 10.8% (docs/superpowers/results/2026-12-03-maps-solve/README.md), so the default is
+    off."""
+    n = 400
+    rows, cols, vals = laplacian(9334, n, 400, True)
+    rhs = right_side(9334, n, "real")
+    plain, off = solve.CG(), solve.CG(jacobi=False)
+    plain(n, 0, rows, cols, vals, rhs)
+    off(n, 0, rows, cols, vals, rhs)
+    assert plain.jacobi is False and plain.calls[0][0] == off.calls[0][0]
 
 
 def test_it_refuses_when_it_does_not_converge():

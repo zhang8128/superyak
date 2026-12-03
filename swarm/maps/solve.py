@@ -24,11 +24,12 @@ class CG:
     Its answer holds ||L x - rhs|| <= rtol ||rhs|| over the agents other than the anchor, computed from L after the run:
     CG's own stopping test reads a recurrence, so it runs to rtol / 10 to leave room. A run that doesn't converge
     in maxiter iterations (default 10 per unknown), an answer over its tolerance, and a right-hand side that isn't
-    finite are refused with PortError. Each answer appends (iterations, relative residual) to `calls`. jacobi=False
-    runs it without the preconditioner, so a measurement can say what the preconditioner buys.
+    finite are refused with PortError. Each answer appends (iterations, relative residual) to `calls`. jacobi=True
+    adds the diagonal (Jacobi) preconditioner. It is off by default: the solve confirm gave it its place only for a fit
+    at least 15% faster at 100,000 agents on the Pi, and it was 10.8% (docs/superpowers/results/2026-12-03-maps-solve).
     """
 
-    def __init__(self, rtol: float = 1e-10, maxiter: int | None = None, jacobi: bool = True) -> None:
+    def __init__(self, rtol: float = 1e-10, maxiter: int | None = None, jacobi: bool = False) -> None:
         if not (type(rtol) is float and 0.0 < rtol < 1.0):  # nan fails the comparison
             raise PortError(f"CG's rtol must be a float above 0 and below 1, not {show(rtol)}")
         if maxiter is not None and not (type(maxiter) is int and maxiter >= 1):  # type(True) is bool, not int
