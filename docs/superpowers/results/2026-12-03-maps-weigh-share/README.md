@@ -104,3 +104,34 @@ is 1.72 points under the bar and inside the band, so runs 2 and 3 run (`share_al
 three decides. The stubs took: both kept 1,995,494 pairs, more than V's 1,990,102, as a stub that ties every
 candidate does. The three shares are close to each other (weighing 0.28, similarities 0.33, the rest 0.39), so
 whichever side of the bar the medians fall, the next cost is not one part alone.
+
+### Runs 2 and 3
+
+The same copy, `again`, announced in all hands (716c0a5e): queued 18:36:34 UTC behind one test run of Rio Grande's,
+inside the lock from 18:36:40, exit 0 at 19:15:59, `locked` true in every row. 10 more rows in `share_pi.jsonl`,
+copied with matching sha256. The Pi's load each minute is in `share_pi-again-load.log`: the Pi's one log for both
+runs held run 1's 22 samples first, identical to `share_pi-load.log`, and these are the 40 after them (one-minute
+load 1.32 to 2.74, mean 2.21). Each run's faster build of two, in seconds, and its shares:
+
+| run | V | W | WS | weighing | similarities | the rest |
+|---|---|---|---|---|---|---|
+| 1 | 261.655 | 187.661 | 101.006 | 0.2828 | 0.3312 | 0.3860 |
+| 2 | 257.601 | 185.233 | 99.815 | 0.2809 | 0.3316 | 0.3875 |
+| 3 | 258.140 | 184.502 | 99.863 | 0.2853 | 0.3279 | 0.3869 |
+| **median** | | | | **0.2828** | 0.3312 | **0.3869** |
+
+Every V row built P's Graph (1,990,102 pairs) and every stub row kept 1,995,494. The largest peak in all three runs
+was 2,151.7 MB; nothing was killed. `score_share.py` on all 15 rows prints the same six HELD lines as for run 1 (its
+predictions read run 1), then, in its words:
+
+    DECISION 7: the weighing's share 0.2828 by the median of runs 1 to 3 (each alone: run 1 0.2828, run 2 0.2809,
+    run 3 0.2853) is under 0.3: the weighing no longer needs a port, written down; the next cost is the rest, 0.3869
+    of V's build
+
+**So the weighing stays in Python, and the next cost is the rest.** Every run is under the bar, by 1.47 to 1.91
+points, and in every run the rest is the largest part, 5.5 to 5.9 points over the similarities. Each share's median
+is taken on its own, so the three medians add to 1.0009, not 1. The rest is what graph_capped does besides weighing
+and similarities: drawing each agent's candidates, finding the stations they share, keeping the k heaviest, and
+placing the agents. The stubs keep 0.27% more pairs than V, so the rest's share is overstated and the weighing's
+understated by about that much (the ceiling's judgement above, not measured here); the weighing would need 1.72 more
+points to reach the bar.

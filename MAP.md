@@ -25,7 +25,12 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   solve, run without Jacobi as `swarm/maps/scale.py` runs it, the fit took 48.07 s of a 669.0 s run at 100,000; where
   the direct solve ran too, up to 12,150 agents, the two fits agreed within 2.34e-10
   ([results](docs/superpowers/results/2026-12-03-maps-solve/README.md)). The graph is now 0.909 of the run, so it is
-  the next cost.
+  the next cost. Weighing each agent's candidates at once builds the same graph at 100,000 in 0.4244 of the plain
+  method's time on the Pi (258.060 s of 608.125, medians of three runs;
+  [results](docs/superpowers/results/2026-12-03-maps-weigh-confirm/README.md)), and the weighing is then 0.2828 of
+  the build, under the 0.3 bar for a port, so it stays in Python. The next cost is the rest of the build, 0.3869:
+  drawing candidates, their shared stations, the cap and placement
+  ([results](docs/superpowers/results/2026-12-03-maps-weigh-share/README.md)).
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
   on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
