@@ -76,6 +76,12 @@ agent to keep 20, and 17,839,535 calls of `_finite_number`. Whether 0.677 holds 
    decided by the direct measure registered in docs/superpowers/results/2026-12-03-maps-weigh-direct before any of
    its rows: `_weighed_at_once`'s time over V's build, at 100,000 on the Pi, the median of three runs against the
    same 0.3; under it, the next cost is the largest other step.
+
+   **Decided 2026-12-03, at 22:03:30 UTC when the third run exited (results/2026-12-03-maps-weigh-direct):** the
+   direct share is 0.26395 by the median of three runs, under 0.3, so the weighing stays in Python, and the next cost
+   is the pairs' similarities, 0.3519 of V's build by its median. The amendment's reasoning held for W's loop (0.0273
+   of V) but not for the whole: 1 - W / V read the weighing higher than its direct time, not lower, by 4.6 points
+   with the loop taken out; the cause is untested.
 8. **What keeps a place,** by the build's seconds at 100,000 on the Pi, the same graph in every run (decision 5):
    - A replaces P's path in graph_capped if its build is at least 10% faster than P's.
    - V replaces A if its build is at least 15% faster than A's (or than P's, if A didn't keep its place).

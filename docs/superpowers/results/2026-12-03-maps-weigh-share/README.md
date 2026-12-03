@@ -131,10 +131,11 @@ predictions read run 1), then, in its words:
 **By decision 7's rule, the weighing stays in Python and the next cost is the rest; a bias found after the run
 (below) leaves that unsettled.** Every run is under the bar, by 1.47 to 1.91 points, and in every run the rest is the
 largest part, 5.5 to 5.9 points over the similarities. Each share's median is taken on its own, so the three medians
-add to 1.0009, not 1. The rest is what graph_capped does besides weighing and similarities: drawing each agent's
-candidates, finding the stations they share, keeping the k heaviest, and placing the agents. The stubs keep 0.27%
-more pairs than V, so the rest's share is overstated and the weighing's understated by about that much (the ceiling's
-judgement above, not measured here); the weighing would need 1.72 more points to reach the bar.
+add to 1.0008, not 1 (1.0009 from the 4-place figures; Rio Grande, c83490d9). The rest is what graph_capped does
+besides weighing and similarities: drawing each agent's candidates, finding the stations they share, keeping the k
+heaviest, and placing the agents. The stubs keep 0.27% more pairs than V, so the rest's share is overstated and the
+weighing's understated by about that much (the ceiling's judgement above, not measured here); the weighing would need
+1.72 more points to reach the bar.
 
 ## Found after the run: the stubs' measure reads the weighing low
 

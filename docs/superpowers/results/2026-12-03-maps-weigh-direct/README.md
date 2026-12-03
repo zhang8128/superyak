@@ -93,6 +93,54 @@ hands first and after Rio Grande's train has had the lock, with the Pi's load lo
 Each run is two whole builds and the copy, about 260 s each on the Pi by the confirm's V: about 13 to 14 minutes a
 run with the world, about 42 minutes for three.
 
-## Results
+## Results (the Pi, 3 December 2026, 21:21:11 to 22:03:30 UTC)
 
-Not yet run.
+**By the registered rule, the weighing stays in Python, and the next cost is the pairs' similarities, 0.3519 of V's
+build by its median.** `score_direct.py` printed, on the rows as copied from the Pi (sha256 075db179... on both
+machines):
+
+    DIRECT SHARE: the weighing's direct share 0.26395 by the median of runs 1 to 3 (each alone: run 1 0.26395,
+    run 2 0.26366, run 3 0.26495) is under 0.3: the weighing stays in Python, written down; the next cost is the
+    largest other step, assemble_similarity, 0.3519 of V's build by its median
+
+| Run | V (s) | Direct share | W's loop | Stub way's estimate | Similarities | Peak (MB) | Load at start |
+|---|---|---|---|---|---|---|---|
+| 1 | 260.413 | 0.26395 | 0.0273 | 0.2366 | 0.3552 | 2,007.4 | 1.56 |
+| 2 | 261.266 | 0.26366 | 0.0273 | 0.2363 | 0.3501 | 2,025.1 | 2.22 |
+| 3 | 260.286 | 0.26495 | 0.0271 | 0.2378 | 0.3519 | 2,025.2 | 2.41 |
+| **Median** | 260.413 | **0.26395** | 0.0273 | 0.2366 | **0.3519** | | |
+
+**7 of the 9 predictions held.** Every control held in every run (1): the two whole builds agreed, the copy built the
+same Graph, it was P's by the confirm's hash, and each run was inside the lock and finished. The steps and W's loop
+accounted for 0.9942 to 0.9944 of the copy's time (2). V was 0.86% to 1.24% slower than the confirm's (3). W's loop
+was 0.0271 to 0.0273 of V (5). The similarities were the largest other step in every run (6), the largest peak was
+2,025.2 MB (7), and V handed no agent back to A (9). **Predictions 4 and 8 failed:** the direct share's median,
+0.26395, is under the 0.29 to 0.34 I predicted, and the stub way's estimate, 0.2366, is under 0.27 to 0.31. Each run
+took about 846 s. The Pi's one-minute load, logged 43 times from 21:21:11 (`direct_pi-load.log`), averaged 2.18, with
+a highest of 2.81; nothing else took the lock.
+
+By their medians the steps' shares of V add to 1.0128, not 1, because the copy that timed them took 1.044 to 1.051 of
+V's time (its timers and W's loop). After the similarities and the weighing come the draw (0.1603), gathering each
+candidate's shared stations (0.1213) and the kept pairs' shared stations (0.0378); every other step is under 0.03.
+
+## What the failed predictions say: I expected the bias in the wrong direction
+
+I registered this measure expecting the direct share to read higher than decision 7's 0.2828, because W pays a loop
+per weighed candidate that V never pays. The loop is real, 0.0273 of V's build (prediction 5 held). But the direct
+share came out lower, not higher: the weighing's own time less W's loop is 0.2366 of V, where decision 7's 1 - W / V
+read 0.2828. So V's build is slower than W's by 4.6 points of V more than the weighing call and W's loop account for.
+It isn't the pairs: W kept 1,995,494 to V's 1,990,102, which would make W slower, not faster. The cause is untested.
+My guess, not measured: V's weighing allocates arrays and tuples for every agent, and their allocation and collection
+is paid inside the other steps' timers, where a timer around the weighing can't see it and 1 - W / V does. Both
+measures put the weighing under 0.3, 0.2828 and 0.26395, so the decision doesn't depend on which reads it right.
+
+## Next
+
+By the rule, the next cost is the pairs' similarities. graph_capped fits each kept pair with np.linalg.lstsq, one
+call per pair, 1,990,102 calls here. An exploratory run on the Mac (one run, 4,050 agents, seed 9813, not registered)
+put the registered fit at 0.364 of V's build there. `stages.pair_similarity_closed`, kept already by a measured gain
+in st.graph (results/2026-12-02-maps-stage-profile), took 1/1.91 of its time a call. All the kept pairs at once in
+numpy, by the closed form's formula, took 1/4.55 of it, reusing the shared stations the assembly already finds for
+`shared` (1/2.96 when it finds them itself), and agreed with lstsq to 2.7e-14 relative. A spec for the pair fit at
+once follows, with its predictions before its runs. Its check can't be P's graph hash, since the fits differ in the
+last bits, so it compares the frames within a tolerance, as the closed form's own test does (1e-12).
