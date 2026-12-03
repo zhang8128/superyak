@@ -123,3 +123,26 @@ def test_a_graph_whose_every_u_is_a_sequence_is_refused(name, u):
         quietly(lambda: U_STAGES[name](triangle(WRONG_TYPES[u])))
     for honest in (1 + 0j, 1, True, np.float32(1)):  # control: every u 1, of any type Python counts as a number
         assert np.allclose(quietly(lambda: U_STAGES[name](triangle(honest))), 1), honest
+
+
+def chain(u):
+    """3 agents in a line, every pair and both tree edges carrying u. Each u alone is a fine ratio, but they
+    compound: the tree's scale at agent 2 is |u|^2, and the log scales' least squares puts it at |u|^(4/3)."""
+    pairs = ((0, 1, u, 0j), (1, 2, u, 0j), (0, 2, u, 0j))
+    return st.Graph(maps=({},) * 3, agents=(0, 1, 2), anchor=0, pairs=pairs, tree=pairs[:2], shared=())
+
+
+@pytest.mark.parametrize("u", [1e300, 1e-300])  # e^(+-921) and beyond: past float's e^709 and its smallest e^-745
+@pytest.mark.parametrize("name", sorted(fits.SCALES))
+def test_scales_that_leave_floating_point_range_are_refused(name, u):
+    with pytest.raises(PortError, match="floating point range"):  # not inf, and not a scale of 0 without a word
+        quietly(lambda: fits.SCALES[name](chain(u + 0j)))
+    assert np.all(np.isfinite(quietly(lambda: fits.SCALES[name](chain(1e100 + 0j)))))  # control: e^307 still fits
+
+
+@pytest.mark.parametrize("p", [1e308 + 1e308j, -1e308])  # finite alone; agent 0's two pairs sum past float's range
+@pytest.mark.parametrize("name", READ_SHARED)
+def test_offsets_whose_sums_overflow_are_refused(name, p):
+    with pytest.raises(PortError, match="overflow"):
+        quietly(lambda: OFFSETS[name](with_position(p), np.ones(5, dtype=complex)))
+    assert np.all(np.isfinite(quietly(lambda: OFFSETS[name](with_position(1e300), np.ones(5, dtype=complex)))))
