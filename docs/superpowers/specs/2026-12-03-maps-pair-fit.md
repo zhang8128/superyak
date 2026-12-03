@@ -1,8 +1,9 @@
 # The capped graph's pair fits: the kept pairs fitted at once
 
-Draft 1, 2026-12-03 (UTC), by Serenity, on `serenity/maps-pair-fit` (from `serenity/maps-weigh-direct` at 1cf31316,
-one docs commit on main 78239284). For a fresh reviewer, which approves in Andy's place (station law, section 3);
-Andy can veto it.
+Draft 2, 2026-12-03 (UTC), by Serenity, on `serenity/maps-pair-fit` (from `serenity/maps-weigh-direct` at 1cf31316,
+one docs commit on main 78239284). A fresh reviewer read draft 1 (8d34bf80) and approved it with two required changes
+and three suggestions, all taken here; see "Review". It approves in Andy's place (station law, section 3), and Andy
+can veto it.
 
 ## Why
 
@@ -46,34 +47,55 @@ The tree's 12,149 lstsq calls, which `_place` makes, were 0.0182 of the build. B
    the kept pairs). C, `st.pair_similarity_closed` per pair at both call sites, by passing it as `similarity`: no new
    code. B, C's tree, and the kept pairs fitted at once by C's formula (decision 3). Each arm adds one change to the
    one before it, so each bar measures one change.
-2. **B is a parameter.** graph_capped takes `fitting`, "each" (the default: `similarity` called once per kept pair,
-   as today) or "at_once". Anything else is refused with PortError (the hostile-input pass: wrong types, empty, a
-   lone surrogate). "at_once" requires `similarity` to be `st.pair_similarity_closed` and refuses any other with
-   PortError naming both: the at-once formula is the closed form's, so with another similarity it would quietly fit
-   something other than what the caller passed. Never module state a runner sets, as `weighing` isn't.
+2. **B is a parameter.** graph_capped takes `fitting`, appended after `weighing` as its last parameter (no existing
+   call passes more than six positional arguments, so none can reach it by position): "each", the default, with
+   `similarity` called once per kept pair as today, or "at_once". Anything else is refused with PortError (the
+   hostile-input pass: wrong types, empty, a lone surrogate). "at_once" requires `similarity` to be
+   `st.pair_similarity_closed` and refuses any other with PortError naming both: the at-once formula is the closed
+   form's, so with another similarity it would quietly fit something other than what the caller passed. Never module
+   state a runner sets, as `weighing` isn't.
 3. **B's fit.** graph_capped lists the kept pairs in today's order (`sorted(kept)`, placed ones only) with their
    stations from `_shared`, then fits them in chunks of CHUNK = 65,536 pairs, in that order. For each chunk it
    gathers the near positions (`maps[a]`) and the far ones (`maps[b]`) with `itemgetter` into `np.fromiter`, then
-   computes each side's mean, sxx, u and v with `np.add.reduceat`, each position minus its own pair's mean, as C
-   does, never the shortcut sum |p|^2 - |sum p|^2 / n. `pairs` and `shared` come out as today's, in today's order.
-4. **B's refusals are C's.** The arithmetic runs under `np.errstate(all="ignore")`. A chunk where any u or v isn't
-   finite, or any u is 0, is fitted again by C one pair at a time, in order: C refuses the first pair that fixes no
-   frame, with C's PortError and message, and a pair B only computed badly gets C's value. So B's values are its own
-   arithmetic's or C's, and a refusal is C's, for the first pair in C's order. My reasoning, for the review: every
-   way C refuses (sxx of 0, an overflow C's `**` raises, u of 0, a value that isn't finite) leaves B's u at 0, inf
-   or NaN, since numpy's overflow gives inf where Python raises, and sxx of 0 or inf makes u NaN, inf or 0. Non-numbers
-   never get here: `_checked_maps` has refused them.
-5. **Memory.** One chunk's arrays at a time: about 1M station entries, under 100 MB at 96 bytes an entry (the near
-   and far positions, their deviations and two temporaries, complex128). At 100,000 the kept pairs hold about 29.6M
-   entries if the mean stays 14.87, so the whole set at once would be about 2.8 GB beside the build's 2 GB: chunks
-   are not optional. u and v for every pair go into `pairs` as Python complex numbers, as today's do.
+   computes each side's mean, the far spread sxx, the near spread snn, the sum num = sum conj(f - mean f)(n - mean
+   n), u = num / sxx and v with `np.add.reduceat`, each position minus its own pair's mean, as C does, never the
+   shortcut sum |p|^2 - |sum p|^2 / n. `pairs` and `shared` come out as today's, in today's order.
+4. **B decides alone only where it can't disagree with C; everywhere else C decides** (the fresh reviewer's required
+   change 1, and arm V's design). C refuses a pair when its own sums give sxx of exactly 0, raise an overflow, or
+   give u of exactly 0, or a u or v that isn't finite. Those are exact tests, and B's sums add in another order: the
+   reviewer constructed pairs whose far positions all coincide, where C's sxx is exactly 0 and B's is a rounding's
+   worth over it, so B's u came out finite and non-zero. Reproduced: in 2,000 seeded trials C refused 380 such pairs,
+   and B's u was finite and non-zero for 54 of them. So B tests margins, not exact values. Under
+   `np.errstate(all="ignore")`, a chunk is fitted again by C one pair at a time, in order, if any pair in it has sxx
+   or snn outside V's [SPREAD_LOW, SPREAD_HIGH] = [1e-300, 1e300], or not over FIT_SHARE = 1e-12 of its side's sum of
+   |p|^2; or |num| not over NUM_SHARE = 1e-10 of sqrt(sxx snn) (near and far deviations nearly orthogonal, where C's
+   num could be exactly 0); or |u| or |v| outside [SPREAD_LOW, SPREAD_HIGH] (so u can't underflow to 0 or overflow
+   where C's doesn't). Why those margins, by my reasoning: with n stations and e the unit roundoff (1.1e-16), each
+   method's sums carry a rounding of about n e of their size, 3.3e-14 at 300 stations; the mean's rounding enters a
+   spread and num only at second order, about (n e)^2 = 1.1e-27 of the sums of |p|^2 at 300 stations (V's note on its
+   band); over a spread share of 1e-12 that is about 1.1e-15 of sqrt(sxx snn). So a margin of 1e-10 is thousands of
+   times wider than any place where C and B could disagree about a zero. FIT_SHARE is B's own, tighter than V's
+   1e-24: over V's, the second-order term could reach 1e-3 of sqrt(sxx snn) at 300 stations. Where a pair passes
+   every one of these tests, C's sums differ from B's by a relative rounding far under 1, so C's are neither 0 nor
+   out of range either, and C would refuse nothing B keeps. A fallback chunk is C's work exactly: C refuses the first
+   pair that fixes no frame, with C's PortError and message, and otherwise its values are C's. So B's values are its
+   own arithmetic's or C's, and a refusal is C's, for the first pair in C's order, since every chunk before the one
+   that refuses either passed every test or was fitted by C. A real pair is nowhere near a margin: at 12,150 the
+   smallest far spread was 1.4e-5 of its sum of |p|^2, and u is a rotation and scale near 1. The argument is mine;
+   the band probe (build step 2) measures it.
+5. **Memory.** One chunk's arrays at a time: about 1M station entries. Counting the arrays alive at once (the near
+   and far positions, their repeated means, their deviations, the conjugate product, and the float magnitudes and
+   squares), I estimate about 150 MB a chunk; unmeasured, and the development run reports the peak. At 100,000 the
+   kept pairs hold about 29.6M entries if the mean stays 14.87, so the whole set at once would be several GB beside
+   the build's 2 GB: chunks are not optional. u and v for every pair go into `pairs` as Python complex numbers, as
+   today's do.
 6. **The pass condition.** An arm's Graph has L's agents, anchor and `shared` exactly, and L's pairs and tree with
    the same (a, b) in the same order; each u and v agrees with L's by the closed form's own tests' rule, |x - x_L| <=
    1e-12 max(1, |x_L|) (`close` in tests/swarm/test_maps_fast_pairs.py). Bit-equality can't be the check: B equals C
    bit for bit on 1.7% of the pairs. Every row reports the worst u and v difference. At the development sizes it also
-   runs the fit, `scale.frames`, on each arm's Graph and reports the largest difference of its two arrays from L's:
-   that is what a changed last bit does downstream. An arm outside the tolerance fails at that size, and the reason
-   is written down.
+   runs the fit, `scale.frames`, on each arm's Graph and reports, for its z and its w, the largest |x - x_L| / max(1,
+   |x_L|) against L's: what a changed last bit does downstream. An arm outside the tolerance fails at that size, and
+   the reason is written down.
 7. **Far from the origin:** the tests and the development run include maps shifted by 1e6 and by 1e9 in each agent's
    own frame, where cancellation in a mean or a spread would show (the weighing spec's decision 6).
 8. **What keeps a place,** by scale.graph's build seconds (graph_capped at k = 20, m = 4, weighing V) at 100,000 on
@@ -109,8 +131,8 @@ direction I can't measure first isn't one of them (the direct measure's lesson).
   cores. The bars are relative within a run, so a smaller gain is a tie, written down, not a wrong decision.
 - **More stations per pair at 100,000.** The mean rose from 13.6 at 1,350 to 14.87 at 12,150; the gather grows with
   it, and so does each chunk's memory. The confirm reports the mean and the peak.
-- **A fallback chunk** costs C's time for 65,536 pairs. None would have fallen back at 12,150 (no non-finite value,
-  no u of 0); the runs count fallback chunks.
+- **A fallback chunk** costs C's time for 65,536 pairs. At 12,150 no pair came near a margin (the smallest far
+  spread was 1.4e-5 of its sum of |p|^2); the runs count fallback chunks.
 - **The fit downstream changes in its last bits.** Decision 6 reports how much; the registered runs never see it
   (decision 9).
 
@@ -118,16 +140,25 @@ direction I can't measure first isn't one of them (the direct measure's lesson).
 
 1. `tests/swarm/test_maps_pair_fit.py`, first failing: for worlds at 150 and 450 agents and their shifted copies,
    graph_capped with `similarity=st.pair_similarity_closed, fitting="at_once"` returns a Graph meeting decision 6
-   against L's and against C's; with `fitting="each"` it returns L's and C's Graphs exactly, as today. Named cases:
-   a pair sharing exactly 2 stations (`np.add.reduceat`'s smallest group); a constructed pair whose u is exactly 0
-   (far [0, 1, 2] and near [0, 1, 0] at three shared stations), refused by B with C's PortError and message; the
-   first refusal in order wins when a later chunk holds one too; a chunk boundary, by calling B's fitting function
-   with a chunk of 3 (an argument, not a module constant a test overwrites).
-2. `fitting` refused unless "each" or "at_once", and "at_once" refused with any similarity but the closed form, by
+   against L's and against C's; with `fitting="each"` it returns L's and C's Graphs exactly, as today. Named cases,
+   each on B's fitting function directly with a chunk size as an argument (never a module constant a test
+   overwrites): a pair sharing exactly 2 stations (`np.add.reduceat`'s smallest group); a constructed pair whose u is
+   exactly 0 (far [0, 1, 2], near [0, 1, 0]); the reviewer's case, a pair whose far positions coincide where C's sxx
+   is exactly 0 and B's arithmetic alone gives a finite non-zero u, found by a seeded search with a control that the
+   search finds one, refused by B with C's PortError and message; one pair at each margin of decision 4, just inside
+   it (B decides) and just outside (C decides); and across chunks (reviewer's required change 2), with a chunk of 3,
+   a pair that only a margin catches in the first chunk and a refused pair in the third: the first chunk's pair is
+   the one refused.
+2. **The band probe, measured and committed before B is called done** (as Rio Grande's 261e9f83 measured V's band):
+   seeded pairs of 2 to 300 stations built at and around every margin of decision 4 (coinciding far positions,
+   coinciding near ones, nearly orthogonal deviations, maps shifted by 1e6 and 1e9, magnitudes near 1e150), each
+   fitted by C one at a time and by B. It counts pairs where one refuses and the other doesn't, which must be 0, and
+   reports the worst difference where both fit, which must meet decision 6's rule.
+3. `fitting` refused unless "each" or "at_once", and "at_once" refused with any similarity but the closed form, by
    the hostile-input pass. Then B, to green. `scale.graph` changes only after the confirm.
-3. Mutants of every guard B adds (the non-finite test, the u of 0 test, the chunk loop's bounds, the similarity
-   check, the `fitting` check), each in its own process after a control run.
-4. The development run's README, predictions and runner committed before its run; then the run; then the confirm's.
+4. Mutants of every guard B adds (each margin of decision 4, the chunk loop's bounds, the similarity check, the
+   `fitting` check), each in its own process after a control run.
+5. The development run's README, predictions and runner committed before its run; then the run; then the confirm's.
 
 ## Out of scope
 
@@ -137,4 +168,33 @@ direction I can't measure first isn't one of them (the direct measure's lesson).
 
 ## Review
 
-Pending: a fresh reviewer reads this draft with the code and results it names.
+A fresh reviewer (a Claude agent that took no part in writing it, started by Serenity on the Mac, read-only) read
+draft 1, 8d34bf80, with the code and results it names, and returned APPROVE WITH REQUIRED CHANGES. What it checked,
+in its words: every number against its source, recomputing C at 215.5 s and 0.828 of L, B at 172.8 s, 0.802 of C and
+0.664 of L, and the memory figures; that every `graph_capped` call in the results scripts and tests uses keywords or
+stops at `similarity`, so `ceiling_build.py` is safe under decision 9; `tests/swarm/test_maps_fast_pairs.py` and
+`test_maps_partners.py` passed, 88. Unverified by it: the chunked code, not yet written (it simulated decision 3's
+arithmetic instead), and decision 8's "needed them".
+
+Required, and taken:
+
+1. Decision 4's claim was false in a reachable case: pairs whose far positions coincide, where C's sequential sum
+   gives sxx of exactly 0 and refuses, and B's `reduceat` gives a rounding's worth over 0 and a finite, non-zero u
+   that its exact tests let through. It also found the weighing can keep such a pair (its spread adds in a third
+   order). Serenity reproduced it (54 of 2,000 seeded trials). Decision 4 now tests margins, after arm V, with B's
+   own reasoning and a band probe (build step 2) that measures it; the named test is build step 1's.
+
+2. The first refusal in order held only if no earlier chunk let one through; a test now puts a margin-caught pair in
+   the first chunk and a refused one in the third (build step 1).
+
+Suggested, and taken:
+
+1. Say where `fitting` goes: after `weighing`, last (decision 2).
+2. The memory per chunk was optimistic; now about 150 MB by a count of the arrays alive at once, unmeasured, with the
+   development run reporting the peak (decision 5).
+3. Say how `scale.frames`' difference is measured: |x - x_L| / max(1, |x_L|), for z and w (decision 6).
+
+Serenity's own correction, while taking change 1: draft 2's first wording reused V's spread share, 1e-24, with a
+numerator margin of 1e-6. Worked again, the mean's rounding enters num at about (n e)^2, 1.1e-27 of the sums at 300
+stations, which over a share of 1e-24 could reach 1e-3 of sqrt(sxx snn). B now has its own share, 1e-12, and a
+numerator margin of 1e-10. The reviewer is asked to read the change before the spec is called approved.
