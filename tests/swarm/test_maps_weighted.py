@@ -222,9 +222,27 @@ def test_sync_w_is_an_added_fit_whose_frames_are_its_own_stages_and_the_register
     from swarm.maps import drive, fits
     assert "sync_w" not in fits.FITS and "sync_w" not in fits.SECONDARY
     assert fits.composes("sync_w") is True
-    _, g, _ = drive.setup(9401, 50, 1e-3)
+    _, g, _ = drive.setup(9401, 450, 1e-3)  # the confirm run's size; at 50 agents this seed is refused (below)
     z, w = quietly(lambda: fits.frames(g, "sync_w"))
     assert np.array_equal(z, st.rotations_sheaf_w(g) * st.scales_log_w(g))
     assert np.array_equal(w, st.offsets_global(g, z))
     with pytest.raises(PortError, match=r"added, \['sync_w'\]"):  # a wrong name is told every table's fits
         fits.frames(g, "sync_x")
+
+
+def test_where_the_weights_localize_the_sheaf_s_top_eigenvector_sync_w_refuses_and_sync_does_not():
+    """Found in step 6, written down. Without noise the top eigenvector's modulus is the Perron vector of the weight
+    matrix (measured: equal to 6e-16), and weights spread over four orders of magnitude pile it onto the strongest
+    pairs. At seed 9401, 50 agents, its smallest entry is 3e-14, under the vanish guard's 1e-12, so the fit is
+    refused; sync, every weight 1, is not. On seeds 9400-9404: refused 2 of 5 at 50 agents at each noise 1e-4, 1e-3
+    and 1e-2, none at 150 or 450 (smallest entries 2e-10 and 2e-8, against 7e-5 and 6e-4 unweighted)."""
+    from swarm.maps import drive, fits
+    _, g, _ = drive.setup(9401, 50, 1e-3)
+    with pytest.raises(PortError, match="vanishes at an agent"):
+        quietly(lambda: fits.frames(g, "sync_w"))
+    assert np.all(np.isfinite(quietly(lambda: fits.frames(g, "sync")[0])))  # control: the unweighted fit is fine
+    w = st.pair_weights(g)
+    W = np.zeros((len(g.agents),) * 2)
+    for k, (a, b, *_) in enumerate(g.pairs):
+        W[a, b] = W[b, a] = w[k]
+    assert np.abs(np.linalg.eigh(W)[1][:, -1]).min() < 1e-12  # the Perron vector itself nearly vanishes there
