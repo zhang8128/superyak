@@ -121,6 +121,20 @@ def test_a_fitting_that_is_not_each_or_at_once_is_refused(fitting):
         pa.graph_capped(maps, fits.anchor(maps), K, M, 9830, st.pair_similarity_closed, "V", fitting)
 
 
+class EqualToEverything:
+    def __eq__(self, other):
+        return True
+
+    __hash__ = object.__hash__
+
+
+def test_a_fitting_that_claims_to_equal_each_is_refused():
+    """Not a string, so refused, though it says it equals "each" and so is "in" FITTINGS (mutant m01)."""
+    maps = world.nested(9830, 150, 1e-3).maps
+    with pytest.raises(PortError, match="fitting"):
+        pa.graph_capped(maps, fits.anchor(maps), K, M, 9830, st.pair_similarity_closed, "V", EqualToEverything())
+
+
 @pytest.mark.parametrize("similarity", [st.pair_similarity, lambda near, far: (1 + 0j, 0j)], ids=["lstsq", "stub"])
 def test_at_once_with_any_similarity_but_the_closed_form_is_refused(similarity):
     maps = world.nested(9830, 150, 1e-3).maps
@@ -141,6 +155,16 @@ def c_fit(near, far):
 
 def test_no_pairs_fit_to_nothing():
     assert pa._fitted_at_once([{}, {}], [], [], 3) == ([], 0)
+
+
+@pytest.mark.parametrize("n", [0, 1])
+def test_a_pair_sharing_fewer_than_two_stations_is_refused_with_c_s_message(n):
+    """graph_capped never sends one, but _fitted_at_once refuses it as C does, not by a TypeError (mutant m08)."""
+    near, far = [1 + 1j, 2 - 1j][:n], [3 + 0j, 1j][:n]
+    with pytest.raises(PortError, match=NO_FRAME):
+        c_fit(near, far)
+    with pytest.raises(PortError, match=NO_FRAME):
+        pa._fitted_at_once(*one_pair(near, far), 4)
 
 
 def test_a_pair_sharing_exactly_two_stations_is_fitted_as_c_fits_it():
@@ -301,6 +325,27 @@ def honest(seed, count):
         u, v = complex(rng.uniform(0.5, 2), rng.uniform(-1, 1)), complex(rng.uniform(-9, 9), rng.uniform(-9, 9))
         out.append(([u * x + v + complex(rng.gauss(0, 1e-3), rng.gauss(0, 1e-3)) for x in far], far))
     return out
+
+
+@pytest.mark.parametrize("build, outside", [(far_share, 1e-12 / 3), (near_share, 1e-12 / 3),
+                                            (nearly_orthogonal, 1e-10 / 3)], ids=["far share", "near share", "num"])
+def test_decision_4_s_own_numbers_send_a_pair_to_c(build, outside):
+    """The margin tests above build their pairs from pa.FIT_SHARE and pa.NUM_SHARE, so they move with them; these use
+    decision 4's numbers, 1e-12 and 1e-10, so a margin lowered toward the rounding bound is caught (mutant m21)."""
+    near, far = build(outside)
+    _, fell_back = pa._fitted_at_once(*one_pair(near, far), 4)
+    assert fell_back == 1
+
+
+def test_a_chunk_fallen_back_among_others_leaves_every_fit_in_its_place():
+    """Chunks of 3, the middle one sent to C by a margin (a nearly orthogonal pair C fits): every pair's fit is still
+    its own, in order (mutant m04, a fallback that fitted one pair too many, shifted all the rest)."""
+    pairs = honest(9830, 9)
+    pairs[4] = nearly_orthogonal(pa.NUM_SHARE / 3)
+    got, fell_back = pa._fitted_at_once(*chain(pairs), 3)
+    assert fell_back == 1 and len(got) == 9
+    assert all(close(u, cu) and close(v, cv) for (u, v), (cu, cv) in zip(got, (c_fit(n, f) for n, f in pairs)))
+    assert got[3:6] == [c_fit(n, f) for n, f in pairs[3:6]]  # the fallen-back chunk is C's exactly
 
 
 @pytest.mark.parametrize("chunk", [1, 2, 3, 7, 25, 1000])
