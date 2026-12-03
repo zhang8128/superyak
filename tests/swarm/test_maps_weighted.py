@@ -214,3 +214,17 @@ def test_with_no_noise_the_weighted_frames_and_global_offsets_give_the_truth(age
     world, g, evaluated = drive.setup(9400, agents, 1e-3)  # control: with noise the same fit is far from 1e-9
     z = quietly(lambda: fits.ROTATIONS["sheaf_w"](g) * fits.SCALES["log_w"](g))
     assert fits.error(world, g, z, quietly(lambda: st.offsets_global(g, z)), evaluated) > 1e-6
+
+
+# Build step 6: sync_w, a fit added after the grid, in fits.ADDED; the registered tables don't change.
+
+def test_sync_w_is_an_added_fit_whose_frames_are_its_own_stages_and_the_registered_tables_are_untouched():
+    from swarm.maps import drive, fits
+    assert "sync_w" not in fits.FITS and "sync_w" not in fits.SECONDARY
+    assert fits.composes("sync_w") is True
+    _, g, _ = drive.setup(9401, 50, 1e-3)
+    z, w = quietly(lambda: fits.frames(g, "sync_w"))
+    assert np.array_equal(z, st.rotations_sheaf_w(g) * st.scales_log_w(g))
+    assert np.array_equal(w, st.offsets_global(g, z))
+    with pytest.raises(PortError, match=r"added, \['sync_w'\]"):  # a wrong name is told every table's fits
+        fits.frames(g, "sync_x")

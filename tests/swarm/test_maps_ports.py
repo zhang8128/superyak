@@ -153,12 +153,12 @@ def test_every_offsets_implementation_refuses_frames_that_are_not_frames(name):
 
 
 def test_composes_by_value_and_a4_is_the_only_registered_exception():
-    for name in ("chain", "sync", "A1", "A2", "A3"):
+    for name in ("chain", "sync", "A1", "A2", "A3", "sync_w"):
         assert fits.composes(name) is True, name
     assert fits.composes("A4") is False
     assert set(fits.REGISTERED_EXCEPTIONS) == {"A4"}
     assert fits.REGISTERED_EXCEPTIONS["A4"] is st.offsets_tree_unchecked
-    every = {**fits.FITS, **fits.SECONDARY}
+    every = {**fits.FITS, **fits.SECONDARY, **fits.ADDED}
     assert {n for n in every if not fits.composes(n)} == set(fits.REGISTERED_EXCEPTIONS)
 
 
@@ -178,10 +178,10 @@ def test_composes_refuses_a_name_that_is_not_a_fit():
         assert len(str(refused.value)) < 1_000
 
 
-@pytest.mark.parametrize("name", sorted({**fits.FITS, **fits.SECONDARY}))
+@pytest.mark.parametrize("name", sorted({**fits.FITS, **fits.SECONDARY, **fits.ADDED}))
 def test_each_fit_s_offsets_come_from_its_own_stage_and_only_a4_runs_unchecked(name):
     world, g, _ = setup(9201, 450, 1e-3)
-    rotations, scales, offsets = {**fits.FITS, **fits.SECONDARY}[name]
+    rotations, scales, offsets = {**fits.FITS, **fits.SECONDARY, **fits.ADDED}[name]
     z, w = fits.frames(g, name)
     assert np.array_equal(z, fits.ROTATIONS[rotations](g) * fits.SCALES[scales](g))
     stage = fits.REGISTERED_EXCEPTIONS.get(name, fits.OFFSETS[offsets])
