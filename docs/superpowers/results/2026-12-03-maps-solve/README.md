@@ -6,11 +6,13 @@ Written 2026-12-03, before any row of this run. Branch serenity/maps-solve.
 
 The pairs-per-agent scale runs (docs/superpowers/results/2026-12-03-maps-pairs-scale/, on serenity/maps-pairs-dev)
 fit S(4)'s graph with the direct solve. On the Pi, at 36,450 agents, that fit ran out of its hour (3600.1 s, 6103.8
-MB). The diagnosis (posted in the room, 7ebc1d37) put the superlinear cost in one place: the direct solve's
-factorization (spsolve, SuperLU) inside scales_log and offsets_global_pairs. swarm/maps/solve.py now holds CG, an
-iterative solve: conjugate gradients with a Jacobi preconditioner, vouching for each answer by its true residual.
-The rule (Andy, 2026-12-01): a structure keeps its place only by a measured gain over the plain method, and a tie is
-written down. Here the plain method is the direct solve, and for the preconditioner it is CG without it.
+MB). (Added after the run, 2026-12-03: that was the loaded run. The quiet run, finished after this was written,
+fitted 36,450 in 3,309.9 s, the fit 3,091.5 s, and neither run finished 100,000 within the hour.) The diagnosis
+(posted in the room, 7ebc1d37) put the superlinear cost in one place: the direct solve's factorization (spsolve,
+SuperLU) inside scales_log and offsets_global_pairs. swarm/maps/solve.py now holds CG, an iterative solve: conjugate
+gradients with a Jacobi preconditioner, vouching for each answer by its true residual. The rule (Andy, 2026-12-01): a
+structure keeps its place only by a measured gain over the plain method, and a tie is written down. Here the plain
+method is the direct solve, and for the preconditioner it is CG without it.
 
 ## Arms, worlds and runs
 

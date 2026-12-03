@@ -5,8 +5,10 @@ Each part keeps its place by a measured gain over the plain method:
   40 of 40 cases and matched the exact cap in 37 of 40 (docs/superpowers/results/2026-12-03-maps-pairs-confirm).
 - The fit is the sparse sheaf's rotations, scales_log and offsets_global_pairs, with CG for both solves. In the solve
   confirm it was the same fit as the direct solve within 2.34e-10, 6.4 and 6.9 times faster at 12,150 agents on the
-  Mac, and it fitted 100,000 on the Pi, where the direct solve ran out of its hour at 36,450
-  (docs/superpowers/results/2026-12-03-maps-solve). CG runs without Jacobi, its default, as that confirm decided.
+  Mac, and it fitted 100,000 on the Pi in 662.7 s (docs/superpowers/results/2026-12-03-maps-solve). The direct solve,
+  in pairs per agent's quiet run on the Pi (seed 9501, where the confirm's is 9701), took 3,091.5 s to fit 36,450 and
+  didn't finish 100,000 within the hour (docs/superpowers/results/2026-12-03-maps-pairs-scale). CG runs without
+  Jacobi, its default, as the solve confirm decided.
 
 The registered fits (fits.py) keep the direct solve, so their rows still reproduce.
 """
