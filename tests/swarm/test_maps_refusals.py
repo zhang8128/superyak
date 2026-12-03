@@ -115,6 +115,8 @@ def test_tree_offsets_refuse_an_edge_whose_translation_is_not_finite(name, v):
     for honest in (np.complex64(0), np.int64(0), 0):  # control: numpy's own scalars are numbers too, not refused
         h = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, honest),) + g.tree[2:])
         assert np.allclose(quietly(lambda: stage(h, np.ones(5, dtype=complex))), 0)
+    big = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, 10 ** 20),) + g.tree[2:])  # past int64, well inside float
+    assert np.all(np.isfinite(quietly(lambda: stage(big, np.ones(5, dtype=complex)))))  # np.isfinite(10**20) raises
 
 
 def triangle(u):

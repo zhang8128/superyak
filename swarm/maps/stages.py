@@ -13,6 +13,7 @@ registered sparse-against-dense check; no fit uses it.
 """
 from __future__ import annotations
 
+import cmath
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
@@ -21,7 +22,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import ArpackError, LinearOperator, eigsh, spsolve
 
-from swarm.ports import PortError, whole
+from swarm.ports import PortError, show, whole
 
 Pair = tuple[int, int, complex, complex]
 
@@ -126,12 +127,23 @@ def _ratios(edges: Sequence, kind: str) -> np.ndarray:
     bad = ~np.isfinite(u) | (u == 0)
     if bad.any():
         e = edges[int(np.argmax(bad))]
-        raise PortError(f"the {kind} ({e[0]!r:.20}, {e[1]!r:.20}) has u = {e[2]!r:.40}, which is not a frame ratio: "
+        raise PortError(f"the {kind} ({show(e[0])}, {show(e[1])}) has u = {show(e[2])}, which is not a frame ratio: "
                         "one is finite and not 0")
     return u
 
 
 NUMBER = (int, float, complex, np.number)  # what a position or a translation may be; np.str_ is not an np.number
+
+
+def _finite_number(x: Any) -> bool:
+    """x is a NUMBER and finite as a complex. Not np.isfinite: it raises TypeError on any whole number past int64,
+    10**20 too. complex() takes every whole number in float's range and raises OverflowError past it (10**400)."""
+    if not isinstance(x, NUMBER):
+        return False
+    try:
+        return cmath.isfinite(complex(x))
+    except OverflowError:
+        return False
 
 
 def _shared_fault(g: Graph) -> str:
@@ -141,10 +153,10 @@ def _shared_fault(g: Graph) -> str:
         for k in (a, b):
             for station in stations:
                 if station not in g.maps[k]:
-                    return (f"agent {k!r:.20}'s map does not hold station {station!r:.40}, which g.shared lists for "
-                            f"the pair ({a!r:.20}, {b!r:.20})")
-                if not (isinstance(g.maps[k][station], NUMBER) and np.isfinite(g.maps[k][station])):
-                    return (f"station {station!r:.40} in agent {k!r:.20}'s map is at {g.maps[k][station]!r:.40}, "
+                    return (f"agent {show(k)}'s map does not hold station {show(station)}, which g.shared lists for "
+                            f"the pair ({show(a)}, {show(b)})")
+                if not _finite_number(g.maps[k][station]):
+                    return (f"station {show(station)} in agent {show(k)}'s map is at {show(g.maps[k][station])}, "
                             "not a finite position")
     return ("the shared stations' positions, times their frames, overflow the sums: no finite position comes "
             "out")
@@ -307,8 +319,8 @@ def offsets_tree_unchecked(g: Graph, z: Any) -> np.ndarray:
     z = _frames(g, z)
     w = np.zeros(len(g.agents), dtype=complex)
     for parent, child, _, v in g.tree:
-        if not (isinstance(v, NUMBER) and np.isfinite(v)):
-            raise PortError(f"the tree edge ({parent!r:.20}, {child!r:.20}) has v = {v!r:.40}, which is not a finite "
+        if not _finite_number(v):
+            raise PortError(f"the tree edge ({show(parent)}, {show(child)}) has v = {show(v)}, which is not a finite "
                             "translation")
         w[child] = w[parent] + z[parent] * v
     return w
@@ -325,16 +337,16 @@ def offsets_tree_refit(g: Graph, z: Any) -> np.ndarray:
     for parent, child, _, _ in g.tree:  # breadth-first: a parent's offset is set before its children's
         common = sorted(set(g.maps[parent]) & set(g.maps[child]))
         if not common:
-            raise PortError(f"the tree edge ({parent!r:.20}, {child!r:.20}) joins agents that share no station, so "
+            raise PortError(f"the tree edge ({show(parent)}, {show(child)}) joins agents that share no station, so "
                             "the child's offset can't be refit")
         try:
             with np.errstate(all="ignore"):  # a position that isn't finite is refused just below, not warned about
                 w[child] = np.mean([z[parent] * g.maps[parent][s] + w[parent] - z[child] * g.maps[child][s]
                                     for s in common])
-        except (TypeError, ValueError):  # a position that isn't a number
+        except (TypeError, ValueError, OverflowError):  # a position that isn't a number, or one past float's range
             w[child] = np.nan
         if not np.isfinite(w[child]):
-            raise PortError(f"the tree edge ({parent!r:.20}, {child!r:.20}): a shared station's position is not a "
+            raise PortError(f"the tree edge ({show(parent)}, {show(child)}): a shared station's position is not a "
                             "finite position")
     return w
 
@@ -353,7 +365,8 @@ def offsets_global(g: Graph, z: Any) -> np.ndarray:
                     c = z[b] * g.maps[b][s] - z[a] * g.maps[a][s]
                     rhs[a] += c; rhs[b] -= c
                     edges.append((a, b))
-    except (KeyError, TypeError, ValueError):  # a station a map doesn't hold, or a position that isn't a number
+    except (KeyError, TypeError, ValueError, OverflowError):  # a station a map doesn't hold, or a position
+        # that isn't a number or is past float's range
         raise PortError(_shared_fault(g)) from None
     if not np.all(np.isfinite(rhs)):
         raise PortError(_shared_fault(g))
@@ -375,7 +388,8 @@ def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
         with np.errstate(all="ignore"):  # a position that isn't finite is refused just below, not warned about
             c = np.fromiter((z[j] * sum(g.maps[j][s] for s in stations) - z[i] * sum(g.maps[i][s] for s in stations)
                              for i, j, stations in g.shared), dtype=complex, count=m)
-    except (KeyError, TypeError, ValueError):  # a station a map doesn't hold, or a position that isn't a number
+    except (KeyError, TypeError, ValueError, OverflowError):  # a station a map doesn't hold, or a position
+        # that isn't a number or is past float's range
         raise PortError(_shared_fault(g)) from None
     rhs = np.zeros(n, dtype=complex)
     with np.errstate(all="ignore"):  # a term or a sum that isn't finite is refused just below, not warned about
