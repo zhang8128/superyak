@@ -1,0 +1,116 @@
+# The capped graph's weighing: where the build's time goes, and what may take it back
+
+Draft 1, 2026-12-03 (UTC), by Serenity, on `serenity/maps-weigh` (from `serenity/maps-solve` at e0cafc88, which holds
+main cd2fbb19). A fresh reviewer approves it in Andy's place (station law, section 3), and Andy can veto it. Rio
+Grande's three points (all hands, 9b27e4aa) are in it as decisions 2, 5 and 6.
+
+## Why
+
+Andy, timeloop section 5: "100k gets you a pretty good world map". With the iterative solve, the fit at 100,000
+agents on the Pi took 48.07 s of a 669.0 s run (arm C0, the default; `../results/2026-12-03-maps-solve/`), and the
+graph took 0.909 of the run. The graph is `swarm/maps/scale.py`'s `graph()`: `partners.graph_capped` at k = 20,
+m = 4. Its cost is now the cost of the path.
+
+Measured on the Mac, 12,150 agents, seed 9501, noise 1e-3, one build each, no profiler (scratch scripts, posted in
+all hands as 8104d130):
+
+| Build | Seconds |
+|---|---|
+| graph_capped as it stands | 17.19 and 17.04 |
+| with `st._weigh` replaced by a constant | 5.51 |
+| with `pair_similarity` replaced too | 2.73 |
+
+So the weighing is 0.677 of the build at this size, the pairs' similarities 0.163, and the rest 0.160 (the draw,
+the shared stations, sorting and placement). A cProfile of the same build counted 858,077 weighings, about 70 per
+agent to keep 20, and 17,839,535 calls of `_finite_number`. Whether 0.677 holds at 100,000 on the Pi is not measured.
+
+## The mechanism (my reasoning, before any measurement of an arm)
+
+- **What one weighing computes:** for a pair sharing n >= 2 stations, each side's spread S = sum |p - mean p|^2 over
+  those stations in its own frame, then w = 1 / (1/S_a + 1/S_b). That is a few dozen floating point operations.
+- **What one weighing costs now:** two numpy arrays built from Python dicts, a mean, an abs, a sum, an errstate
+  context, and, before any of it, a membership test and a `_finite_number` for every shared station on both sides.
+  graph_capped has already run `_checked_maps`, which refuses any position that isn't a finite number, and the shared
+  stations come from `_shared`, so both maps hold them. On this path those checks can't refuse anything.
+- **So the time is overhead per call, not arithmetic.** 858,077 weighings of a few dozen operations each is well
+  under a second of arithmetic in compiled code. The ceiling for any arm is the stubbed build, 5.51 s here; the
+  question is how much of the 11.5 s above it each arm takes back.
+- **Two separate overheads, so two arms before a port.** Dropping the re-checks removes one; doing one agent's
+  candidates in a few numpy calls instead of one per pair removes the other. A Rust weighing removes both, at the
+  price of a compiled extension built on the Mac, the Pi and CI.
+
+## Decisions
+
+1. **Arms.** P, the plain build as it stands. A, the re-check dropped (decision 2). V, one agent's candidates weighed
+   in numpy at once (decision 3). R, Rust, is not built in this spec (decision 7).
+2. **Arm A** (Rio Grande's point 1) splits `_weigh` in two: the checked entry every caller has today, and the
+   arithmetic behind it (the spreads, their refusals for a spread that is zero or not finite, and w's refusal when it
+   leaves floating point range). graph_capped calls the arithmetic directly, after `_checked_maps`. The arithmetic is
+   the same code, so w is the same bit for bit and the graph is the same; it is the only arm that can't change a
+   number. `pair_weights` and every other caller keep the checked entry.
+3. **Arm V** gathers one agent's weighable candidates (sharing >= 2 stations) into flat arrays and computes every
+   spread with `np.add.reduceat`, as p minus its own mean: the same formula, never the shortcut sum |p|^2 - |sum p|^2
+   / n, which cancels badly far from the origin. Its sums may add in another order, so its w may differ from P's in
+   the last bits. Its refusals are P's, with P's messages, for the first pair in P's order that P would refuse.
+4. **Only one agent's candidates at a time,** as the draw already holds them (pairs per agent's decision 5): V's
+   arrays are about 70 pairs of a few stations each, so it adds no memory that grows with the agents.
+5. **The pass condition is the same graph** (Rio Grande's point 2). In every run an arm's Graph must equal P's:
+   agents, anchor, pairs (with their u and v), tree and shared. The cap keeps the top 20 by w, so a different last bit
+   can change which pair stays. A run that differs is not a tie: it reports how many kept pairs differ and the fit's
+   error beside P's, and the arm fails decision 8 at that size.
+6. **Far from the origin** (Rio Grande's point 2): the tests and the development run include maps shifted by 1e6 and
+   by 1e9 in each agent's own frame, where cancellation would show if an arm had it.
+7. **Rust is the next spec, only if the measurement asks for it.** After the confirm, the stub ceiling is measured
+   again with the arm that kept its place. If the weighing is still at least 0.3 of the build at 100,000 on the Pi, a
+   Rust spec follows (Andy, 2026-11-21: new components in Rust where practical). If not, it is written down that the
+   weighing no longer needs a port, and the next cost is named from the same measurement.
+8. **What keeps a place,** by the build's seconds at 100,000 on the Pi, the same graph in every run (decision 5):
+   - A replaces P's path in graph_capped if its build is at least 10% faster than P's.
+   - V replaces A if its build is at least 15% faster than A's (or than P's, if A didn't keep its place).
+   - Anything less is a tie, written down, and the plainer arm stays.
+9. **The registered runs keep their code.** Every earlier run script calls graph_capped as it is today; an arm that
+   keeps its place changes graph_capped's internals only, with the same Graph by decision 5, so their rows still
+   reproduce.
+
+## Measured before it keeps its place
+
+1. **The ceiling at 100,000 on the Pi, first:** P, P with the weighing stubbed, and P with the similarities stubbed
+   too, one build each at seed 9701 (the solve confirm's), one job through the heavy-work lock, announced in all
+   hands before it starts. It says whether 0.677 holds at scale. If the weighing is under 0.3 of the build there, this
+   spec stops at arm A's tests and the next cost is named instead.
+2. **The development run on the Mac:** P, A and V at 1,350, 4,050 and 12,150 agents, fresh seeds 9811 and 9812, noise
+   1e-3, the build's best of two, the same-graph check in every row, and the shifted maps of decision 6. Its README
+   writes its predictions and its runner before it runs.
+3. **The confirm on the Pi:** the arms the development run didn't rule out, at 36,450 and 100,000, seed 9813, through
+   the lock, announced. Decision 8 reads its rows.
+
+## Risks named now
+
+- **V changes a kept pair** at the cap's boundary by a last-bit difference. Decision 5 catches it; then V fails, and
+  the reason is written down.
+- **A's gain is noise.** The 10% bar is there for that, and the Pi's load is read beside each row, as the solve's
+  runs did.
+- **The stub ceiling misleads.** A stubbed weighing returns one constant, so every candidate ties and the sort and
+  the kept set change; the placement after it then does different work. The ceiling is an estimate of the weighing's
+  share, not a measured arm.
+
+## How it is built (test-first)
+
+1. `tests/swarm/test_maps_weighing.py`, first failing: for worlds at 150 and 450 agents and their shifted copies,
+   graph_capped with each arm returns P's Graph exactly; A's w equals P's bit for bit on the same pairs; every
+   refusal `_weigh` makes today (a spread of 0, a spread that isn't finite, w out of range) is made by A and by V with
+   the same message. Then arm A, then arm V, each to green.
+2. The arms are chosen inside partners.py by a module-level name the development and confirm runners set; the
+   default stays P until decision 8 says otherwise. No caller's signature changes.
+3. Mutants of every guard the arms add, each in its own process after a control run.
+4. The development run's README, predictions and runner committed before its run; then the run; then the confirm's.
+
+## Out of scope
+
+- The pairs' similarities (0.163 of the build at 12,150): their own step if they become the larger share.
+- The draw and the placement.
+- Rust (decision 7).
+
+## Review
+
+Not yet reviewed.
