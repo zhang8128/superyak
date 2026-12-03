@@ -105,10 +105,11 @@ words. **All seven held,** and no key was run more than once.
 **Also described, not predicted.** On the Pi at 12,150 (seed 9701) D's fit took 45.06 s and C's 3.85 s (11.70 times),
 and C's peak was 0.404 of D's. At 100,000 C's run took 662.7 s: the graph 606.8 s (0.916 of it), the fit 42.9 s
 (0.065), at a peak of 1,693.5 MB. For scale only, since the seeds differ: pairs per agent's direct fit at 36,450
-(seed 9501, `../2026-12-03-maps-pairs-scale/`) took 3,091.5 s at 6,087.6 MB, and C's here (seed 9701) took 12.9 s at
-661.0 MB. C's error on seed 9701 falls from 450 to 36,450 (each step 0.880 to 0.999 of the one before) and is 1.0008
-of that at 100,000: 0.990 of its error at 1350, where pairs per agent's prediction 5 asked for at most 0.9 on its own
-seed. From 12,150 to 100,000 it stays within 0.12% on this seed (0.31% from 4,050).
+(seed 9501, the quiet run's row in `../2026-12-03-maps-pairs-scale/pairs_scale_pi-quiet.jsonl`) took 3,091.5 s at
+6,087.6 MB, and C's here (seed 9701) took 12.9 s at 661.0 MB. C's error on seed 9701 falls from 450 to 36,450 (each
+step 0.880 to 0.999 of the one before) and is 1.0008 of that at 100,000: 0.990 of its error at 1350, where pairs per
+agent's prediction 5 asked for at most 0.9 on its own seed. From 12,150 to 100,000 it stays within 0.12% on this seed
+(0.31% from 4,050).
 
 **What follows** (my judgement, not registered): at 100,000 the graph is now the cost, 0.916 of the run. That reopens
 what pairs per agent's results set aside while the fit took 0.934 of the run: a Rust port of the candidate loop (its
