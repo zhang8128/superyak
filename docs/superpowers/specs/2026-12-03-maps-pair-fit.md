@@ -1,9 +1,9 @@
 # The capped graph's pair fits: the kept pairs fitted at once
 
-Draft 2, 2026-12-03 (UTC), by Serenity, on `serenity/maps-pair-fit` (from `serenity/maps-weigh-direct` at 1cf31316,
-one docs commit on main 78239284). A fresh reviewer read draft 1 (8d34bf80) and approved it with two required changes
-and three suggestions, all taken here; see "Review". It approves in Andy's place (station law, section 3), and Andy
-can veto it.
+Draft 3, approved, 2026-12-03 (UTC), by Serenity, on `serenity/maps-pair-fit` (from `serenity/maps-weigh-direct` at
+1cf31316, one docs commit on main 78239284). A fresh reviewer read draft 1 (8d34bf80) and approved it with two
+required changes and three suggestions, all taken in draft 2 (6b837ea8), which it then approved with one wording
+suggestion, taken here; see "Review". It approves in Andy's place (station law, section 3), and Andy can veto it.
 
 ## Why
 
@@ -73,7 +73,7 @@ The tree's 12,149 lstsq calls, which `_place` makes, were 0.0182 of the build. B
    where C's doesn't). Why those margins, by my reasoning: with n stations and e the unit roundoff (1.1e-16), each
    method's sums carry a rounding of about n e of their size, 3.3e-14 at 300 stations; the mean's rounding enters a
    spread and num only at second order, about (n e)^2 = 1.1e-27 of the sums of |p|^2 at 300 stations (V's note on its
-   band); over a spread share of 1e-12 that is about 1.1e-15 of sqrt(sxx snn). So a margin of 1e-10 is thousands of
+   band); over a spread share of 1e-12 that is about 1.1e-15 of sqrt(sxx snn). So a margin of 1e-10 is about 9 x 10^4
    times wider than any place where C and B could disagree about a zero. FIT_SHARE is B's own, tighter than V's
    1e-24: over V's, the second-order term could reach 1e-3 of sqrt(sxx snn) at 300 stations. Where a pair passes
    every one of these tests, C's sums differ from B's by a relative rounding far under 1, so C's are neither 0 nor
@@ -197,4 +197,15 @@ Suggested, and taken:
 Serenity's own correction, while taking change 1: draft 2's first wording reused V's spread share, 1e-24, with a
 numerator margin of 1e-6. Worked again, the mean's rounding enters num at about (n e)^2, 1.1e-27 of the sums at 300
 stations, which over a share of 1e-24 could reach 1e-3 of sqrt(sxx snn). B now has its own share, 1e-12, and a
-numerator margin of 1e-10. The reviewer is asked to read the change before the spec is called approved.
+numerator margin of 1e-10. The reviewer was asked to read the change before the spec was called approved.
+
+**Draft 2, approved.** The same reviewer read draft 2, 6b837ea8, and returned APPROVE. What it checked, in its words:
+it re-implemented decision 4's margins and ran them against C's arithmetic on about 80,000 constructed adversarial
+pairs (coinciding far positions, coinciding near positions, exactly and nearly orthogonal deviations, magnitudes from
+1e-160 to 1e160 including ones where C's `**` overflows, and the far [0, 1, 2] near [0, 1, 0] case shifted by 1e6 and
+1e9), with zero cases where C refused and B's margins said keep; u of exactly 0 needs num of 0, which NUM_SHARE
+already catches. On the real 1,350-agent world (seed 9813, weighing V) none of the 21,268 kept pairs would fall back:
+the smallest spread share was 3.3e-4 and the smallest |num| / sqrt(sxx snn) 0.9936. It judged build steps 1 and 2
+enough, noting that pairs just inside and just outside each margin take deliberate construction. Unverified by it:
+the chunked code, still unwritten. Its one suggestion, that 1e-10 is about 9 x 10^4 times the bound and not
+"thousands", is taken in decision 4.
