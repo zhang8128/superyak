@@ -89,3 +89,59 @@ def test_a_tiny_spread_above_zero_is_honest_and_gets_a_tiny_finite_weight():
     w = quietly(lambda: st.pair_weights(with_agent_2({1: 0j, 2: 1e-150 + 0j})))
     assert np.all(np.isfinite(w)) and np.all(w > 0)
     assert 0 < w[1] < 1e-299 and w[0] == pytest.approx(BY_HAND[0], rel=1e-13)
+
+
+# Build step 2: _weighted_sheaf(g, w) and _weighted_log(g, w), w in g.pairs' order.
+
+DEVELOPMENT_SEEDS = (9400, 9401, 9402, 9403, 9404)  # the spec's; found only there, by a search that found 9340
+
+
+@pytest.mark.parametrize("seed", DEVELOPMENT_SEEDS)
+def test_with_every_weight_one_the_weighted_stages_are_the_registered_ones_bit_for_bit(seed):
+    """Multiplying by 1.0 is exact, so the weighting is the only change."""
+    from swarm.maps import drive
+    _, g, _ = drive.setup(seed, 50, 1e-3)
+    ones = np.ones(len(g.pairs))
+    assert np.array_equal(quietly(lambda: st._weighted_sheaf(g, ones)), quietly(lambda: st.rotations_sheaf(g)))
+    assert np.array_equal(quietly(lambda: st._weighted_log(g, ones)), quietly(lambda: st.scales_log(g)))
+
+
+def four(u01=2 + 0j, u02=-1 + 0j, u12=2 + 0j, u23=3j):
+    """4 agents: a triangle 0, 1, 2 and agent 3 hanging off 2. The stages read only g.pairs and the anchor."""
+    pairs = ((0, 1, u01, 0j), (0, 2, u02, 0j), (1, 2, u12, 0j), (2, 3, u23, 0j))
+    maps = tuple({0: 0j, 1: 1 + 0j} for _ in range(4))
+    return st.Graph(maps=maps, agents=(0, 1, 2, 3), anchor=0, pairs=pairs, tree=pairs[:2] + pairs[3:], shared=())
+
+
+def test_weighted_log_scales_match_a_hand_solved_weighted_least_squares():
+    """|u| says s1/s0 = 2, s2/s1 = 2, s2/s0 = 1, s3/s2 = 3: the triangle disagrees. With x = log s / log 2, weights
+    (1, 3, 2, 4) and x0 = 0, the normal equations are 3 x1 - 2 x2 = -1 and -2 x1 + 5 x2 = 2, so x1 = -1/11,
+    x2 = 4/11; agent 3 hangs off 2 alone, so s3 = 3 s2 whatever its weight."""
+    s = quietly(lambda: st._weighted_log(four(), np.array([1.0, 3.0, 2.0, 4.0])))
+    assert np.allclose(s, [1, 2 ** (-1 / 11), 2 ** (4 / 11), 3 * 2 ** (4 / 11)], rtol=1e-12, atol=0)
+    unweighted = quietly(lambda: st._weighted_log(four(), np.ones(4)))  # control: x1 = 1/3, x2 = 2/3
+    assert np.allclose(unweighted, [1, 2 ** (1 / 3), 2 ** (2 / 3), 3 * 2 ** (2 / 3)], rtol=1e-12, atol=0)
+
+
+def test_weighted_sheaf_breaks_the_weakest_edge_of_a_frustrated_triangle():
+    """The triangle's phases (0, pi, 0) can't all hold: some edge breaks, and the top eigenvector breaks the one
+    with least weight. Weights (3, 1, 2, 4) make it (0, 2), so r1 = r2 = r0 = 1, and r3 = r2 u23 / |u23| = i.
+    Unweighted, it breaks (0, 1) instead (control)."""
+    r = quietly(lambda: st._weighted_sheaf(four(), np.array([3.0, 1.0, 2.0, 4.0])))
+    assert np.allclose(r, [1, 1, 1, 1j], rtol=0, atol=1e-12)
+    assert np.allclose(quietly(lambda: st._weighted_sheaf(four(), np.ones(4))), [1, -1, -1, -1j], rtol=0, atol=1e-12)
+
+
+def test_weighted_sheaf_matches_its_matrix_written_out_with_each_weight_on_its_pair():
+    """Phases whose loop doesn't close, so every weight moves the answer: the rotations are the top eigenvector of
+    this matrix, each entry the pair's weight times exp(-i angle u), made unit and turned so agent 0's is 1."""
+    g = four(np.exp(0.3j), np.exp(1.0j), np.exp(0.5j), 2 * np.exp(0.2j))
+    w = np.array([1.0, 3.0, 2.0, 4.0])
+    M = np.zeros((4, 4), dtype=complex)
+    M[0, 1], M[0, 2], M[1, 2], M[2, 3] = np.exp(-0.3j), 3 * np.exp(-1.0j), 2 * np.exp(-0.5j), 4 * np.exp(-0.2j)
+    M = M + M.conj().T
+    x = np.linalg.eigh(M)[1][:, -1]
+    expected = (x / np.abs(x)) / (x[0] / abs(x[0]))
+    assert np.allclose(quietly(lambda: st._weighted_sheaf(g, w)), expected, rtol=0, atol=1e-12)
+    for other in ([3.0, 1.0, 2.0, 4.0], [1.0, 2.0, 3.0, 4.0], [1.0, 3.0, 4.0, 2.0]):  # control: weights moved show
+        assert not np.allclose(quietly(lambda: st._weighted_sheaf(g, np.array(other))), expected, rtol=0, atol=1e-6)
