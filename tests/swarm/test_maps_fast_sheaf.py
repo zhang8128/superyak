@@ -60,9 +60,9 @@ def test_agents_with_no_pairs_are_refused(stage):
 
 
 def test_a_rotation_that_is_not_a_number_is_refused():
-    # The registered stage raises LinAlgError here (a gap of its own, recorded in the profile README).
+    # The registered stage refuses it the same way now, by the shared check (test_maps_refusals.py).
     pairs = ((0, 1, complex("nan"), 0j), (1, 2, 1 + 0j, 0j), (2, 3, 1 + 0j, 0j), (3, 4, 1 + 0j, 0j))
-    with pytest.raises(PortError, match="not a number"):
+    with pytest.raises(PortError, match="not a frame ratio"):
         st.rotations_sheaf_sparse(st.Graph(maps=({},) * 5, agents=tuple(range(5)), anchor=0, pairs=pairs, tree=(),
                                            shared=()))
 

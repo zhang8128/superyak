@@ -1,0 +1,148 @@
+"""Every stage of every port refuses a graph it can't use, with PortError and without a warning (modules spec, rule
+4; stage contracts, decision 1). graph() never builds these: it refuses a NaN or infinite position before any pair is
+made. A Graph built any other way could, and on 6c3229de five stages answered one without a word: the dense sheaf and
+the sparse one gave rotation 1 for a pair whose u was infinite or 0, scales_log gave NaN scales, and both global
+offsets gave NaN offsets for a NaN position and a KeyError for a shared station that a map doesn't hold. Each stage
+is held only to the input it reads.
+"""
+from __future__ import annotations
+
+import re
+import warnings
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from swarm.maps import fits
+from swarm.maps import stages as st
+from swarm.ports import PortError
+
+ROTATIONS = {**fits.ROTATIONS, "sheaf_sparse": st.rotations_sheaf_sparse}
+OFFSETS = {"tree": st.offsets_tree, "tree_refit": st.offsets_tree_refit, "global": st.offsets_global,
+           "global_pairs": st.offsets_global_pairs}
+READ_MAPS = sorted(set(OFFSETS) - {"tree"})  # offsets_tree reads only the tree edges' own translations
+READ_SHARED = ["global", "global_pairs"]  # tree_refit finds an edge's shared stations from the maps themselves
+WRONG_TYPES = {"string": "1", "none": None, "list": [1, 2], "array": np.array([1.0, 2.0])}  # "1" parses as 1
+NOT_RATIOS = {"nan": complex("nan"), "inf": complex("inf"), "zero": 0j, "nan_imag": complex(1, float("nan")),
+              **WRONG_TYPES}
+NOT_POSITIONS = {"nan": complex("nan"), "inf": complex(0, float("inf")), **WRONG_TYPES}
+NAMES_IT = {"global": r"station 1 in agent 0's map is at", "global_pairs": r"station 1 in agent 0's map is at",
+            "tree_refit": r"tree edge \(0, 1\)"}  # the refusal names where the bad position is, not another cause
+
+
+def path(u):
+    """5 agents on a path, every edge's u 1 except edge (1, 2), whose u is `u` both as a pair and as a tree edge;
+    one more pair, (0, 2). Every agent holds stations 0, 1 and 2 at the same places, so any pair shares all three."""
+    edges = [(0, 1, 1 + 0j, 0j), (1, 2, u, 0j), (2, 3, 1 + 0j, 0j), (3, 4, 1 + 0j, 0j)]
+    pairs = edges + [(0, 2, 1 + 0j, 0j)]
+    maps = tuple({0: 0j, 1: 1 + 0j, 2: 1j} for _ in range(5))
+    shared = tuple((a, b, (0, 1, 2)) for a, b, _, _ in pairs)
+    return st.Graph(maps=maps, agents=tuple(range(5)), anchor=0, pairs=tuple(pairs), tree=tuple(edges), shared=shared)
+
+
+def quietly(call):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        return call()
+
+
+@pytest.mark.parametrize("u", sorted(NOT_RATIOS))
+@pytest.mark.parametrize("name", sorted(ROTATIONS))
+def test_rotations_refuse_a_pair_whose_u_is_not_a_frame_ratio(name, u):
+    with pytest.raises(PortError, match="not a frame ratio"):
+        quietly(lambda: ROTATIONS[name](path(NOT_RATIOS[u])))
+    assert np.allclose(quietly(lambda: ROTATIONS[name](path(1 + 0j))), 1)  # control: the same graph with u 1
+
+
+@pytest.mark.parametrize("u", sorted(NOT_RATIOS))
+@pytest.mark.parametrize("name", sorted(fits.SCALES))
+def test_scales_refuse_a_pair_whose_u_is_not_a_frame_ratio(name, u):
+    with pytest.raises(PortError, match="not a frame ratio"):
+        quietly(lambda: fits.SCALES[name](path(NOT_RATIOS[u])))
+    assert np.allclose(quietly(lambda: fits.SCALES[name](path(1 + 0j))), 1)  # control
+
+
+def with_position(p):
+    g = path(1 + 0j)
+    return replace(g, maps=({0: 0j, 1: p, 2: 1j},) + g.maps[1:])
+
+
+@pytest.mark.parametrize("p", sorted(NOT_POSITIONS))
+@pytest.mark.parametrize("name", READ_MAPS)
+def test_offsets_refuse_a_position_that_is_not_a_finite_number(name, p):
+    z = np.ones(5, dtype=complex)
+    with pytest.raises(PortError, match="not a finite position") as refused:
+        quietly(lambda: OFFSETS[name](with_position(NOT_POSITIONS[p]), z))
+    assert re.search(NAMES_IT[name], str(refused.value)), str(refused.value)
+    assert np.allclose(quietly(lambda: OFFSETS[name](path(1 + 0j), z)), 0)  # control: every offset 0
+
+
+@pytest.mark.parametrize("name", READ_SHARED)
+def test_offsets_refuse_a_shared_station_that_a_map_does_not_hold(name):
+    g = path(1 + 0j)
+    g = replace(g, shared=((0, 1, (0, 1, 7)),) + g.shared[1:])
+    with pytest.raises(PortError, match="does not hold"):
+        quietly(lambda: OFFSETS[name](g, np.ones(5, dtype=complex)))
+
+
+def test_refit_tree_offsets_refuse_a_tree_edge_whose_agents_share_no_station():
+    g = path(1 + 0j)
+    g = replace(g, maps=g.maps[:2] + ({5: 0j, 6: 1 + 0j},) + g.maps[3:])  # agent 2 now shares nothing with 1 or 3
+    with pytest.raises(PortError, match="share no station"):
+        quietly(lambda: st.offsets_tree_refit(g, np.ones(5, dtype=complex)))
+
+
+@pytest.mark.parametrize("v", sorted(NOT_POSITIONS))
+@pytest.mark.parametrize("name", ["tree", "unchecked"])
+def test_tree_offsets_refuse_an_edge_whose_translation_is_not_finite(name, v):
+    stage = st.offsets_tree_unchecked if name == "unchecked" else st.offsets_tree
+    g = path(1 + 0j)
+    g = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, NOT_POSITIONS[v]),) + g.tree[2:])
+    with pytest.raises(PortError, match="not a finite translation"):
+        quietly(lambda: stage(g, np.ones(5, dtype=complex)))
+    for honest in (np.complex64(0), np.int64(0), 0):  # control: numpy's own scalars are numbers too, not refused
+        h = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, honest),) + g.tree[2:])
+        assert np.allclose(quietly(lambda: stage(h, np.ones(5, dtype=complex))), 0)
+
+
+def triangle(u):
+    """3 agents, every pair and every tree edge carrying u: so when u is a sequence, numpy stacks them all into one
+    array of 2 dimensions instead of refusing a mix (test_rotations_..._not_a_frame_ratio's lists meet the mix)."""
+    pairs = ((0, 1, u, 0j), (0, 2, u, 0j), (1, 2, u, 0j))
+    return st.Graph(maps=({},) * 3, agents=(0, 1, 2), anchor=0, pairs=pairs, tree=pairs[:2], shared=())
+
+
+U_STAGES = {**{f"rotations_{k}": f for k, f in ROTATIONS.items()}, **{f"scales_{k}": f for k, f in fits.SCALES.items()}}
+
+
+@pytest.mark.parametrize("u", ["list", "array"])
+@pytest.mark.parametrize("name", sorted(U_STAGES))
+def test_a_graph_whose_every_u_is_a_sequence_is_refused(name, u):
+    with pytest.raises(PortError, match="not a frame ratio"):
+        quietly(lambda: U_STAGES[name](triangle(WRONG_TYPES[u])))
+    for honest in (1 + 0j, 1, True, np.float32(1)):  # control: every u 1, of any type Python counts as a number
+        assert np.allclose(quietly(lambda: U_STAGES[name](triangle(honest))), 1), honest
+
+
+def chain(u):
+    """3 agents in a line, every pair and both tree edges carrying u. Each u alone is a fine ratio, but they
+    compound: the tree's scale at agent 2 is |u|^2, and the log scales' least squares puts it at |u|^(4/3)."""
+    pairs = ((0, 1, u, 0j), (1, 2, u, 0j), (0, 2, u, 0j))
+    return st.Graph(maps=({},) * 3, agents=(0, 1, 2), anchor=0, pairs=pairs, tree=pairs[:2], shared=())
+
+
+@pytest.mark.parametrize("u", [1e300, 1e-300])  # e^(+-921) and beyond: past float's e^709 and its smallest e^-745
+@pytest.mark.parametrize("name", sorted(fits.SCALES))
+def test_scales_that_leave_floating_point_range_are_refused(name, u):
+    with pytest.raises(PortError, match="floating point range"):  # not inf, and not a scale of 0 without a word
+        quietly(lambda: fits.SCALES[name](chain(u + 0j)))
+    assert np.all(np.isfinite(quietly(lambda: fits.SCALES[name](chain(1e100 + 0j)))))  # control: e^307 still fits
+
+
+@pytest.mark.parametrize("p", [1e308 + 1e308j, -1e308])  # finite alone; agent 0's two pairs sum past float's range
+@pytest.mark.parametrize("name", READ_SHARED)
+def test_offsets_whose_sums_overflow_are_refused(name, p):
+    with pytest.raises(PortError, match="overflow"):
+        quietly(lambda: OFFSETS[name](with_position(p), np.ones(5, dtype=complex)))
+    assert np.all(np.isfinite(quietly(lambda: OFFSETS[name](with_position(1e300), np.ones(5, dtype=complex)))))

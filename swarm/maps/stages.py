@@ -111,7 +111,47 @@ def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
     return Graph(placed, agents, index[anchor], tuple(pairs), tree, tuple(shared))
 
 
+def _ratios(edges: Sequence, kind: str) -> np.ndarray:
+    """The edges' u, refused unless each is a frame ratio: a number, finite and not 0. Unchecked, a NaN u gave NaN
+    rotations and scales or numpy's LinAlgError, and an infinite u or a u of 0, whose angle numpy calls 0, gave
+    rotation 1 without a word (tests/swarm/test_maps_refusals.py). graph() makes no such edge. The array is built
+    with no dtype and refused unless numpy made it numeric: np.fromiter(dtype=complex) reads the string "1" as 1."""
+    try:
+        u = np.asarray([e[2] for e in edges])
+    except (TypeError, ValueError, IndexError):
+        raise PortError(f"a {kind}'s u is not a number, so it is not a frame ratio") from None
+    if u.ndim != 1 or u.dtype.kind not in "biufc":
+        raise PortError(f"a {kind}'s u is not a number, so it is not a frame ratio")
+    u = u.astype(complex)
+    bad = ~np.isfinite(u) | (u == 0)
+    if bad.any():
+        e = edges[int(np.argmax(bad))]
+        raise PortError(f"the {kind} ({e[0]!r:.20}, {e[1]!r:.20}) has u = {e[2]!r:.40}, which is not a frame ratio: "
+                        "one is finite and not 0")
+    return u
+
+
+NUMBER = (int, float, complex, np.number)  # what a position or a translation may be; np.str_ is not an np.number
+
+
+def _shared_fault(g: Graph) -> str:
+    """Why a stage's sums over shared stations failed or came out not finite: the first shared station a map doesn't
+    hold, or whose position isn't a finite number. Called only on that failure, so honest input pays nothing."""
+    for a, b, stations in g.shared:
+        for k in (a, b):
+            for station in stations:
+                if station not in g.maps[k]:
+                    return (f"agent {k!r:.20}'s map does not hold station {station!r:.40}, which g.shared lists for "
+                            f"the pair ({a!r:.20}, {b!r:.20})")
+                if not (isinstance(g.maps[k][station], NUMBER) and np.isfinite(g.maps[k][station])):
+                    return (f"station {station!r:.40} in agent {k!r:.20}'s map is at {g.maps[k][station]!r:.40}, "
+                            "not a finite position")
+    return ("the shared stations' positions, times their frames, overflow the sums: no finite position comes "
+            "out")
+
+
 def rotations_tree(g: Graph) -> np.ndarray:
+    _ratios(g.tree, "tree edge")
     r = np.ones(len(g.agents), dtype=complex)
     for parent, child, u, _ in g.tree:
         r[child] = r[parent] * u / abs(u)
@@ -119,6 +159,7 @@ def rotations_tree(g: Graph) -> np.ndarray:
 
 
 def rotations_sheaf(g: Graph) -> np.ndarray:
+    _ratios(g.pairs, "pair")
     n = len(g.agents)
     M = np.zeros((n, n), dtype=complex)
     for a, b, u, _ in g.pairs:
@@ -158,9 +199,7 @@ def rotations_sheaf_sparse(g: Graph) -> np.ndarray:
     b = np.fromiter((j for _, j, _, _ in g.pairs), dtype=np.intp, count=m)
     if m == 0:  # every eigenvalue is 0, so the top one is repeated
         return _unit_rotations(g, np.zeros(2), np.ones(n, dtype=complex))
-    phase = np.exp(-1j * np.angle(np.fromiter((u for _, _, u, _ in g.pairs), dtype=complex, count=m)))
-    if not np.all(np.isfinite(phase)):
-        raise PortError("a pair's rotation is not a number, so the sheaf has no top eigenvector")
+    phase = np.exp(-1j * np.angle(_ratios(g.pairs, "pair")))
     M = sp.coo_matrix((np.concatenate([phase, phase.conj()]), (np.concatenate([a, b]), np.concatenate([b, a]))),
                       shape=(n, n)).tocsr()
     first, second_start = (np.random.default_rng(seed).standard_normal(n).astype(complex) for seed in (0, 1))
@@ -183,11 +222,22 @@ def rotations_sheaf_sparse(g: Graph) -> np.ndarray:
     return _unit_rotations(g, np.array([second[0], top[0]]), x)
 
 
-def scales_tree(g: Graph) -> np.ndarray:
-    s = np.ones(len(g.agents))
-    for parent, child, u, _ in g.tree:
-        s[child] = s[parent] * abs(u)
+def _in_range(s: np.ndarray, stage: str) -> np.ndarray:
+    """Scales, refused unless each is finite and above 0. Ratios that are each fine compound along the graph, and
+    unchecked a chain of them overflowed with a warning or underflowed to a scale of exactly 0 without a word."""
+    if not np.all(np.isfinite(s) & (s > 0)):
+        raise PortError(f"{stage}'s scales leave floating point range: a product of the |u| it compounds is 0 or "
+                        "infinite")
     return s
+
+
+def scales_tree(g: Graph) -> np.ndarray:
+    _ratios(g.tree, "tree edge")
+    s = np.ones(len(g.agents))
+    with np.errstate(all="ignore"):  # a product out of range is refused below, not warned about
+        for parent, child, u, _ in g.tree:
+            s[child] = s[parent] * abs(u)
+    return _in_range(s, "scales_tree")
 
 
 def _anchored_solve(n: int, anchor: int, rows: list, cols: list, vals: list, rhs: np.ndarray) -> np.ndarray:
@@ -207,12 +257,15 @@ def _laplacian_entries(edges):
 
 
 def scales_log(g: Graph) -> np.ndarray:
+    _ratios(g.pairs, "pair")
     n = len(g.agents)
     rhs = np.zeros(n)
     for a, b, u, _ in g.pairs:
         rhs[b] += np.log(abs(u)); rhs[a] -= np.log(abs(u))
     rows, cols, vals = _laplacian_entries((a, b) for a, b, *_ in g.pairs)
-    return np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
+    with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
+        s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
+    return _in_range(s, "scales_log")
 
 
 def _frames(g: Graph, z: Any) -> np.ndarray:
@@ -254,6 +307,9 @@ def offsets_tree_unchecked(g: Graph, z: Any) -> np.ndarray:
     z = _frames(g, z)
     w = np.zeros(len(g.agents), dtype=complex)
     for parent, child, _, v in g.tree:
+        if not (isinstance(v, NUMBER) and np.isfinite(v)):
+            raise PortError(f"the tree edge ({parent!r:.20}, {child!r:.20}) has v = {v!r:.40}, which is not a finite "
+                            "translation")
         w[child] = w[parent] + z[parent] * v
     return w
 
@@ -268,7 +324,18 @@ def offsets_tree_refit(g: Graph, z: Any) -> np.ndarray:
     w = np.zeros(len(g.agents), dtype=complex)
     for parent, child, _, _ in g.tree:  # breadth-first: a parent's offset is set before its children's
         common = sorted(set(g.maps[parent]) & set(g.maps[child]))
-        w[child] = np.mean([z[parent] * g.maps[parent][s] + w[parent] - z[child] * g.maps[child][s] for s in common])
+        if not common:
+            raise PortError(f"the tree edge ({parent!r:.20}, {child!r:.20}) joins agents that share no station, so "
+                            "the child's offset can't be refit")
+        try:
+            with np.errstate(all="ignore"):  # a position that isn't finite is refused just below, not warned about
+                w[child] = np.mean([z[parent] * g.maps[parent][s] + w[parent] - z[child] * g.maps[child][s]
+                                    for s in common])
+        except (TypeError, ValueError):  # a position that isn't a number
+            w[child] = np.nan
+        if not np.isfinite(w[child]):
+            raise PortError(f"the tree edge ({parent!r:.20}, {child!r:.20}): a shared station's position is not a "
+                            "finite position")
     return w
 
 
@@ -279,11 +346,17 @@ def offsets_global(g: Graph, z: Any) -> np.ndarray:
     n = len(g.agents)
     rhs = np.zeros(n, dtype=complex)
     edges = []
-    for a, b, stations in g.shared:
-        for s in stations:
-            c = z[b] * g.maps[b][s] - z[a] * g.maps[a][s]
-            rhs[a] += c; rhs[b] -= c
-            edges.append((a, b))
+    try:
+        with np.errstate(all="ignore"):  # a position that isn't finite is refused just below, not warned about
+            for a, b, stations in g.shared:
+                for s in stations:
+                    c = z[b] * g.maps[b][s] - z[a] * g.maps[a][s]
+                    rhs[a] += c; rhs[b] -= c
+                    edges.append((a, b))
+    except (KeyError, TypeError, ValueError):  # a station a map doesn't hold, or a position that isn't a number
+        raise PortError(_shared_fault(g)) from None
+    if not np.all(np.isfinite(rhs)):
+        raise PortError(_shared_fault(g))
     rows, cols, vals = _laplacian_entries(edges)
     return _anchored_solve(n, g.anchor, rows, cols, vals, rhs)
 
@@ -298,11 +371,18 @@ def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
     a = np.fromiter((i for i, _, _ in g.shared), dtype=np.intp, count=m)
     b = np.fromiter((j for _, j, _ in g.shared), dtype=np.intp, count=m)
     k = np.fromiter((len(stations) for _, _, stations in g.shared), dtype=float, count=m)
-    c = np.fromiter((z[j] * sum(g.maps[j][s] for s in stations) - z[i] * sum(g.maps[i][s] for s in stations)
-                     for i, j, stations in g.shared), dtype=complex, count=m)
+    try:
+        with np.errstate(all="ignore"):  # a position that isn't finite is refused just below, not warned about
+            c = np.fromiter((z[j] * sum(g.maps[j][s] for s in stations) - z[i] * sum(g.maps[i][s] for s in stations)
+                             for i, j, stations in g.shared), dtype=complex, count=m)
+    except (KeyError, TypeError, ValueError):  # a station a map doesn't hold, or a position that isn't a number
+        raise PortError(_shared_fault(g)) from None
     rhs = np.zeros(n, dtype=complex)
-    np.add.at(rhs, a, c)
-    np.add.at(rhs, b, -c)
+    with np.errstate(all="ignore"):  # a term or a sum that isn't finite is refused just below, not warned about
+        np.add.at(rhs, a, c)
+        np.add.at(rhs, b, -c)
+    if not np.all(np.isfinite(rhs)):  # a term that isn't finite reaches rhs too, so one check holds both
+        raise PortError(_shared_fault(g))
     rows, cols = np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a])
     return _anchored_solve(n, g.anchor, rows, cols, np.concatenate([k, k, -k, -k]), rhs)
 
