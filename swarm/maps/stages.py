@@ -331,6 +331,34 @@ def pair_weights(g: Graph) -> np.ndarray:
     return w
 
 
+def _weighted_sheaf(g: Graph, w: np.ndarray) -> np.ndarray:
+    """rotations_sheaf with each pair's entry times its weight w[k], k its place in g.pairs, then the registered rule
+    (_unit_rotations: the repeat and vanish refusals hold). With every w 1.0 it is rotations_sheaf bit for bit."""
+    _ratios(g.pairs, "pair")
+    n = len(g.agents)
+    M = np.zeros((n, n), dtype=complex)
+    for k, (a, b, u, _) in enumerate(g.pairs):
+        M[a, b] = w[k] * np.exp(-1j * np.angle(u)); M[b, a] = np.conj(M[a, b])
+    lam, vectors = np.linalg.eigh(M)
+    return _unit_rotations(g, lam, vectors[:, -1])
+
+
+def _weighted_log(g: Graph, w: np.ndarray) -> np.ndarray:
+    """scales_log's least squares with each pair's row weighted by w[k], k its place in g.pairs: a weighted Laplacian
+    and right-hand side. With every w 1.0 it is scales_log bit for bit."""
+    _ratios(g.pairs, "pair")
+    n = len(g.agents)
+    rhs = np.zeros(n)
+    rows, cols, vals = [], [], []
+    for k, (a, b, u, _) in enumerate(g.pairs):
+        c = w[k]
+        rhs[b] += c * np.log(abs(u)); rhs[a] -= c * np.log(abs(u))
+        rows += [a, b, a, b]; cols += [a, b, b, a]; vals += [c, c, -c, -c]
+    with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
+        s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
+    return _in_range(s, "scales_log_w")
+
+
 def _frames(g: Graph, z: Any) -> np.ndarray:
     z = np.asarray(z)
     if z.shape != (len(g.agents),) or not np.issubdtype(z.dtype, np.number):

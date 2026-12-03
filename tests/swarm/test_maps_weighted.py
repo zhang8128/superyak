@@ -145,3 +145,19 @@ def test_weighted_sheaf_matches_its_matrix_written_out_with_each_weight_on_its_p
     assert np.allclose(quietly(lambda: st._weighted_sheaf(g, w)), expected, rtol=0, atol=1e-12)
     for other in ([3.0, 1.0, 2.0, 4.0], [1.0, 2.0, 3.0, 4.0], [1.0, 3.0, 4.0, 2.0]):  # control: weights moved show
         assert not np.allclose(quietly(lambda: st._weighted_sheaf(g, np.array(other))), expected, rtol=0, atol=1e-6)
+
+
+@pytest.mark.parametrize("stage", ["_weighted_sheaf", "_weighted_log"])
+def test_the_weighted_stages_refuse_a_pair_that_is_not_a_frame_ratio_and_name_it(stage):
+    """Rule 4, as the registered stages refuse it: by _ratios, with the pair named, before any arithmetic."""
+    with pytest.raises(PortError, match=r"the pair \(0, 2\).*not a frame ratio"):
+        quietly(lambda: getattr(st, stage)(four(u02=complex("nan")), np.ones(4)))
+    assert np.all(np.isfinite(quietly(lambda: getattr(st, stage)(four(), np.ones(4)))))  # control
+
+
+def test_weighted_log_refuses_scales_past_float_range_without_a_warning():
+    """A consistent triangle puts s2 at 1e200, and u23 = 1e200 puts s3 at 1e400: refused, not inf with a warning."""
+    with pytest.raises(PortError, match="scales_log_w's scales leave floating point range"):
+        quietly(lambda: st._weighted_log(four(1e200 + 0j, 1e200 + 0j, 1 + 0j, 1e200 + 0j), np.ones(4)))
+    s = quietly(lambda: st._weighted_log(four(1e200 + 0j, 1e200 + 0j, 1 + 0j, 1e100 + 0j), np.ones(4)))
+    assert np.all(np.isfinite(s)) and s[3] == pytest.approx(1e300, rel=1e-9)  # control: 1e300 fits
