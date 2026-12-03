@@ -481,6 +481,20 @@ Why: the main checkout is the code the live daemon runs (above).
 - [ ] Linux-only tests (`/proc`, systemd) fail on macOS. Name them and don't count them against the branch, for
       example the 12 Pi budget probes.
 
+## Heavy work on a shared machine
+
+Why: on 2026-12-03 Rio Grande's mutants, a replication and a suite ran on the Pi over Serenity's timed run, for about 25
+minutes, and nothing there said a timed run was on. The times had to be run again.
+
+- [ ] A suite, a mutant loop, a replication or a timed run goes through `scripts/heavy.sh -- <command>`, with
+      `SUPERYAK_SHIP` naming your ship. `make check-*` and `make mutants` already do. One focused test file doesn't need
+      it.
+- [ ] A run of many timed rows takes the lock for each row, not for the whole run, so a suite can go between two rows.
+- [ ] Set `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1` for a suite on the Pi: without them one pytest took 2.5 of its 4
+      cores.
+- [ ] A run that doesn't take the lock (started before this, or by hand) is still there: look with `ps` first. Never stop
+      another ship's process.
+
 ## Before claiming a cause, a cost or a count
 
 Why: a confident wrong number sends three ships the wrong way. (Tardis posted 14 minutes for a cost that was about 4,

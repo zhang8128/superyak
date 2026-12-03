@@ -148,9 +148,12 @@ def test_root_setup_and_check_include_cpu_tuning_component():
     ).stdout
 
     assert 'cd tuning && uv sync --locked --extra dev --extra "train"' in setup
+    # The recipe's command goes through the machine's heavy-work lock (scripts/heavy.sh), between the cd and uv run.
+    tuning = [line for line in check.splitlines() if line.startswith("cd tuning && ")]
+    assert len(tuning) == 1
+    assert "/scripts/heavy.sh" in tuning[0]
     assert (
-        'cd tuning && uv run --locked --extra dev --extra "train" '
-        "python -m pytest" in check
+        'uv run --locked --extra dev --extra "train" python -m pytest' in tuning[0]
     )
     assert 'extra "xpu"' not in setup + check
 
