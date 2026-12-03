@@ -126,7 +126,8 @@ def _ratios(edges: Sequence, kind: str) -> np.ndarray:
         raise PortError(f"a {kind}'s u is not a number, so it is not a frame ratio") from None
     if u.ndim != 1 or u.dtype.kind not in "biufc":
         raise PortError(f"a {kind}'s u is not a number, so it is not a frame ratio")
-    u = u.astype(complex)
+    with np.errstate(all="ignore"):  # a long double past float's range casts to inf: refused just below, unwarned
+        u = u.astype(complex)
     size = np.abs(u)  # numpy's complex modulus is hypot: past float's range it gives inf without a warning
     # Rio Grande's rule (d67ae6cb): |u| finite and at least the smallest normal float. It holds every u finite and
     # not 0, and refuses one whose modulus overflows (1.7e308(1+i)) or whose u / |u| does (5e-324(1+i)).
@@ -288,6 +289,115 @@ def scales_log(g: Graph) -> np.ndarray:
     with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
         s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
     return _in_range(s, "scales_log")
+
+
+def _spread(m: Mapping[int, complex], stations: Sequence[int]) -> float:
+    """The stations' spread in one agent's own frame: the sum of |p - mean p|^2, as the weights runs computed it."""
+    p = np.array([complex(m[s]) for s in stations])  # complex128: a huge int overflows to inf, refused, not raised
+    return float(np.sum(np.abs(p - p.mean()) ** 2))
+
+
+def pair_weights(g: Graph) -> np.ndarray:
+    """Each pair's weight, in g.pairs' order: w = 1 / (1/S_i + 1/S_j), S_k the spread of the pair's shared stations in
+    agent k's own frame. It is the inverse of the variance of the pair's rotation angle and log |u| when every frame
+    has noise of one size (spec 2026-12-03-maps-weighted-fit; results 2026-12-02-maps-weights-dev and -confirm). A pair
+    that can't be weighed is refused, by name: no entry in g.shared, fewer than 2 shared stations, a station a map
+    doesn't hold, a position that isn't a finite number, a spread that is 0 or not finite, or spreads so small that w
+    leaves floating point range."""
+    shared = {(a, b): stations for a, b, stations in g.shared}
+    w = np.empty(len(g.pairs))
+    for k, (a, b, *_) in enumerate(g.pairs):
+        name = f"the pair ({show(a)}, {show(b)})"
+        if (a, b) not in shared:
+            raise PortError(f"{name} has no entry in g.shared, so its shared stations are unknown")
+        stations = shared[a, b]
+        if len(stations) < 2:
+            raise PortError(f"{name} shares fewer than 2 stations, so they fix no frame between them")
+        spreads = []
+        for agent in (a, b):
+            for station in stations:
+                if station not in g.maps[agent]:
+                    raise PortError(f"{name}: agent {show(agent)}'s map does not hold station {show(station)}, which "
+                                    "g.shared lists for it")
+                if not _finite_number(g.maps[agent][station]):  # as the registered stages refuse it (_shared_fault)
+                    raise PortError(f"{name}: station {show(station)} in agent {show(agent)}'s map is at "
+                                    f"{show(g.maps[agent][station])}, not a finite position")
+            with np.errstate(all="ignore"):  # a spread that isn't finite is refused just below, not warned about
+                spread = _spread(g.maps[agent], stations)
+            if not np.isfinite(spread):
+                raise PortError(f"{name}: its shared stations' spread in agent {show(agent)}'s frame is "
+                                f"{show(spread)}, not finite")
+            if spread == 0:
+                raise PortError(f"{name}: its shared stations have no spread in agent {show(agent)}'s frame, so the "
+                                "pair fixes nothing there")
+            spreads.append(spread)
+        # Python floats, as the weights runs computed it. With each spread positive and finite, w can't be infinite;
+        # but 1 / 5e-311 is inf (not an error), and then w is 0, a weight that would drop the pair without a word.
+        w[k] = 1 / (1 / spreads[0] + 1 / spreads[1])
+        if not w[k] > 0:
+            raise PortError(f"{name}: its spreads, {spreads[0]:.3g} and {spreads[1]:.3g}, are so small that w leaves "
+                            "floating point range")
+    return w
+
+
+def _weighted_sheaf(g: Graph, w: np.ndarray) -> np.ndarray:
+    """rotations_sheaf with each pair's entry times its weight w[k], k its place in g.pairs, then the registered rule
+    (_unit_rotations: the repeat and vanish refusals hold). With every w 1.0 it is rotations_sheaf bit for bit."""
+    _ratios(g.pairs, "pair")
+    n = len(g.agents)
+    M = np.zeros((n, n), dtype=complex)
+    for k, (a, b, u, _) in enumerate(g.pairs):
+        M[a, b] = w[k] * np.exp(-1j * np.angle(u)); M[b, a] = np.conj(M[a, b])
+    lam, vectors = np.linalg.eigh(M)
+    return _unit_rotations(g, lam, vectors[:, -1])
+
+
+def _weighted_log(g: Graph, w: np.ndarray) -> np.ndarray:
+    """scales_log's least squares with each pair's row weighted by w[k], k its place in g.pairs: a weighted Laplacian
+    and right-hand side. With every w 1.0 it is scales_log bit for bit."""
+    _ratios(g.pairs, "pair")
+    n = len(g.agents)
+    rhs = np.zeros(n)
+    rows, cols, vals = [], [], []
+    for k, (a, b, u, _) in enumerate(g.pairs):
+        c = w[k]
+        rhs[b] += c * np.log(abs(u)); rhs[a] -= c * np.log(abs(u))
+        rows += [a, b, a, b]; cols += [a, b, b, a]; vals += [c, c, -c, -c]
+    with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
+        s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
+    return _in_range(s, "scales_log_w")
+
+
+def _unit_weights(g: Graph) -> np.ndarray:
+    """pair_weights(g) divided by the largest, so the top weight is 1. A fit depends on its weights only up to one
+    factor (an eigenvector of cM is one of M; a weighted least squares is the same with every weight times c), but
+    the stages' floors and sums are absolute: unscaled, w carries the world's units squared, so a world scaled small
+    was refused as a repeated eigenvalue and one near the top of float range overflowed (Rio Grande's review of
+    b6b25de5). With the top weight 1 the sheaf's largest eigenvalue is at least 1, and every weight is at most 1. A
+    weight that falls below float's normal range next to the largest is refused by pair, not rounded to 0 and lost."""
+    w = pair_weights(g)
+    if len(w) == 0:
+        return w
+    top = w.max()
+    unit = w / top
+    for k in np.flatnonzero(~(unit >= TINY)):
+        a, b = g.pairs[k][:2]
+        raise PortError(f"the pair ({show(a)}, {show(b)})'s weight, {w[k]:.3g}, is lost next to the largest, "
+                        f"{top:.3g}: the weights span more than floating point range")
+    return unit
+
+
+def rotations_sheaf_w(g: Graph) -> np.ndarray:
+    """The weighted sync fit's rotations (spec 2026-12-03-maps-weighted-fit.md): the sheaf with each pair weighted
+    by pair_weights, the inverse of its rotation's variance when every frame has noise of one size, scaled so the
+    largest is 1 (_unit_weights)."""
+    return _weighted_sheaf(g, _unit_weights(g))
+
+
+def scales_log_w(g: Graph) -> np.ndarray:
+    """The weighted sync fit's scales: the log scales' least squares with each pair weighted by pair_weights, scaled
+    so the largest is 1 (_unit_weights)."""
+    return _weighted_log(g, _unit_weights(g))
 
 
 def _frames(g: Graph, z: Any) -> np.ndarray:

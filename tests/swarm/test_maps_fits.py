@@ -26,6 +26,7 @@ def test_the_fits_are_the_registered_table():
         "A4": ("sheaf", "log", "tree"),
     }
     assert fits.SECONDARY == {"A3": ("tree", "tree", "global")}
+    assert fits.ADDED == {"sync_w": ("sheaf_w", "log_w", "global")}  # spec 2026-12-03-maps-weighted-fit.md
 
 
 def test_the_anchor_has_the_most_two_station_partners_and_ties_go_to_the_lowest_index():
@@ -36,7 +37,7 @@ def test_the_anchor_has_the_most_two_station_partners_and_ties_go_to_the_lowest_
     assert fits.anchor(maps) == 2
 
 
-@pytest.mark.parametrize("name", sorted(fits.FITS) + sorted(fits.SECONDARY))
+@pytest.mark.parametrize("name", sorted(fits.FITS) + sorted(fits.SECONDARY) + sorted(fits.ADDED))
 def test_every_fit_is_exact_without_noise(name):
     w = mw.nested(11, 50, 0.0)
     g = st.graph(w.maps, fits.anchor(w.maps))
