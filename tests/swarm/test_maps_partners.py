@@ -5,6 +5,7 @@ anchor over the pairs kept. These tests never use world seeds 6000 to 6019 (the 
 development run)."""
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 import pytest
@@ -230,3 +231,18 @@ def test_a_tie_in_w_goes_to_the_lower_index():
     at = {0: 0j, 1: 2 + 0j, 2: 10 + 0j, 3: 12 + 0j, 4: 20 + 0j, 5: 30 + 0j, 6: 40 + 0j, 7: 50 + 0j}
     tied = [{s: at[s] for s in held} for held in ((0, 1, 2, 3), (0, 1, 4, 5), (2, 3, 6, 7), (4, 5, 6, 7))]
     assert _pairs(pa.graph_capped(tied, 0, 1, 10, 0)) == {(0, 1), (1, 3), (2, 3)}
+
+
+@pytest.mark.parametrize("key", ["a", "\ud800", (1, 2), None], ids=["str", "lone surrogate", "tuple", "none"])
+def test_shared_stations_that_cannot_be_put_in_order_are_refused(key):
+    """A pair's shared stations are kept in sorted order, so stations of kinds that don't compare (here an int beside
+    another kind) have none: refused by name, not sorted's TypeError (the hostile-input pass, build step 5)."""
+    maps = [dict(m) for m in FOUR]
+    for m in maps[:2]:
+        m[key] = 50 + 0j
+    with pytest.raises(PortError, match=r"agents 0 and 1 share stations that can't be put in order \((\w+) and (\w+)\)"
+                       ) as refused:
+        pa.graph_capped(maps, 0, 2, 10, 0)
+    named = re.search(r"\((\w+) and (\w+)\)", str(refused.value)).groups()
+    assert set(named) == {"int", type(key).__name__}
+    assert _pairs(pa.graph_capped(FOUR, 0, 2, 10, 0)) == {(0, 1), (0, 2), (0, 3), (1, 3)}  # control: FOUR is taken

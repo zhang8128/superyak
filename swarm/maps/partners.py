@@ -97,4 +97,12 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
 
 
 def _shared(maps: Sequence[Mapping], a: int, b: int) -> tuple:
-    return tuple(sorted(set(maps[a]) & set(maps[b])))  # as st.graph lists a pair's shared stations
+    """The stations agents a and b share, sorted, as st.graph lists a pair's shared stations; refused when they are of
+    kinds that don't compare, which have no order to keep."""
+    common = set(maps[a]) & set(maps[b])
+    try:
+        return tuple(sorted(common))
+    except TypeError:
+        kinds = " and ".join(sorted({type(s).__name__ for s in common}))
+        raise PortError(f"agents {show(a)} and {show(b)} share stations that can't be put in order "
+                        f"({kinds}), so the pair's shared stations have no fixed order") from None

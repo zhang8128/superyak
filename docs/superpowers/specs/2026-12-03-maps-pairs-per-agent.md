@@ -167,6 +167,21 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
   kill. Without its call, the sparse stage met the islands as ARPACK's error -9. Cost, my arithmetic from timing one
   pairs check and one shared check: about 4 to 5% of the sparse sync fit (1.9 ms of 38 ms at 450 agents, 15 ms of 348
   ms at 1350). tests/swarm: 1,816 passed on the Mac.
+- **Step 5, the hostile-input pass of graph_capped,** each case beside st.graph on the same maps. Every bad position
+  (the string "1", None, np.str_, a list, 10**400 at both signs, NaN, 1e308(1+i)) is refused with PortError, since
+  `_weigh` checks a pair's positions before anything uses them. One gap: shared stations of kinds that don't compare
+  (a str, a lone surrogate, a tuple or None beside ints) raised sorted's TypeError. Now `_shared` refuses them by
+  name: 4 tests, written first and failing for that reason; mutants: catching ValueError instead, and naming the
+  wrong kinds, were killed; a third, the catch removed, was a SyntaxError (hollow), and the first stands for it.
+  Accepted as they are: a position True (a number, as every stage takes it); a NaN float station key, which sorts
+  without an error though floats with NaN have no total order (no world makes one; untested); and the similarity hook
+  and a Mapping whose iteration raises, which are code, not data, and fail as st.graph fails. tests/swarm: 1,820
+  passed on the Mac.
+- **Found in step 5, in st.graph on main:** it doesn't refuse a bad position. The string "1", None and 10**400 give
+  numpy's UFuncTypeError, a NaN gives LinAlgError ("SVD did not converge") with LAPACK's "illegal value" lines on
+  stderr, and 1e308(1+i) returns a Graph. tests/swarm/test_maps_refusals.py's docstring says graph() refuses a NaN or
+  infinite position before any pair is made; for a NaN it doesn't. Its mixed station kinds raise the same TypeError.
+  The fix is the next step, held to the registered rows: a refusal only, so no honest output changes.
 
 ## Out of scope
 
