@@ -35,9 +35,11 @@ class TooDeep:
 
 WRONG_TYPES = {"string": "1", "none": None, "list": [1, 2], "array": np.array([1.0, 2.0]),  # "1" parses as 1
                "too deep": TooDeep(), "huge": 10 ** 400, "huge negative": -10 ** 400}  # past float's range, both ends
+with np.errstate(over="ignore"):  # where long double is double, as on the Mac's arm64, this is inf
+    LONG_PAST_FLOAT = np.longdouble(10) ** 4000  # on the Pi's aarch64 a finite quad, whose cast to complex overflows
 NOT_RATIOS = {"nan": complex("nan"), "inf": complex("inf"), "zero": 0j, "nan_imag": complex(1, float("nan")),
               "huge modulus": complex(1.7e308, 1.7e308), "tiny modulus": complex(5e-324, 5e-324),  # Rio Grande's
-              **WRONG_TYPES}
+              "long double past float": LONG_PAST_FLOAT, **WRONG_TYPES}  # Rio Grande, 38f271c2
 NOT_POSITIONS = {"nan": complex("nan"), "inf": complex(0, float("inf")), **WRONG_TYPES}
 NAMES_IT = {"global": r"station 1 in agent 0's map is at", "global_pairs": r"station 1 in agent 0's map is at",
             "tree_refit": r"tree edge \(0, 1\)"}  # the refusal names where the bad position is, not another cause
