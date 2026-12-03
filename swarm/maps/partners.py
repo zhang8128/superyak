@@ -122,8 +122,9 @@ def _weighed(maps: Sequence[Mapping], a: int, drawn: Sequence[int], weighing: st
 def _weighed_at_once(maps: Sequence[Mapping], a: int, weighed: Sequence[tuple[int, tuple]]) -> list | None:
     """Arm V: every (b, stations) of agent a's weighed at once in numpy, by st._spread's formula (each position minus
     its own pair's mean, never sum |p|^2 - |sum p|^2 / n, which cancels far from the origin), then w as st._w computes
-    it. Its sums may add in another order than _spread's, so w may differ in the last bits. None when any spread isn't
-    finite or is 0, or any w leaves floating point range: the caller weighs that agent again one by one."""
+    it. Its sums may add in another order than _spread's, so w may differ in the last bits. None, and the caller weighs
+    that agent again one by one, unless every spread is in [SPREAD_LOW, SPREAD_HIGH] and over SPREAD_SHARE of its own
+    sum of |p|^2 (below): there V's spreads, and so its refusals, can't come out other than P's."""
     if not weighed:
         return []
     sizes = np.array([len(stations) for _, stations in weighed])  # each 2 or more: no group of 0 for reduceat
@@ -131,15 +132,26 @@ def _weighed_at_once(maps: Sequence[Mapping], a: int, weighed: Sequence[tuple[in
     held = maps[a]
     mine = np.array([complex(held[s]) for _, stations in weighed for s in stations])
     theirs = np.array([complex(maps[b][s]) for b, stations in weighed for s in stations])
-    with np.errstate(all="ignore"):  # a spread or w out of range sends the agent back to one by one, below
-        spreads = [np.add.reduceat(np.abs(p - np.repeat(np.add.reduceat(p, starts) / sizes, sizes)) ** 2, starts)
-                   for p in (mine, theirs)]
-        w = 1 / (1 / spreads[0] + 1 / spreads[1])
-    # A spread of 0 needs no test of its own: 1 / 0 is inf, so its w is 0, refused by w > 0 (mutants M13 and M14 of
-    # c451d9ae, the two removed). An infinite spread does: its 1 / inf is 0, and w would be the other side's spread.
-    if not (np.isfinite(spreads[0]).all() and np.isfinite(spreads[1]).all() and (w > 0).all()):
-        return None
+    spreads = []
+    with np.errstate(all="ignore"):  # a spread out of the band below sends the agent back to one by one
+        for p in (mine, theirs):
+            spread = np.add.reduceat(np.abs(p - np.repeat(np.add.reduceat(p, starts) / sizes, sizes)) ** 2, starts)
+            if not ((spread >= SPREAD_LOW) & (spread <= SPREAD_HIGH)
+                    & (spread > SPREAD_SHARE * np.add.reduceat(np.abs(p) ** 2, starts))).all():  # NaN fails too
+                return None
+            spreads.append(spread)
+        w = 1 / (1 / spreads[0] + 1 / spreads[1])  # each 1/S at most 1e300: w is finite and over 0, as P's is here
     return [(float(x), b) for x, (b, _) in zip(w, weighed)]
+
+
+# Where V decides alone (Rio Grande's read of 15fd4e42, 0f3cca89). P refuses a spread of exactly 0, which needs every
+# position equal; V's mean adds in another order than P's (numpy's mean adds in blocks of 8, reduceat left to right),
+# so V's spread of equal positions can be a rounding's worth over 0, at most about (n eps)^2 of their sum of |p|^2:
+# under 1e-27 up to 300 stations, so 1e-24 catches it. Over 1e-24 the mean's rounding enters a spread at second order
+# only (the deviations sum to 0), so V's and P's spreads agree to a few parts in 1e8 at worst, and inside
+# [1e-300, 1e300] neither is 0, infinite, or so small that w leaves range (1/S overflows below 5.6e-309). Any other
+# spread sends the agent to A, which is P's arithmetic: a wider band costs time, never an answer.
+SPREAD_LOW, SPREAD_HIGH, SPREAD_SHARE = 1e-300, 1e300, 1e-24
 
 
 def _shared(maps: Sequence[Mapping], a: int, b: int) -> tuple:

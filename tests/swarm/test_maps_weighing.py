@@ -229,3 +229,59 @@ def test_weigh_keeps_each_side_s_checks_before_its_spread_side_a_first():
     # spread and refuses it, before it looks at side b's stations.
     with pytest.raises(PortError, match="no spread in agent 0's frame"):
         st._weigh("the pair (0, 1)", ((0, {1: 0j, 2: 0j}), (1, {1: 0j})), (1, 2))
+
+
+# Rio Grande's read of 15fd4e42 (0f3cca89): a side whose shared stations sit on one point. P's mean (numpy's, added
+# in blocks of 8) is exact for 8 or 16 copies of 0.1+0.1j, so its spread is 0 and P refuses the pair; V's
+# np.add.reduceat adds left to right, its mean rounds off the point, and V weighed the pair at 3e-33.
+@pytest.mark.parametrize("n", [8, 16])
+@pytest.mark.parametrize("side", [0, 1])
+@pytest.mark.parametrize("arm", ARMS)
+def test_each_arm_refuses_a_side_on_one_point_as_p_does(n, side, arm):
+    one = {s: 0.1 + 0.1j for s in range(1, n + 1)}
+    other = {s: complex(s, s * s % 7) for s in range(1, n + 1)}
+    maps = [one, other] if side == 0 else [other, one]
+    with pytest.raises(PortError, match=f"^the pair \\(0, 1\\): its shared stations have no spread in agent {side}'s"):
+        pa._weighed(maps, 0, (1,), arm)
+    with pytest.raises(PortError, match=f"no spread in agent {side}'s frame"):
+        pa.graph_capped(maps, 0, K, M, 1, weighing=arm)
+
+
+def outcome(maps, arm):
+    try:
+        return pa._weighed(maps, 0, (1,), arm)
+    except PortError as error:
+        return str(error)
+
+
+def test_v_refuses_what_p_refuses_and_weighs_the_rest_as_p_over_degenerate_sides_and_far_magnitudes():
+    """Seed 9823: 2 to 30 shared stations; one side on one point, a few last bits off it, a hair off it or spread out,
+    the other side spread out; positions from 1e-160 to 1e155, where spreads leave floating point range."""
+    rng = np.random.default_rng(9823)
+    kinds = {"refused: no spread": 0, "refused: not finite": 0, "refused: w out of range": 0, "weighed": 0}
+    for n in range(2, 31):
+        for _ in range(40):
+            scale = 10.0 ** int(rng.choice([-160, -155, -154, -150, 0, 9, 150, 153, 154, 155]))
+            x = complex(*rng.random(2)) * scale
+            kind = rng.integers(4)
+            if kind == 0:  # on one point
+                ps = [x] * n
+            elif kind == 1:  # a few last bits off it
+                ps = [x * (1 + int(rng.integers(4)) * 2.0 ** -52) for _ in range(n)]
+            elif kind == 2:  # a hair off it: a spread near 1e-24 of the sum of |p|^2
+                ps = [x + scale * 1e-12 * complex(*rng.random(2)) for _ in range(n)]
+            else:  # spread out
+                ps = [x + scale * complex(*rng.random(2)) for _ in range(n)]
+            them = [complex(*rng.random(2)) * scale for _ in range(n)]
+            maps = [dict(enumerate(ps)), dict(enumerate(them))]
+            if rng.integers(2):
+                maps.reverse()
+            p, v = outcome(maps, "P"), outcome(maps, "V")
+            if isinstance(p, str):
+                assert v == p
+                kinds["refused: no spread" if "no spread" in p else "refused: not finite" if "not finite" in p
+                      else "refused: w out of range"] += 1
+            else:
+                assert len(v) == 1 and v[0][1] == p[0][1] and v[0][0] == pytest.approx(p[0][0], rel=1e-4, abs=0)
+                kinds["weighed"] += 1
+    assert min(kinds.values()) >= 20, kinds  # each way out taken, so the test can see V take another
