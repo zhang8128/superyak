@@ -1,0 +1,131 @@
+"""The capped graph's weighing arms (spec docs/superpowers/specs/2026-12-03-maps-graph-weighing.md, build step 1):
+graph_capped's `weighing` is "P" (each pair weighed by stages._weigh, as it stands), "A" (the same arithmetic without
+the re-checks graph_capped's own checks make redundant) or "V" (one agent's candidates weighed in numpy at once). Every
+arm must give P's Graph (decision 5), A with every w bit for bit (decision 2), and every refusal P makes, with P's
+message, for the first pair in P's order (decision 3). These tests use world seeds 9820 to 9822 only: never the
+grid's 6000 to 6019 or a registered run's."""
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from swarm.maps import fits
+from swarm.maps import partners as pa
+from swarm.maps import world
+from swarm.ports import PortError
+
+ARMS = ("P", "A", "V")
+K, M = 20, 4
+
+
+def shifted(maps, by):
+    """Each agent's map with every position moved by `by` in its own frame: the spreads are the same numbers, but
+    any formula that cancels (sum |p|^2 - |sum p|^2 / n) loses them far from the origin (decision 6)."""
+    return [{s: p + by for s, p in m.items()} for m in maps]
+
+
+@pytest.fixture(scope="module", params=[(9820, 150), (9821, 450)], ids=["150", "450"])
+def a_world(request):
+    seed, agents = request.param
+    return seed, world.nested(seed, agents, 1e-3).maps
+
+
+@pytest.mark.parametrize("by", [0, 1e6 * (1 + 1j), 1e9 * (1 - 1j)], ids=["at-origin", "1e6", "1e9"])
+@pytest.mark.parametrize("arm", ["A", "V"])
+def test_every_arm_builds_the_plain_build_s_graph(a_world, arm, by):
+    seed, maps = a_world
+    maps = shifted(maps, by)
+    anchor = fits.anchor(maps)
+    plain = pa.graph_capped(maps, anchor, K, M, seed, weighing="P")
+    assert pa.graph_capped(maps, anchor, K, M, seed, weighing=arm) == plain
+
+
+def test_the_default_weighing_is_the_plain_build(a_world):
+    seed, maps = a_world
+    anchor = fits.anchor(maps)
+    assert pa.graph_capped(maps, anchor, K, M, seed) == pa.graph_capped(maps, anchor, K, M, seed, weighing="P")
+
+
+def every_agent_s_weighing(maps, seed, arm):
+    return [(a, pa._weighed(maps, a, drawn, arm)) for a, drawn in pa.candidates(maps, M, seed)]
+
+
+@pytest.mark.parametrize("by", [0, 1e9 * (1 - 1j)], ids=["at-origin", "1e9"])
+def test_arm_a_weighs_every_candidate_bit_for_bit_as_p_does(a_world, by):
+    seed, maps = a_world
+    maps = shifted(maps, by)
+    plain, a = every_agent_s_weighing(maps, seed, "P"), every_agent_s_weighing(maps, seed, "A")
+    assert sum(len(w) for _, w in plain) > 0
+    assert [(agent, [(repr(w), b) for w, b in weighed]) for agent, weighed in a] == \
+        [(agent, [(repr(w), b) for w, b in weighed]) for agent, weighed in plain]
+
+
+@pytest.mark.parametrize("by", [0, 1e9 * (1 - 1j)], ids=["at-origin", "1e9"])
+def test_arm_v_weighs_the_same_candidates_in_the_same_order_within_the_last_bits(a_world, by):
+    seed, maps = a_world
+    maps = shifted(maps, by)
+    plain, v = every_agent_s_weighing(maps, seed, "P"), every_agent_s_weighing(maps, seed, "V")
+    assert [(agent, [b for _, b in weighed]) for agent, weighed in v] == \
+        [(agent, [b for _, b in weighed]) for agent, weighed in plain]
+    for (_, wv), (_, wp) in zip(v, plain):
+        for (x, _), (y, _) in zip(wv, wp):
+            assert math.isclose(x, y, rel_tol=1e-12, abs_tol=0)
+
+
+def test_a_pair_sharing_exactly_two_stations_is_weighed_alike_by_every_arm():
+    # The fewest V weighs: np.add.reduceat gives a group of 0 stations the next group's first value, not 0, so a
+    # change to the 2-station filter before it must show here (the reviewer's suggestion 1).
+    maps = [{1: 0j, 2: 1 + 0j, 3: 2j}, {1: 0.5j, 2: 2 + 1j}, {2: 1j, 3: 3 + 0j}, {1: 1 + 1j, 3: 0j, 4: 5j}]
+    plain = every_agent_s_weighing(maps, 0, "P")
+    assert any(weighed for _, weighed in plain)
+    assert every_agent_s_weighing(maps, 0, "A") == plain
+    for (agent, wv), (_, wp) in zip(every_agent_s_weighing(maps, 0, "V"), plain):
+        assert [b for _, b in wv] == [b for _, b in wp], agent
+        assert all(math.isclose(x, y, rel_tol=1e-12, abs_tol=0) for (x, _), (y, _) in zip(wv, wp))
+    graphs = [pa.graph_capped(maps, 0, K, M, 0, weighing=arm) for arm in ARMS]
+    assert graphs[1] == graphs[0] and graphs[2] == graphs[0]
+
+
+def refusals(maps):
+    said = []
+    for arm in ARMS:
+        with pytest.raises(PortError) as caught:
+            pa.graph_capped(maps, 0, K, M, 0, weighing=arm)
+        said.append(str(caught.value))
+    return said
+
+
+@pytest.mark.parametrize("maps, says", [
+    ([{1: 0j, 2: 0j, 3: 5 + 0j}, {1: 0j, 2: 1j}], "no spread in agent 0's frame"),
+    ([{1: 0j, 2: 1e200 + 0j}, {1: 0j, 2: 1j}], "spread in agent 0's frame is inf, not finite"),
+    ([{1: 0j, 2: 1e-160 + 0j}, {1: 0j, 2: 1e-160 + 0j}], "so small that w leaves floating point range"),
+], ids=["no-spread", "spread-not-finite", "w-out-of-range"])
+def test_every_arm_refuses_what_p_refuses_with_p_s_message(maps, says):
+    said = refusals(maps)
+    assert said[0].startswith("the pair (0, 1): ") and says in said[0]
+    assert said[1] == said[0] and said[2] == said[0]
+
+
+def test_a_pair_refused_on_both_sides_is_refused_for_the_drawing_agent_s_side_first():
+    # In graph_capped the sides are (the drawing agent, its candidate): agent 0 draws agent 1 first, so P names agent
+    # 0's frame though agent 1's has no spread either (the reviewer's suggestion 2).
+    said = refusals([{1: 0j, 2: 0j}, {1: 3j, 2: 3j}])
+    assert "no spread in agent 0's frame" in said[0]
+    assert said[1] == said[0] and said[2] == said[0]
+
+
+def test_the_first_refused_pair_in_p_s_order_is_the_one_named():
+    # Agent 0 draws agents 1 and 2. P weighs (0, 1) first and refuses it for agent 1's frame; an arm that took every
+    # spread in agent 0's frame first would refuse (0, 2) for agent 0's, whose spread is inf.
+    maps = [{1: 0j, 2: 1 + 0j, 3: 0j, 4: 1e200 + 0j}, {1: 0j, 2: 0j}, {3: 0j, 4: 1j}]
+    said = refusals(maps)
+    assert said[0].startswith("the pair (0, 1): ") and "no spread in agent 1's frame" in said[0]
+    assert said[1] == said[0] and said[2] == said[0]
+
+
+@pytest.mark.parametrize("weighing", ["", "p", "a", "X", "PA", " P", "P ", "\ud800", None, 1, 0, True, b"P", ["P"],
+                                      ("P",), {"P"}, 1.0])
+def test_a_weighing_that_is_not_one_of_the_arms_is_refused(weighing):
+    with pytest.raises(PortError, match="weighing must be one of P, A, V"):
+        pa.graph_capped([{1: 0j, 2: 1 + 0j}, {1: 0j, 2: 1j}], 0, K, M, 0, weighing=weighing)
