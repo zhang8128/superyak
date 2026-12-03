@@ -38,6 +38,8 @@ def test_it_agrees_with_the_registered_sheaf_rotations(case):
 
 @pytest.mark.parametrize("case", CASES)
 def test_it_is_deterministic(case):
+    # On these worlds ARPACK asks for no fresh vector, so nothing here is drawn from the OS-seeded generator
+    # (Rio Grande, b25a765c). The stage's docstring says why that is practice, not construction.
     world, g, _ = setup(*case)
     assert np.array_equal(st.rotations_sheaf_sparse(g), st.rotations_sheaf_sparse(g))
 
@@ -50,6 +52,29 @@ def test_a_ring_whose_rotations_compose_to_a_half_turn_is_refused(stage, n):
         stage(ring(n, -1 + 0j))
     closed = stage(ring(n, 1 + 0j))  # control: the loop closes, every rotation 1
     assert np.allclose(closed, 1, atol=1e-10)
+
+
+def torn(m, closing):
+    """m agents all paired with rotation 1, and one more agent paired with agents 0 and 1: rotation 1 to agent 0 and
+    `closing` to agent 1. With closing -1 the loop through the extra agent composes to a half turn, so agents 0 and 1
+    disagree by a half turn about its rotation, and the top eigenvector is 0 there exactly (swapping 0 and 1 and
+    negating the extra agent's entry maps the matrix to itself, and the top eigenvector is the clique's own, kept by
+    that map). The top eigenvalue, m - 1, is not repeated: the next is 1 at most."""
+    pairs = tuple((i, j, 1 + 0j, 0j) for i in range(m) for j in range(i + 1, m)) + ((0, m, 1 + 0j, 0j),
+                                                                                  (1, m, closing, 0j))
+    return st.Graph(maps=({},) * (m + 1), agents=tuple(range(m + 1)), anchor=0, pairs=pairs, tree=(), shared=())
+
+
+@pytest.mark.parametrize("m", [4, 40])
+@pytest.mark.parametrize("stage", [st.rotations_sheaf, "sparse"])
+def test_an_agent_whose_partners_disagree_by_a_half_turn_is_refused(stage, m):
+    # The partners run reached this refusal on simulated worlds (2026-12-02-maps-partners-dev, k = 5); this is the
+    # smallest constructed case found by hand.
+    stage = st.rotations_sheaf_sparse if stage == "sparse" else stage
+    with pytest.raises(PortError, match="vanishes"):
+        stage(torn(m, -1 + 0j))
+    agreed = stage(torn(m, 1 + 0j))  # control: the partners agree, and every agent gets rotation 1
+    assert np.allclose(agreed, 1, atol=1e-10)
 
 
 @pytest.mark.parametrize("stage", [st.rotations_sheaf, "sparse"])

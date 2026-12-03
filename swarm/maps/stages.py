@@ -194,7 +194,7 @@ def _unit_rotations(g: Graph, lam: np.ndarray, x: np.ndarray) -> np.ndarray:
     if len(lam) > 1 and lam[-1] - lam[-2] <= 1e-9 * max(1.0, abs(lam[-1])):
         raise PortError("the sheaf leaves the rotations undetermined: its top eigenvalue is repeated (a loop whose "
                         "rotations compose to a half turn does this)")
-    if np.any(np.abs(x) < 1e-12):  # defensive: no constructed case reaches it
+    if np.any(np.abs(x) < 1e-12):  # partners that disagree by a half turn about an agent (test_maps_fast_sheaf)
         raise PortError("the sheaf's top eigenvector vanishes at an agent, so it gives that agent no rotation")
     x = x / np.abs(x)
     r = x / x[g.anchor]
@@ -204,13 +204,17 @@ def _unit_rotations(g: Graph, lam: np.ndarray, x: np.ndarray) -> np.ndarray:
 
 def rotations_sheaf_sparse(g: Graph) -> np.ndarray:
     """rotations_sheaf by a sparse matrix and Lanczos (scipy's eigsh): only the top two eigenvalues and the top
-    eigenvector, which is all the registered stage uses, from a fixed start so it is deterministic. Lanczos from one
-    start finds one copy of a repeated eigenvalue, so the second comes from the matrix with the top eigenvector
-    projected out: its top eigenvalue is the second counted with repeats, and a half-turn loop is refused as the
-    registered stage refuses it. That run needs its own start: the first start's part in a repeated top space is
-    exactly the vector projected out, so from it the deflated run could never see the other copy (it missed it at
-    200 and 400 agents). Below 4 agents it is the registered stage (ARPACK takes k < n - 1). A second
-    implementation of the rotations port; nothing registered uses it."""
+    eigenvector, which is all the registered stage uses, from a fixed start. That makes it repeatable in practice,
+    not by construction: scipy 1.17.1's eigsh hands a complex matrix to eigs without its rng (arpack.py, read on the
+    Mac), so when ARPACK asks for a fresh vector, eigs draws one from a generator the OS seeds (Rio Grande,
+    b25a765c: 72 draws in one call on a star of 50, none on the development worlds, and 60 runs on each of 10 stars
+    and bipartite graphs gave one bit pattern). Lanczos from one start finds one copy of a repeated eigenvalue, so
+    the second comes from the matrix with the top eigenvector projected out: its top eigenvalue is the second
+    counted with repeats, and a half-turn loop is refused as the registered stage refuses it. That run needs its own
+    start: the first start's part in a repeated top space is exactly the vector projected out, so from it the
+    deflated run could never see the other copy (it missed it at 200 and 400 agents). Below 4 agents it is the
+    registered stage (ARPACK takes k < n - 1). A second implementation of the rotations port; nothing registered
+    uses it."""
     n, m = len(g.agents), len(g.pairs)
     if n < 4:
         return rotations_sheaf(g)
