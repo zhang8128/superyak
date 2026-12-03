@@ -138,6 +138,24 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
   the tie order also made every kept index negative, so it failed on that. A mutant reversing only the tie order
   survived; a hand case with exact ties now kills it (run alone with -k; the original passes).
 - **Suite, step 3:** tests/swarm, 1,774 passed on the Mac.
+- **Step 4:** `tests/swarm/test_maps_ports.py`, 21 tests. Every rotations, scales and offsets stage keeps its port's
+  contract on graph_capped's graphs, arm E (every holder drawn) and arm S(4), at k = 20 from each case's anchor,
+  cases 9200, 9201 and 9203. And arm E is the weights runs' exact cap: the same agents, anchor, pairs and shared, and
+  the arms' one fit (decision 3) gives the same z, w and error bit for bit. No code was needed, so the tests passed
+  on their first run. What they reach: at 150 agents E keeps 1,292 of 1,334 pairs and S(4) 1,268, a different set; at
+  450, E 5,449 of 11,918 and S(4) 5,685 (the sampled cap keeps more pairs than the exact one, since the agents'
+  sampled tops agree less); at 50, k = 20 keeps every pair, so the test's k - 1 control can't bite there (its escape
+  clause), and the graphs differ from st.graph's only in dropping the 19 pairs that share one station. Four mutants
+  of graph_capped, run against these tests alone, were killed, each read by its failure lines: a pair's ends swapped
+  (refused, no entry in g.shared), a shared station dropped (the offsets' optimality), the anchor at index 0 (the
+  tree stages' anchor contract), and pairs that don't join the agents (a singular solve).
+- **Found in step 4, older than this branch:** on a graph whose pairs and shared edges split into islands (the tree
+  still joining them), `offsets_global` and `offsets_global_pairs` return NaN offsets with only a MatrixRankWarning,
+  and `scales_log` refuses with a message about floating point range, not the split. No builder makes such a graph
+  (st.graph and graph_capped place only agents their pairs join), and a fit computes its rotations first, which
+  refuse it; so no result holds such a NaN. But the ports promise a PortError, never a NaN: the fix, test-first, is
+  the next step.
+- **Suite, step 4:** tests/swarm, 1,795 passed on the Mac.
 
 ## Out of scope
 
