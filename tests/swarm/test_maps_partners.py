@@ -20,7 +20,8 @@ def test_holders_lists_each_station_s_agents_in_order():
     assert pa.holders(HAND) == {1: (0, 2), 2: (0, 1), 3: (1, 2)}
 
 
-@pytest.mark.parametrize("maps", [[], (), None, "abc", [{1: 0j}, [1, 2]], [None], {0: {1: 0j}}])
+@pytest.mark.parametrize("maps", [[], (), None, "abc", [{1: 0j}, [1, 2]], [None], {0: {1: 0j}},
+                                  iter([{1: 0j}]), (m for m in [{1: 0j}])])  # all() would use these up
 def test_holders_and_candidates_refuse_what_is_not_a_list_of_maps(maps):
     with pytest.raises(PortError, match="maps must be a non-empty list of maps"):
         pa.holders(maps)
@@ -96,6 +97,15 @@ def test_each_other_holder_of_a_station_is_drawn_equally_often():
     assert set(counts) == set(range(10)) - {4}
     assert all(780 <= n <= 1020 for n in counts.values()), counts
 
+
+
+def test_each_agent_draws_from_its_own_stream():
+    """Ten agents hold one station. Agent 0's others are agents 1 to 9 and agent 9's are 0 to 8, so one stream shared
+    by every agent would make agent 9's draw agent 0's less one in every seed. Drawn apart, that happens in 1 seed of
+    C(9, 3) = 84."""
+    maps = [{0: 0j} for _ in range(10)]
+    draws = [_drawn(maps, 3, seed) for seed in range(200)]
+    assert sum(tuple(b - 1 for b in d[0]) == d[9] for d in draws) < 20
 
 def test_a_partner_sharing_more_stations_is_drawn_more_often():
     """Agent 0 holds stations 0 to 9; agent 1 shares five of them, agent 2 one; four fillers hold each station. With

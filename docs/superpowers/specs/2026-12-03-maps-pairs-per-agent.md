@@ -5,8 +5,9 @@ draft 1 (c66869ac) and approved it with two required changes, taken here with it
 approves in Andy's place (station law, section 3), and Andy can veto it.
 
 **It depends on an unmerged branch.** The cap needs `pair_weights`, which exists only on `serenity/maps-weighted-fit`
-(under review). Nothing here is built, and the development run doesn't run, until that branch is merged to main and
-this one is rebased on it.
+(under review). Steps 1 and 2 (`holders` and `candidates`) need nothing from it and are built
+(`swarm/maps/partners.py`). Step 3 on, and the development run, wait until that branch is merged to main and this one
+is rebased on it.
 
 ## Why
 
@@ -94,13 +95,35 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
 ## How it is built (test-first)
 
 1. `holders(maps)`: station to holders, in one pass; a hand case.
-2. `candidates(maps, holders, m, seed)`: repeatable for a seed, never the agent itself, at most m per station held.
+2. `candidates(maps, m, seed)`: repeatable for a seed, never the agent itself, at most m per station held.
    On a constructed world, a partner sharing more stations is drawn at least as often over many seeds.
 3. `graph_capped`: a hand case where the cap's choice is known. **The limit case as control:** with m at least every
    station's holders and k at least every agent's partners, its pairs equal `st.graph`'s exactly.
 4. The arms' fit on a capped graph runs through the port suite's conformance, as every stage's does.
 5. The hostile-input pass and a mutant run of every guard and constant, each in its own process, before review.
 6. The development run (its README's predictions first), then the confirm, then the scale runs.
+
+## Found in building
+
+- **Steps 1 and 2** (RED 18e42378, then GREEN): `swarm/maps/partners.py` and `tests/swarm/test_maps_partners.py`, 32
+  tests.
+- **The interface changed in one place.** `candidates(maps, m, seed)` builds the holder lists itself, where the spec
+  had them handed in: holder lists from outside could fail to match the maps, and it would have to check that. It
+  yields (agent, candidates) one agent at a time (decision 5).
+- **The draw is numpy's choice without replacement,** by measurement. I first wrote Floyd's algorithm by hand,
+  believing choice shuffled all of a station's holders, about 4,750 per station at 100k agents. Timed on the Mac
+  (numpy 2.4.3), choice of 8 took 2.2 to 2.4 us whether from 10 or from 10 million, and the hand-written draw's one
+  call took 2.2 us before its Python loop: no gain, so the plain method stays.
+- **A guard went:** skipping a station only the agent holds. Its mutant survived, and it was equivalent: an empty
+  draw leaves the stream where it was (300 of 300 seeds the same, where the draw differs between seeds in 270,
+  checked again after the change to choice), so the guard was removed.
+- **Mutants:** on the first version, 18, each in its own pytest process; 15 killed by the tests written first. Two
+  survivors were gaps, each closed by a test written after the code and run alone with -k against its mutant (killed;
+  the original passes): a generator of maps passed the checks, since all() used it up and the holder lists came back
+  empty; and one stream for every agent passed, since nothing checked that agents draw apart. The third was the guard
+  above. On the version with choice, all 17 of its mutants were killed, drawing with replacement and forgetting to
+  leave the agent out among them.
+- **Suite:** tests/swarm, 1,652 passed on the Mac.
 
 ## Out of scope
 
