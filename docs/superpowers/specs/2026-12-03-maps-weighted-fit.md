@@ -96,9 +96,9 @@ test, with a known seed found by the same search as the control (done on 6c3229d
   the entries are small but above the guard is not measured. `fits.ADDED`'s comment says where it was measured and
   where it refuses, and a test pins the refusal at seed 9401, 50 agents.
 - **Why.** Without noise, the weighted sheaf's top eigenvector has at each agent the modulus of the weight matrix's
-  Perron vector (equal to 6e-16 on seeds 9400 and 9401). The weights span four orders of magnitude (4.9e-6 to 0.13
-  at 9401 with 50 agents), so that vector piles onto the strongest pairs: at an agent with one pair it is 3e-14,
-  under the vanish guard's 1e-12.
+  Perron vector (equal to 6.7e-16 and 5.6e-16 on seeds 9400 and 9401 on the Mac; 4e-16 and 1.1e-15 on the Pi, Rio
+  Grande). The weights span four orders of magnitude (4.9e-6 to 0.13 at 9401 with 50 agents), so that vector piles
+  onto the strongest pairs: at an agent with one pair it is 3e-14, under the vanish guard's 1e-12.
 - **A candidate, not built.** The random-walk form, D^-1 M (the top eigenvector of D^-1/2 M D^-1/2, times D^-1/2,
   with D each agent's summed weight), gives every agent the same modulus without noise (max/min 1.000000 on 9400 and
   9401). D^-1/2 M D^-1/2 alone gives moduli sqrt(d_i): it helps the guard a lot but doesn't clear it by construction
@@ -116,6 +116,20 @@ test, with a known seed found by the same search as the control (done on 6c3229d
 - **Mutants** of every guard and constant added in steps 6 and 7: 9 run, 8 killed. The survivor dropped the
   `isinstance` guard on `ADDED`'s lookup, since no test asked for an unhashable name; the bad-name test now asks for
   `["sync_w"]`, which kills it and the same mutant on the `SECONDARY` line, uncovered since the grid.
+
+- **Rio Grande's review of b6b25de5 found three more, all in what the weights do to the guards.** w carries position
+  squared, and `_unit_rotations`' floor, 1e-9 * max(1, |lam|), is absolute below 1: every map times 1e-4 (seed 9401,
+  450 agents) or 1e-5 (9400) was refused as "its top eigenvalue is repeated", though nothing is. Near the top of
+  float range (40 agents on 3 stations, positions near 5e153) the weighted log's sums overflowed and the sheaf
+  blamed a repeated eigenvalue. And an int position of 10**160 or 10**300, finite as a number, crashed `_spread`,
+  which squared Python floats. The fix is his, with one addition: `_unit_weights` divides the weights by their
+  largest before both stages, since a fit depends on its weights only up to one factor, and with the top weight 1
+  the sheaf's largest eigenvalue is at least 1. The addition: weights spanning more than float range would make a
+  ratio 0 or subnormal and drop a pair unsaid, so that is refused by pair. `_spread` takes complex positions, so a
+  huge int is a spread that isn't finite. Tests: the same frames for every map times c from 1e2 to 1e-6; the
+  weighted and unweighted stages agree near the top with no warning; the ints and the range refused. 7 mutants of
+  the fix, 5 killed; the 2 survivors are killed by two tests added after the code (a subnormal ratio, and a graph
+  with one agent and no pairs).
 
 ## Out of scope
 
