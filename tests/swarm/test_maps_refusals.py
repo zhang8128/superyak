@@ -8,6 +8,7 @@ is held only to the input it reads.
 from __future__ import annotations
 
 import re
+from fractions import Fraction
 import warnings
 from dataclasses import replace
 
@@ -35,6 +36,7 @@ class TooDeep:
 WRONG_TYPES = {"string": "1", "none": None, "list": [1, 2], "array": np.array([1.0, 2.0]),  # "1" parses as 1
                "too deep": TooDeep(), "huge": 10 ** 400, "huge negative": -10 ** 400}  # past float's range, both ends
 NOT_RATIOS = {"nan": complex("nan"), "inf": complex("inf"), "zero": 0j, "nan_imag": complex(1, float("nan")),
+              "huge modulus": complex(1.7e308, 1.7e308), "tiny modulus": complex(5e-324, 5e-324),  # Rio Grande's
               **WRONG_TYPES}
 NOT_POSITIONS = {"nan": complex("nan"), "inf": complex(0, float("inf")), **WRONG_TYPES}
 NAMES_IT = {"global": r"station 1 in agent 0's map is at", "global_pairs": r"station 1 in agent 0's map is at",
@@ -112,7 +114,7 @@ def test_tree_offsets_refuse_an_edge_whose_translation_is_not_finite(name, v):
     g = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, NOT_POSITIONS[v]),) + g.tree[2:])
     with pytest.raises(PortError, match="not a finite translation"):
         quietly(lambda: stage(g, np.ones(5, dtype=complex)))
-    for honest in (np.complex64(0), np.int64(0), 0):  # control: numpy's own scalars are numbers too, not refused
+    for honest in (np.complex64(0), np.int64(0), 0, np.False_, Fraction(0)):  # control: numbers, if not Python's
         h = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, honest),) + g.tree[2:])
         assert np.allclose(quietly(lambda: stage(h, np.ones(5, dtype=complex))), 0)
     big = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, 10 ** 20),) + g.tree[2:])  # past int64, well inside float
@@ -159,3 +161,35 @@ def test_offsets_whose_sums_overflow_are_refused(name, p):
     with pytest.raises(PortError, match="overflow"):
         quietly(lambda: OFFSETS[name](with_position(p), np.ones(5, dtype=complex)))
     assert np.all(np.isfinite(quietly(lambda: OFFSETS[name](with_position(1e300), np.ones(5, dtype=complex)))))
+
+
+@pytest.mark.parametrize("u", [np.finfo(float).tiny, 1e-300, 1e308, complex(1e308, -1e308) / 2],
+                         ids=["tiny", "1e-300", "1e308", "1e308 at an angle"])
+@pytest.mark.parametrize("name", sorted(U_STAGES))
+def test_a_u_whose_modulus_is_inside_float_range_is_honest(name, u):
+    """Rio Grande's rule refuses |u| past float's range or below its smallest normal; the ends just inside stay."""
+    assert np.all(np.isfinite(quietly(lambda: U_STAGES[name](path(u + 0j)))))
+
+
+@pytest.mark.parametrize("name", ["tree", "unchecked"])
+def test_tree_offsets_refuse_a_translation_or_a_sum_past_float_range(name):
+    """Rio Grande: with every v 1.7e308 the carried sum overflowed, and with z = v = 1e200 the product z v did; both
+    gave inf with numpy's warning. A translation is taken when z_parent v is a finite number, as a position is."""
+    stage = st.offsets_tree_unchecked if name == "unchecked" else st.offsets_tree
+    g = path(1 + 0j)
+    every = replace(g, tree=tuple((p, c, u, 1.7e308 + 0j) for p, c, u, _ in g.tree))
+    with pytest.raises(PortError, match="floating point range"):
+        quietly(lambda: stage(every, np.ones(5, dtype=complex)))
+    big = replace(g, tree=tuple((p, c, u, 1e200 + 0j) for p, c, u, _ in g.tree))
+    with pytest.raises(PortError, match="not a finite translation"):
+        quietly(lambda: stage(big, np.full(5, 1e200, dtype=complex)))
+    assert np.all(np.isfinite(quietly(lambda: stage(big, np.ones(5, dtype=complex)))))  # control: 1e200 alone fits
+
+
+@pytest.mark.parametrize("p, frame", [(1.7e308 + 0j, 10), (np.float32(1e10), 1e300)], ids=["1.7e308", "float32"])
+def test_refit_says_overflow_when_the_positions_are_finite_but_their_sum_is_not(p, frame):
+    """Rio Grande (d67ae6cb): a position of 1.7e308 with frames of 10 overflowed the refit's sum, and the refusal said
+    the position wasn't finite. A numpy float32 position is a finite number too."""
+    with pytest.raises(PortError, match=r"tree edge \(0, 1\).*positions are finite.*overflow"):
+        quietly(lambda: st.offsets_tree_refit(with_position(p), np.full(5, frame, dtype=complex)))
+    assert np.all(np.isfinite(quietly(lambda: st.offsets_tree_refit(with_position(p), np.ones(5, dtype=complex)))))
