@@ -23,8 +23,10 @@ OFFSETS = {"tree": st.offsets_tree, "tree_refit": st.offsets_tree_refit, "global
            "global_pairs": st.offsets_global_pairs}
 READ_MAPS = sorted(set(OFFSETS) - {"tree"})  # offsets_tree reads only the tree edges' own translations
 READ_SHARED = ["global", "global_pairs"]  # tree_refit finds an edge's shared stations from the maps themselves
-NOT_RATIOS = {"nan": complex("nan"), "inf": complex("inf"), "zero": 0j, "nan_imag": complex(1, float("nan"))}
-NOT_POSITIONS = {"nan": complex("nan"), "inf": complex(0, float("inf"))}
+WRONG_TYPES = {"string": "1", "none": None, "list": [1, 2], "array": np.array([1.0, 2.0])}  # "1" parses as 1
+NOT_RATIOS = {"nan": complex("nan"), "inf": complex("inf"), "zero": 0j, "nan_imag": complex(1, float("nan")),
+              **WRONG_TYPES}
+NOT_POSITIONS = {"nan": complex("nan"), "inf": complex(0, float("inf")), **WRONG_TYPES}
 NAMES_IT = {"global": r"station 1 in agent 0's map is at", "global_pairs": r"station 1 in agent 0's map is at",
             "tree_refit": r"tree edge \(0, 1\)"}  # the refusal names where the bad position is, not another cause
 
