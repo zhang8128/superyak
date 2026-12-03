@@ -23,7 +23,17 @@ OFFSETS = {"tree": st.offsets_tree, "tree_refit": st.offsets_tree_refit, "global
            "global_pairs": st.offsets_global_pairs}
 READ_MAPS = sorted(set(OFFSETS) - {"tree"})  # offsets_tree reads only the tree edges' own translations
 READ_SHARED = ["global", "global_pairs"]  # tree_refit finds an edge's shared stations from the maps themselves
-WRONG_TYPES = {"string": "1", "none": None, "list": [1, 2], "array": np.array([1.0, 2.0])}  # "1" parses as 1
+
+
+class TooDeep:
+    """Stands for a value nested past repr's limit, as test_swarm_hostile_values.TooDeepToShow does: its repr raises."""
+
+    def __repr__(self) -> str:
+        raise RecursionError("maximum recursion depth exceeded while getting the repr of an object")
+
+
+WRONG_TYPES = {"string": "1", "none": None, "list": [1, 2], "array": np.array([1.0, 2.0]),  # "1" parses as 1
+               "too deep": TooDeep(), "huge": 10 ** 400, "huge negative": -10 ** 400}  # past float's range, both ends
 NOT_RATIOS = {"nan": complex("nan"), "inf": complex("inf"), "zero": 0j, "nan_imag": complex(1, float("nan")),
               **WRONG_TYPES}
 NOT_POSITIONS = {"nan": complex("nan"), "inf": complex(0, float("inf")), **WRONG_TYPES}
@@ -78,10 +88,11 @@ def test_offsets_refuse_a_position_that_is_not_a_finite_number(name, p):
     assert np.allclose(quietly(lambda: OFFSETS[name](path(1 + 0j), z)), 0)  # control: every offset 0
 
 
+@pytest.mark.parametrize("station", [7, TooDeep()], ids=["7", "too deep"])
 @pytest.mark.parametrize("name", READ_SHARED)
-def test_offsets_refuse_a_shared_station_that_a_map_does_not_hold(name):
+def test_offsets_refuse_a_shared_station_that_a_map_does_not_hold(name, station):
     g = path(1 + 0j)
-    g = replace(g, shared=((0, 1, (0, 1, 7)),) + g.shared[1:])
+    g = replace(g, shared=((0, 1, (0, 1, station)),) + g.shared[1:])
     with pytest.raises(PortError, match="does not hold"):
         quietly(lambda: OFFSETS[name](g, np.ones(5, dtype=complex)))
 
