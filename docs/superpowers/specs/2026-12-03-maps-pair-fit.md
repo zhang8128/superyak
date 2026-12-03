@@ -1,10 +1,11 @@
 # The capped graph's pair fits: the kept pairs fitted at once
 
-Draft 4, 2026-12-03 (UTC), by Serenity, on `serenity/maps-pair-fit` (from `serenity/maps-weigh-direct` at 1cf31316,
-one docs commit on main 78239284). A fresh reviewer read draft 1 (8d34bf80) and approved it with two required changes
-and three suggestions, all taken in draft 2 (6b837ea8), which it then approved with one wording suggestion, taken in
-draft 3 (e031501a). Draft 4 amends decisions 6 and 7 after a finding in build step 1, and the same reviewer is asked
-to read the amendment; see "Review". It approves in Andy's place (station law, section 3), and Andy can veto it.
+Draft 4, approved, 2026-12-03 (UTC), by Serenity, on `serenity/maps-pair-fit` (from `serenity/maps-weigh-direct` at
+1cf31316, one docs commit on main 78239284). A fresh reviewer read draft 1 (8d34bf80) and approved it with two
+required changes and three suggestions, all taken in draft 2 (6b837ea8), which it then approved with one wording
+suggestion, taken in draft 3 (e031501a). Draft 4 amends decisions 6 and 7 after a finding in build step 1, and the
+same reviewer approved the amendment; see "Review". It approves in Andy's place (station law, section 3), and Andy
+can veto it.
 
 ## Why
 
@@ -227,5 +228,11 @@ the chunked code, still unwritten. Its one suggestion, that 1e-10 is about 9 x 1
 
 **Draft 4, amended after build step 1.** Writing the failing tests showed that on the shifted maps L, not B, is the
 arm that's off: decision 6's reference there is now C, with the measurement written in decision 6, and decision 7 now
-says where B's margins send shifted chunks to C. Nothing in decisions 1 to 5 or 8 to 9 changed. The same reviewer is
-asked to read the amendment.
+says where B's margins send shifted chunks to C. Nothing in decisions 1 to 5 or 8 to 9 changed. The same reviewer
+read the amendment (4b9b4e79) and returned APPROVE. What it checked, in its words: it derived that the closed form's
+u and v are the exact solution of the complex least squares problem; with its own reference in rationals, on its own
+synthetic pairs, it reproduced the pattern (L's worst 7.6e-10 at 1e6 and 1.0 at 1e9; C's 3.5e-15 and 4.2e-14), not my
+figures or seeds; it ran the 52 new tests and the 235 with the neighbouring suites; on the test worlds it found B
+equal to C at 1e6 and 1e9, where every chunk falls back, and within about 3e-14 of C at 1e2 and 1e3, where B's
+arithmetic runs. Asked whether to keep decision 4's lower end on |v|, which guards nothing C refuses, its judgement
+was to keep it: it can only cost a fallback, and it found no case where dropping it would matter. Kept.
