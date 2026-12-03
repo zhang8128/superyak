@@ -280,6 +280,51 @@ def scales_log(g: Graph) -> np.ndarray:
     return _in_range(s, "scales_log")
 
 
+def _spread(m: Mapping[int, complex], stations: Sequence[int]) -> float:
+    """The stations' spread in one agent's own frame: the sum of |p - mean p|^2, as the weights runs computed it."""
+    p = np.array([m[s] for s in stations])
+    return float(np.sum(np.abs(p - p.mean()) ** 2))
+
+
+def pair_weights(g: Graph) -> np.ndarray:
+    """Each pair's weight, in g.pairs' order: w = 1 / (1/S_i + 1/S_j), S_k the spread of the pair's shared stations in
+    agent k's own frame. It is the inverse of the variance of the pair's rotation angle and log |u| when every frame
+    has noise of one size (spec 2026-12-03-maps-weighted-fit; results 2026-12-02-maps-weights-dev and -confirm). A pair
+    that can't be weighed is refused, by name: no entry in g.shared, fewer than 2 shared stations, a station a map
+    doesn't hold, a spread that is 0 or not finite, or spreads so small that w leaves floating point range."""
+    shared = {(a, b): stations for a, b, stations in g.shared}
+    w = np.empty(len(g.pairs))
+    for k, (a, b, *_) in enumerate(g.pairs):
+        name = f"the pair ({show(a)}, {show(b)})"
+        if (a, b) not in shared:
+            raise PortError(f"{name} has no entry in g.shared, so its shared stations are unknown")
+        stations = shared[a, b]
+        if len(stations) < 2:
+            raise PortError(f"{name} shares fewer than 2 stations, so they fix no frame between them")
+        spreads = []
+        for agent in (a, b):
+            for station in stations:
+                if station not in g.maps[agent]:
+                    raise PortError(f"{name}: agent {show(agent)}'s map does not hold station {show(station)}, which "
+                                    "g.shared lists for it")
+            with np.errstate(all="ignore"):  # a spread that isn't finite is refused just below, not warned about
+                spread = _spread(g.maps[agent], stations)
+            if not np.isfinite(spread):
+                raise PortError(f"{name}: its shared stations' spread in agent {show(agent)}'s frame is "
+                                f"{show(spread)}, not finite")
+            if spread == 0:
+                raise PortError(f"{name}: its shared stations have no spread in agent {show(agent)}'s frame, so the "
+                                "pair fixes nothing there")
+            spreads.append(spread)
+        # Python floats, as the weights runs computed it. With each spread positive and finite, w can't be infinite;
+        # but 1 / 5e-311 is inf (not an error), and then w is 0, a weight that would drop the pair without a word.
+        w[k] = 1 / (1 / spreads[0] + 1 / spreads[1])
+        if not w[k] > 0:
+            raise PortError(f"{name}: its spreads, {spreads[0]:.3g} and {spreads[1]:.3g}, are so small that w leaves "
+                            "floating point range")
+    return w
+
+
 def _frames(g: Graph, z: Any) -> np.ndarray:
     z = np.asarray(z)
     if z.shape != (len(g.agents),) or not np.issubdtype(z.dtype, np.number):
