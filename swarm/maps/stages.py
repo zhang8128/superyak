@@ -146,7 +146,8 @@ def _shared_fault(g: Graph) -> str:
                 if not (isinstance(g.maps[k][station], NUMBER) and np.isfinite(g.maps[k][station])):
                     return (f"station {station!r:.40} in agent {k!r:.20}'s map is at {g.maps[k][station]!r:.40}, "
                             "not a finite position")
-    return "a shared station's position, times its frame, is not a finite position: it overflows"
+    return ("the shared stations' positions, times their frames, overflow the sums: no finite position comes "
+            "out")
 
 
 def rotations_tree(g: Graph) -> np.ndarray:
@@ -221,12 +222,22 @@ def rotations_sheaf_sparse(g: Graph) -> np.ndarray:
     return _unit_rotations(g, np.array([second[0], top[0]]), x)
 
 
+def _in_range(s: np.ndarray, stage: str) -> np.ndarray:
+    """Scales, refused unless each is finite and above 0. Ratios that are each fine compound along the graph, and
+    unchecked a chain of them overflowed with a warning or underflowed to a scale of exactly 0 without a word."""
+    if not np.all(np.isfinite(s) & (s > 0)):
+        raise PortError(f"{stage}'s scales leave floating point range: a product of the |u| it compounds is 0 or "
+                        "infinite")
+    return s
+
+
 def scales_tree(g: Graph) -> np.ndarray:
     _ratios(g.tree, "tree edge")
     s = np.ones(len(g.agents))
-    for parent, child, u, _ in g.tree:
-        s[child] = s[parent] * abs(u)
-    return s
+    with np.errstate(all="ignore"):  # a product out of range is refused below, not warned about
+        for parent, child, u, _ in g.tree:
+            s[child] = s[parent] * abs(u)
+    return _in_range(s, "scales_tree")
 
 
 def _anchored_solve(n: int, anchor: int, rows: list, cols: list, vals: list, rhs: np.ndarray) -> np.ndarray:
@@ -252,7 +263,9 @@ def scales_log(g: Graph) -> np.ndarray:
     for a, b, u, _ in g.pairs:
         rhs[b] += np.log(abs(u)); rhs[a] -= np.log(abs(u))
     rows, cols, vals = _laplacian_entries((a, b) for a, b, *_ in g.pairs)
-    return np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
+    with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
+        s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
+    return _in_range(s, "scales_log")
 
 
 def _frames(g: Graph, z: Any) -> np.ndarray:
@@ -364,11 +377,12 @@ def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
                              for i, j, stations in g.shared), dtype=complex, count=m)
     except (KeyError, TypeError, ValueError):  # a station a map doesn't hold, or a position that isn't a number
         raise PortError(_shared_fault(g)) from None
-    if not np.all(np.isfinite(c)):
-        raise PortError(_shared_fault(g))
     rhs = np.zeros(n, dtype=complex)
-    np.add.at(rhs, a, c)
-    np.add.at(rhs, b, -c)
+    with np.errstate(all="ignore"):  # a term or a sum that isn't finite is refused just below, not warned about
+        np.add.at(rhs, a, c)
+        np.add.at(rhs, b, -c)
+    if not np.all(np.isfinite(rhs)):  # a term that isn't finite reaches rhs too, so one check holds both
+        raise PortError(_shared_fault(g))
     rows, cols = np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a])
     return _anchored_solve(n, g.anchor, rows, cols, np.concatenate([k, k, -k, -k]), rhs)
 
