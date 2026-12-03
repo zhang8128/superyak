@@ -1,7 +1,8 @@
-"""The weighted sync fit (spec docs/superpowers/specs/2026-12-03-maps-weighted-fit.md, draft 2), build step 1:
-pair_weights. For a pair (i, j) with shared stations C, S_k = sum over C of |p - mean p|^2 in agent k's own frame, and
-w = 1 / (1/S_i + 1/S_j): the inverse of the variance of the pair's rotation angle and log |u| when every frame has
-noise of one size (weights-dev README; confirmed 40 of 40, weights-confirm README).
+"""The weighted sync fit (spec docs/superpowers/specs/2026-12-03-maps-weighted-fit.md, draft 2): build steps 1 to 7, and
+Rio Grande's review of b6b25de5 (the weights' units). Step 1 is pair_weights. For a pair (i, j) with shared stations
+C, S_k = sum over C of |p - mean p|^2 in agent k's own frame, and w = 1 / (1/S_i + 1/S_j): the inverse of the
+variance of the pair's rotation angle and log |u| when every frame has noise of one size (weights-dev README;
+confirmed 40 of 40, weights-confirm README).
 """
 from __future__ import annotations
 
@@ -73,13 +74,18 @@ REFUSED = {
                     r"the pair \(0, 2\).*fewer than 2"),
     "not held": (lambda: three(shared=((1, 2, (1, 2)), (0, 2, (1, 2, 9)), (0, 1, (0, 1, 2)))),
                  r"the pair \(0, 2\).*does not hold station 9"),
-    # spreads above 0 but so small that 1/S overflows: w would come out 0, a weight that drops the pair unsaid
     # Step 7's hostile pass: a position that isn't a number crashed pair_weights (TypeError, OverflowError,
     # ValueError) where the registered stages refuse it as "not a finite position", by _finite_number.
     **{f"position {name}": (lambda v=v: with_agent_2({1: v, 2: 3 + 0j}),
                             r"the pair \(0, 2\): station 1 in agent 2's map is at .*not a finite position")
        for name, v in (("str", "abc"), ("None", None), ("10**400", 10 ** 400), ("surrogate", "\ud800"),
                        ("list", [1, 2]), ("Decimal", decimal.Decimal(1)))},
+    # Rio Grande on b6b25de5: an int position finite as a number but huge squares past float range in _spread; it
+    # crashed with OverflowError, and is a spread that isn't finite
+    **{f"int 10**{k}": (lambda k=k: with_agent_2({1: 10 ** k, 2: 3 + 0j}),
+                        r"the pair \(0, 2\): its shared stations' spread in agent 2's frame is .*not finite")
+       for k in (160, 300)},
+    # spreads above 0 but so small that 1/S overflows: w would come out 0, a weight that drops the pair unsaid
     "out of range": (lambda: three(maps=({0: 0j, 1: 1e-155 + 0j, 2: 0j}, {0: 0j, 1: 1e-155 + 0j, 2: 1e-155j},
                                          {1: 0j, 2: 3 + 0j})),
                      r"the pair \(0, 1\).*floating point range"),
@@ -179,6 +185,7 @@ def test_the_weighted_stages_are_in_the_tables_and_weigh_each_pair_by_pair_weigh
     from swarm.maps import drive, fits
     _, g, _ = drive.setup(9400, 50, 1e-3)
     w = quietly(lambda: st.pair_weights(g))
+    w = w / w.max()  # the stages scale the weights so the largest is 1 (Rio Grande's review; tests at the end)
     assert np.array_equal(quietly(lambda: fits.ROTATIONS["sheaf_w"](g)), st._weighted_sheaf(g, w))
     assert np.array_equal(quietly(lambda: fits.SCALES["log_w"](g)), st._weighted_log(g, w))
     assert not np.allclose(fits.ROTATIONS["sheaf_w"](g), fits.ROTATIONS["sheaf"](g), rtol=0, atol=1e-12)  # control
@@ -254,3 +261,52 @@ def test_where_the_weights_localize_the_sheaf_s_top_eigenvector_sync_w_refuses_a
     for k, (a, b, *_) in enumerate(g.pairs):
         W[a, b] = W[b, a] = w[k]
     assert np.abs(np.linalg.eigh(W)[1][:, -1]).min() < 1e-12  # the Perron vector itself nearly vanishes there
+
+
+# Rio Grande's review of b6b25de5: w carries position squared, so the weighted stages depended on the world's units.
+# _unit_rotations' floor, 1e-9 * max(1, |lam|), is absolute below 1, and a world scaled small was refused as "its top
+# eigenvalue is repeated"; near the top of float range the sums overflowed. A fit depends on its weights only up to
+# one factor, so the stages divide them by the largest.
+
+def _scaled(g, c):
+    return replace(g, maps=tuple({s: c * p for s, p in m.items()} for m in g.maps))
+
+
+def test_the_weighted_stages_give_the_same_frames_whatever_the_world_s_units():
+    from swarm.maps import drive
+    _, g, _ = drive.setup(9401, 450, 1e-3)  # refused from c = 1e-4 before the scaling (9400 from 1e-5)
+    w, z, s = (quietly(lambda: f(g)) for f in (st.pair_weights, st.rotations_sheaf_w, st.scales_log_w))
+    for c in (1e2, 1e-2, 1e-4, 1e-6):
+        gc = _scaled(g, c)
+        assert np.allclose(quietly(lambda: st.pair_weights(gc)), c * c * w, rtol=1e-12, atol=0)  # control: units moved
+        assert np.allclose(quietly(lambda: st.rotations_sheaf_w(gc)), z, rtol=0, atol=1e-9), c
+        assert np.allclose(quietly(lambda: st.scales_log_w(gc)), s, rtol=1e-9, atol=0), c
+
+
+def near_the_top(scale=5e153):
+    """40 agents holding the same 3 stations, every pair linked, no noise, frames 0.5 to 1.5 in size: the weights reach
+    5e307. The sums of the weighted log overflowed (24 warnings, then a wrong reason) and the sheaf warned."""
+    rng = np.random.default_rng(1)
+    truth = scale * np.array([0, 1, 1j])
+    maps = [{s: complex(truth[s] / ((0.5 + rng.random()) * np.exp(2j * np.pi * rng.random()))) for s in range(3)}
+            for _ in range(40)]
+    return quietly(lambda: st.graph(maps, 0, similarity=st.pair_similarity_closed))
+
+
+def test_near_the_top_of_float_range_the_weighted_stages_agree_with_the_unweighted_ones_without_a_warning():
+    g = near_the_top()
+    assert len(g.pairs) == 40 * 39 // 2 and quietly(lambda: st.pair_weights(g)).max() > 1e307  # control: the top
+    # with no noise every pair is exact, so any weights give the truth: the unweighted stages are the reference
+    assert np.allclose(quietly(lambda: st.rotations_sheaf_w(g)), st.rotations_sheaf(g), rtol=0, atol=1e-9)
+    assert np.allclose(quietly(lambda: st.scales_log_w(g)), st.scales_log(g), rtol=1e-9, atol=0)
+
+
+@pytest.mark.parametrize("stage", ["rotations_sheaf_w", "scales_log_w"])
+def test_weights_spanning_more_than_float_range_are_refused_by_pair_not_rounded_to_zero(stage):
+    # agent 0's stations 1e-150 apart, agent 1's and 2's 1e150: the pairs with agent 0 weigh about 1e-300, (1, 2)
+    # about 3e299, and their ratio, 3e-600, is 0 as a float: the pair would drop out unsaid
+    g = three(maps=({0: 0j, 1: 1e-150 + 0j, 2: 1e-150j}, {0: 0j, 1: 1e150 + 0j, 2: 1e150j}, {1: 0j, 2: 1e150 + 0j}))
+    assert np.all(quietly(lambda: st.pair_weights(g)) > 0)  # control: each weight alone is honest
+    with pytest.raises(PortError, match=r"the pair \(0, 1\)'s weight .*more than floating point range"):
+        quietly(lambda: getattr(st, stage)(g))
+    assert np.all(np.isfinite(quietly(lambda: getattr(st, stage)(three()))))  # control: the same graph, no fault
