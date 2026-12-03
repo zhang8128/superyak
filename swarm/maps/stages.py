@@ -293,7 +293,7 @@ def scales_log(g: Graph) -> np.ndarray:
 
 def _spread(m: Mapping[int, complex], stations: Sequence[int]) -> float:
     """The stations' spread in one agent's own frame: the sum of |p - mean p|^2, as the weights runs computed it."""
-    p = np.array([m[s] for s in stations])
+    p = np.array([complex(m[s]) for s in stations])  # complex128: a huge int overflows to inf, refused, not raised
     return float(np.sum(np.abs(p - p.mean()) ** 2))
 
 
@@ -368,15 +368,36 @@ def _weighted_log(g: Graph, w: np.ndarray) -> np.ndarray:
     return _in_range(s, "scales_log_w")
 
 
+def _unit_weights(g: Graph) -> np.ndarray:
+    """pair_weights(g) divided by the largest, so the top weight is 1. A fit depends on its weights only up to one
+    factor (an eigenvector of cM is one of M; a weighted least squares is the same with every weight times c), but
+    the stages' floors and sums are absolute: unscaled, w carries the world's units squared, so a world scaled small
+    was refused as a repeated eigenvalue and one near the top of float range overflowed (Rio Grande's review of
+    b6b25de5). With the top weight 1 the sheaf's largest eigenvalue is at least 1, and every weight is at most 1. A
+    weight that falls below float's normal range next to the largest is refused by pair, not rounded to 0 and lost."""
+    w = pair_weights(g)
+    if len(w) == 0:
+        return w
+    top = w.max()
+    unit = w / top
+    for k in np.flatnonzero(~(unit >= TINY)):
+        a, b = g.pairs[k][:2]
+        raise PortError(f"the pair ({show(a)}, {show(b)})'s weight, {w[k]:.3g}, is lost next to the largest, "
+                        f"{top:.3g}: the weights span more than floating point range")
+    return unit
+
+
 def rotations_sheaf_w(g: Graph) -> np.ndarray:
     """The weighted sync fit's rotations (spec 2026-12-03-maps-weighted-fit.md): the sheaf with each pair weighted
-    by pair_weights, the inverse of its rotation's variance when every frame has noise of one size."""
-    return _weighted_sheaf(g, pair_weights(g))
+    by pair_weights, the inverse of its rotation's variance when every frame has noise of one size, scaled so the
+    largest is 1 (_unit_weights)."""
+    return _weighted_sheaf(g, _unit_weights(g))
 
 
 def scales_log_w(g: Graph) -> np.ndarray:
-    """The weighted sync fit's scales: the log scales' least squares with each pair weighted by pair_weights."""
-    return _weighted_log(g, pair_weights(g))
+    """The weighted sync fit's scales: the log scales' least squares with each pair weighted by pair_weights, scaled
+    so the largest is 1 (_unit_weights)."""
+    return _weighted_log(g, _unit_weights(g))
 
 
 def _frames(g: Graph, z: Any) -> np.ndarray:

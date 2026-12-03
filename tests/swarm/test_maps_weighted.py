@@ -288,8 +288,8 @@ def near_the_top(scale=5e153):
     5e307. The sums of the weighted log overflowed (24 warnings, then a wrong reason) and the sheaf warned."""
     rng = np.random.default_rng(1)
     truth = scale * np.array([0, 1, 1j])
-    maps = [{s: complex(truth[s] / ((0.5 + rng.random()) * np.exp(2j * np.pi * rng.random()))) for s in range(3)}
-            for _ in range(40)]
+    frames = [(0.5 + rng.random()) * np.exp(2j * np.pi * rng.random()) for _ in range(40)]  # one per agent
+    maps = [{s: complex(truth[s] / z) for s in range(3)} for z in frames]
     return quietly(lambda: st.graph(maps, 0, similarity=st.pair_similarity_closed))
 
 
@@ -302,11 +302,19 @@ def test_near_the_top_of_float_range_the_weighted_stages_agree_with_the_unweight
 
 
 @pytest.mark.parametrize("stage", ["rotations_sheaf_w", "scales_log_w"])
-def test_weights_spanning_more_than_float_range_are_refused_by_pair_not_rounded_to_zero(stage):
-    # agent 0's stations 1e-150 apart, agent 1's and 2's 1e150: the pairs with agent 0 weigh about 1e-300, (1, 2)
-    # about 3e299, and their ratio, 3e-600, is 0 as a float: the pair would drop out unsaid
-    g = three(maps=({0: 0j, 1: 1e-150 + 0j, 2: 1e-150j}, {0: 0j, 1: 1e150 + 0j, 2: 1e150j}, {1: 0j, 2: 1e150 + 0j}))
+@pytest.mark.parametrize("far", [1e150, 3e4])
+def test_weights_spanning_more_than_float_range_are_refused_by_pair_not_rounded_to_zero(stage, far):
+    # agent 0's stations 1e-150 apart, agent 1's and 2's `far`: the pairs with agent 0 weigh about 1e-300. At 1e150,
+    # (1, 2) weighs 3e299 and the ratio, 3e-600, is 0 as a float: the pair would drop out unsaid. At 3e4, (1, 2) weighs
+    # 3e8 and the ratios, 4.4e-309 and 3.3e-309, are below float's normal range but not 0 (a check for > 0 lets them by)
+    g = three(maps=({0: 0j, 1: 1e-150 + 0j, 2: 1e-150j}, {0: 0j, 1: far + 0j, 2: far * 1j}, {1: 0j, 2: far + 0j}))
     assert np.all(quietly(lambda: st.pair_weights(g)) > 0)  # control: each weight alone is honest
-    with pytest.raises(PortError, match=r"the pair \(0, 1\)'s weight .*more than floating point range"):
+    with pytest.raises(PortError, match=r"the pair \(0, 1\)'s weight, .*more than floating point range"):
         quietly(lambda: getattr(st, stage)(g))
     assert np.all(np.isfinite(quietly(lambda: getattr(st, stage)(three()))))  # control: the same graph, no fault
+
+
+@pytest.mark.parametrize("stage", ["rotations_sheaf", "scales_log"])
+def test_a_graph_of_one_agent_and_no_pairs_gets_what_the_unweighted_stage_gives(stage):
+    g = st.Graph(maps=({0: 0j, 1: 1 + 0j},), agents=(0,), anchor=0, pairs=(), tree=(), shared=())
+    assert np.array_equal(quietly(lambda: getattr(st, stage + "_w")(g)), getattr(st, stage)(g))  # [1], no max of none
