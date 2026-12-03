@@ -1,8 +1,9 @@
 # The capped graph's weighing: where the build's time goes, and what may take it back
 
-Draft 1, 2026-12-03 (UTC), by Serenity, on `serenity/maps-weigh` (from `serenity/maps-solve` at e0cafc88, which holds
-main cd2fbb19). A fresh reviewer approves it in Andy's place (station law, section 3), and Andy can veto it. Rio
-Grande's three points (all hands, 9b27e4aa) are in it as decisions 2, 5 and 6.
+Draft 2, 2026-12-03 (UTC), by Serenity, on `serenity/maps-weigh` (from `serenity/maps-solve` at e0cafc88, which holds
+main cd2fbb19). A fresh reviewer read draft 1 (7f590f91) and approved it with two required changes, both taken here
+with its three suggestions; see "Review". It approves in Andy's place (station law, section 3), and Andy can veto it.
+Rio Grande's three points (all hands, 9b27e4aa) are decisions 2, 5 and 6.
 
 ## Why
 
@@ -42,7 +43,10 @@ agent to keep 20, and 17,839,535 calls of `_finite_number`. Whether 0.677 holds 
 ## Decisions
 
 1. **Arms.** P, the plain build as it stands. A, the re-check dropped (decision 2). V, one agent's candidates weighed
-   in numpy at once (decision 3). R, Rust, is not built in this spec (decision 7).
+   in numpy at once (decision 3). R, Rust, is not built in this spec (decision 7). The arm is a parameter of
+   graph_capped, `weighing`, with the default "P", as `similarity`, `m` and `k` are parameters and as `scale.frames`
+   takes its solve: never module state a runner sets, which could leak from one test to the next and can't be pinned
+   per call. Existing callers pass today's arguments and get P.
 2. **Arm A** (Rio Grande's point 1) splits `_weigh` in two: the checked entry every caller has today, and the
    arithmetic behind it (the spreads, their refusals for a spread that is zero or not finite, and w's refusal when it
    leaves floating point range). graph_capped calls the arithmetic directly, after `_checked_maps`. The arithmetic is
@@ -67,10 +71,13 @@ agent to keep 20, and 17,839,535 calls of `_finite_number`. Whether 0.677 holds 
 8. **What keeps a place,** by the build's seconds at 100,000 on the Pi, the same graph in every run (decision 5):
    - A replaces P's path in graph_capped if its build is at least 10% faster than P's.
    - V replaces A if its build is at least 15% faster than A's (or than P's, if A didn't keep its place).
-   - Anything less is a tie, written down, and the plainer arm stays.
-9. **The registered runs keep their code.** Every earlier run script calls graph_capped as it is today; an arm that
-   keeps its place changes graph_capped's internals only, with the same Graph by decision 5, so their rows still
-   reproduce.
+   - Anything less is a tie, written down, and the plainer arm stays. A result within 3 percentage points of its bar,
+     either side, is run twice more at that size, and the median of the three builds decides.
+9. **The registered runs keep their code.** Every earlier run script calls graph_capped with today's arguments, so it
+   gets graph_capped's default. Only arm A may become that default, because only A gives P's Graph by construction
+   (decision 2). Arm V, if it keeps its place, is passed explicitly by `scale.graph` alone, and graph_capped's
+   default stays P or A. V is checked only at this spec's own seeds and sizes, not at the registered scripts' own, so
+   it never runs under their rows.
 
 ## Measured before it keeps its place
 
@@ -98,10 +105,13 @@ agent to keep 20, and 17,839,535 calls of `_finite_number`. Whether 0.677 holds 
 
 1. `tests/swarm/test_maps_weighing.py`, first failing: for worlds at 150 and 450 agents and their shifted copies,
    graph_capped with each arm returns P's Graph exactly; A's w equals P's bit for bit on the same pairs; every
-   refusal `_weigh` makes today (a spread of 0, a spread that isn't finite, w out of range) is made by A and by V with
-   the same message. Then arm A, then arm V, each to green.
-2. The arms are chosen inside partners.py by a module-level name the development and confirm runners set; the
-   default stays P until decision 8 says otherwise. No caller's signature changes.
+   refusal `_weigh` makes today (a spread of 0, a spread that isn't finite, w out of range) is made by A and by V
+   with the same message, including which side is named when both sides would refuse (side a before side b, as
+   `_weigh` checks them). A named case of a pair sharing exactly 2 stations, the fewest V weighs, so a change to the
+   filter before it can't reach numpy's zero-length group in `np.add.reduceat` unseen. Then arm A, then arm V, each
+   to green.
+2. `weighing` is refused with PortError unless it is one of "P", "A", "V", by the hostile-input pass (wrong types,
+   empty, a lone surrogate). Its default is "P" until decision 8 says otherwise; no existing call changes.
 3. Mutants of every guard the arms add, each in its own process after a control run.
 4. The development run's README, predictions and runner committed before its run; then the run; then the confirm's.
 
@@ -113,4 +123,23 @@ agent to keep 20, and 17,839,535 calls of `_finite_number`. Whether 0.677 holds 
 
 ## Review
 
-Not yet reviewed.
+A fresh reviewer (a Claude agent that took no part in writing it, started by Serenity on the Mac) read draft 1,
+7f590f91, with the code it names, and returned APPROVE WITH REQUIRED CHANGES. What it checked, in its words: it
+traced `_checked_maps`, `_shared` and `_weigh` and confirmed the membership test and the `_finite_number` re-check
+"can never fire on graph_capped's path"; it recomputed 0.677, 0.163, 0.160 and about 70 per agent, and read the
+100,000 C0 row from `solve_confirm_pi.jsonl` itself (607.9742 / 669.0 = 0.909); `tests/swarm/test_maps_partners.py`
+passed, 68. Unverified by it: Rio Grande's 9b27e4aa, and the scratch timings, judged only for consistency.
+
+Required, and taken:
+
+1. Decision 9 held for A by construction but not for V, which would have run under the registered scripts' seeds
+   unchecked if it became graph_capped's default. Now only A may be the default, and V is passed by `scale.graph`
+   alone (decision 9).
+2. A module-level arm selector was risky where every other switch in this code is a parameter. The arm is now
+   graph_capped's `weighing` parameter (decision 1).
+
+Suggested, and taken:
+
+1. A named test at exactly 2 shared stations, for `np.add.reduceat` (build step 1).
+2. Side a's refusal before side b's, tested by name (build step 1).
+3. A re-run rule near the bars: within 3 points, two more runs and the median (decision 8).
