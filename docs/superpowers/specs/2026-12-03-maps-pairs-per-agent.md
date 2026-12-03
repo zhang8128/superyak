@@ -1,7 +1,12 @@
 # Pairs per agent: the maps glue toward 100k agents
 
-Draft 1, 2026-12-03 (UTC), by Serenity, on `serenity/maps-scale` (from main at 4a8a3874). For a fresh reviewer, who
-approves specs in Andy's place (station law, section 3); Andy can veto it.
+Draft 2, 2026-12-03 (UTC), by Serenity, on `serenity/maps-scale` (from main at 4a8a3874). A fresh reviewer read
+draft 1 (c66869ac) and approved it with two required changes, taken here with its five suggestions; see "Review". It
+approves in Andy's place (station law, section 3), and Andy can veto it.
+
+**It depends on an unmerged branch.** The cap needs `pair_weights`, which exists only on `serenity/maps-weighted-fit`
+(under review). Nothing here is built, and the development run doesn't run, until that branch is merged to main and
+this one is rebased on it.
 
 ## Why
 
@@ -12,8 +17,10 @@ per tripling of the agents, to 965,146 pairs at 4050 agents, with the graph taki
 square, 100k agents is about 610 times the 4050 row: about 65 minutes and a few hundred GB for the graph alone.
 
 The weighted-fit confirm run (`../results/2026-12-02-maps-weights-confirm/`) sent a cap here: keeping each agent's
-20 partners with the largest w (arm E) beat sync in 39 of 40 cases, median 0.791. It was chosen from the full graph,
-which is the thing that can't be built at 100k. This spec is about where an agent's partners come from instead.
+20 partners with the largest w, with the sync fit unweighted (arm E), had at most 0.95 of the error of sync on all
+pairs (arm A) in 39 of 40 cases, and less in all 40, median 0.791. Weighting those kept pairs as well (arm G) was
+not reliably better: median 0.798, and better than E in 24 of 40. The cap was chosen from the full graph, which is
+the thing that can't be built at 100k. This spec is about where an agent's partners come from instead.
 
 ## The mechanism (my reasoning, before any measurement)
 
@@ -33,6 +40,9 @@ which is the thing that can't be built at 100k. This spec is about where an agen
 - **A precedent, second and labelled:** approximate nearest-neighbour graphs are built the same way, from a sample of
   candidates rather than all pairs (NN-descent, Dong, Charikar and Li, 2011). It is not the reason; the reason is
   the draw's lean above.
+- **Checked by the reviewer, by simulation** on committed code (1350 agents, seed 777001): across 108,836 pairs,
+  Spearman(s, w) = 0.896, and the draw's recall of each agent's true top 20 by w rose with m: 0.37, 0.59, 0.84 and
+  0.97 at m = 2, 4, 8 and 16, against 0.06 for a uniform draw as large as m = 8's.
 
 ## Decisions
 
@@ -40,40 +50,46 @@ which is the thing that can't be built at 100k. This spec is about where an agen
    by a generator seeded from (seed, agent), so a graph is repeatable. m is measured, not chosen here: the
    development run tries 2, 4, 8 and 16.
 2. **The cap is the confirm run's:** w by `pair_weights`' formula on the pair's shared stations, k = 20. k is not
-   tuned again here.
-3. **A second graph builder,** `graph_capped(maps, anchor, k, m, seed, similarity)`, returns the same `Graph`. Its
+   tuned again here. w only chooses the pairs.
+3. **One fit scores every arm: sync, unweighted,** by its sparse stages: `rotations_sheaf_sparse`, `scales_log` and
+   `offsets_global_pairs`, as the partners run used them. The arms differ only in their pairs: **A**, all pairs;
+   **E**, the exact cap (the top 20 by w from the full graph); **S(m)**, the sampled cap. Weighting the kept pairs is
+   out, since arm G earned nothing over E. So the 100k path needs no weighted sheaf, dense or sparse.
+4. **A second graph builder,** `graph_capped(maps, anchor, k, m, seed, similarity)`, returns the same `Graph`. Its
    `pairs` and `shared` hold the kept pairs only. It never calls `shared_counts`. `st.graph` and the registered grid
    don't change.
-4. **A sparse weighted sheaf.** `sheaf_w` builds a dense n by n matrix: 160 GB at 100k. A sparse version, from
-   `rotations_sheaf_sparse`'s Lanczos with the weights scaled so the largest is 1 (`_unit_weights`), is a second
-   implementation of the rotations port. It is held to the conformance suite and to `sheaf_w` within 1e-9 wherever
-   both run. The scales (`_anchored_solve`, a sparse direct solve) and `offsets_global_pairs` are sparse already.
-5. **Python first.** The candidate loop is about 1.5e7 small intersections at 100k with m = 8. If the Pi's measured
+5. **One agent at a time.** Candidates are drawn, intersected and cut to k for one agent before the next, so the
+   working set is one agent's 19m candidates plus the pairs kept so far.
+6. **Python first.** The candidate loop is about 1.5e7 small intersections at 100k with m = 8. If the Pi's measured
    time makes it the bottleneck, a Rust port is its own later step (Andy, 11-21: new components in Rust where
    practical), held to the Python's output exactly.
-6. **The capped graph keeps its place only by measurement** (below). A tie with the exact cap is written down.
+7. **The sampled cap keeps its place only by measurement** (below). A tie is written down.
 
 ## Measured before it keeps its place
 
 - **Development** (seeds 9470-9474, unused before this spec; control: the same search finds 9340): at 450 and 1350
-  agents, where every pair still runs, the sync_w fit on the sampled cap for each m, beside the exact cap (the top
-  20 by w from the full graph) and all pairs. Recorded: the error on the evaluated agents, pairs kept, whether they
-  join every agent, time and exact peak. Predictions are written before the run, in its README.
-- **Confirm** on fresh seeds with the m the development run chose, pre-registered as the weights confirm was.
-- **Scale on the Pi:** 4050, 12,150, 36,450 and 100,000 agents, one seed each, under the memory watchdog: time,
-  peak, joined, and the evaluated agents' error. Andy's picture says the error falls as the agents grow. That is
-  measured here, not assumed.
+  agents, where every pair still runs, arms A, E and S(m) for each m. Recorded: the error on the evaluated agents,
+  pairs kept, whether they join every agent, time and exact peak. Its README, written before the run, fixes in
+  numbers what counts as S(m) beating A, and as S(m) tying E or A, and how m is chosen.
+- **Confirm** on fresh seeds with that m, pre-registered as the weights confirm was.
+- **Scale:** 4050 agents on the Mac with all three arms (A fits there: 638 MB in the scale run), then 12,150, 36,450
+  and 100,000 on the Pi, one seed each, under the memory watchdog: time, peak, joined, and the evaluated agents'
+  error. A runs on the Pi while it fits in memory. Andy's picture says the error falls as the agents grow. That is
+  measured for S, not assumed.
 
 ## Risks named now
 
+- **No baseline past about 14,000 agents.** All pairs can't be built there (the scale run's square puts 8 GB near
+  14,000), so S's gain over A is measured only up to the largest size A runs at. Past it, the results say S runs
+  and what its error is, not that it beats A.
 - **The top eigenvector can localize.** At k = 5 and 10 the partners run's 1350-agent cases were all refused as "the
-  sheaf's top eigenvector vanishes at an agent", and `sync_w` refuses 2 of 5 development seeds at 50 agents. Sparser
-  graphs with weights over orders of magnitude are where that happens. It is counted in every row. If it bites, the
-  random-walk form D^-1 M is the candidate, with its own measured gain.
+  sheaf's top eigenvector vanishes at an agent". k = 20 ran at 1350, but the sampled cap is sparser in a different
+  way. Counted in every row; if it bites, the random-walk form D^-1 M is the candidate, with its own measured gain.
 - **Joining:** a draw can leave an agent with no candidate sharing 2 stations, so it isn't placed. Counted.
-- **The evaluated agents** are the 50-agent world's, from `drive.setup`; every one must be placed at each size.
-- **Memory** (my estimate, to be measured): about 2 million kept pairs at 100k, with about 8 shared stations each,
-  under 4 GB in Python.
+- **The evaluated agents** are the 50-agent world's, from `drive.setup`. If one is not placed in an S(m) graph, that
+  row records it as a failure of S(m) at that size, and m is not changed within a run.
+- **Memory** (my estimate, measured in every row): about 2 million kept pairs at 100k, with about 8 shared stations
+  each, under 4 GB in Python, with decision 5's working set on top.
 
 ## How it is built (test-first)
 
@@ -82,11 +98,26 @@ which is the thing that can't be built at 100k. This spec is about where an agen
    On a constructed world, a partner sharing more stations is drawn at least as often over many seeds.
 3. `graph_capped`: a hand case where the cap's choice is known. **The limit case as control:** with m at least every
    station's holders and k at least every agent's partners, its pairs equal `st.graph`'s exactly.
-4. The sparse weighted sheaf: within 1e-9 of `sheaf_w` on development seeds; conformance; refusals as `sheaf_w`'s.
+4. The arms' fit on a capped graph runs through the port suite's conformance, as every stage's does.
 5. The hostile-input pass and a mutant run of every guard and constant, each in its own process, before review.
-6. The development run (its README's predictions first), then the confirm, then the scale run on the Pi.
+6. The development run (its README's predictions first), then the confirm, then the scale runs.
 
 ## Out of scope
 
-- Tuning k; a world whose noise differs between agents; changing `FITS` or the registered grid.
-- A Rust port, until the Pi's times call for it (decision 5).
+- Tuning k; weighting the kept pairs; a world whose noise differs between agents; changing `FITS` or the grid.
+- A Rust port, until the Pi's times call for it (decision 6).
+
+## Review
+
+A fresh reviewer read draft 1 (c66869ac) on 2026-12-03 and approved it with changes. Its verdict is posted whole in
+the room (fc83e341). Taken:
+- **Required:** the dependency on `serenity/maps-weighted-fit` is now stated at the top.
+- **Required:** one fit for every arm. Draft 1 said "the sync_w fit" for the sampled cap and left the others open.
+  The confirm run's arm G (the cap, weighted) earned nothing over E (the cap, unweighted), so every arm is scored by
+  unweighted sync. That also drops draft 1's sparse weighted sheaf, and with it suggestion 7, its missing name.
+- **Suggested, taken:** the tie is fixed in numbers in the development README before the run (decision 7); no
+  baseline past about 14,000 agents is now a risk; the working set while drawing is decision 5; an unplaced
+  evaluated agent is recorded as a failure of that row.
+
+The reviewer also simulated the draw on committed code and found it leans as the spec reasoned (Mechanism, last
+item), and checked every number and commit id against the committed files, and the seeds' freshness.
