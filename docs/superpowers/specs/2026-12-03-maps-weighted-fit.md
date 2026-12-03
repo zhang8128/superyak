@@ -1,7 +1,8 @@
 # A weighted sync fit for the maps glue
 
-Draft 1, 2026-12-03 (UTC), by Serenity, on `serenity/maps-weighted-fit` (from main at 6c3229de). For a fresh
-reviewer, who approves it in Andy's place (station law, section 3); Andy can veto it.
+Draft 2, 2026-12-03 (UTC), by Serenity, on `serenity/maps-weighted-fit` (from main at 6c3229de). A fresh reviewer
+read draft 1 (3090f698) and approved it with one required change, taken here with its three suggestions; see
+"Review". It approves in Andy's place (station law, section 3), and Andy can veto it.
 
 ## Why
 
@@ -50,26 +51,33 @@ inverse, and the noise's size drops out. It is symmetric in i and j.
    spread that isn't finite, and a pair in `g.pairs` with no entry in `g.shared`. Fewer than 2 shared stations
    can't reach here, since `graph()` pairs only agents sharing 2 or more; the helper refuses it all the same.
 5. **Dense only.** A weighted sparse sheaf is a second implementation, which earns its place by a measured gain
-   when there's a size where the dense one costs too much. The sparse stage's 90 to 98 times at 1350 agents says
-   that day will come, but not in this step.
+   when there's a size where the dense one costs too much. The unweighted sparse stage was 43 to 44 times faster at
+   1350 agents on the Mac (`2026-12-02-maps-stage-profile/sheaf_gain.out`) and 90 to 98 times on the Pi (Rio
+   Grande's timing in the room, b25a765c, not committed), which says that day will come, but not in this step.
 
 ## How it is built (test-first)
 
 Each test is written and seen failing before the code it covers.
 
 1. `pair_weights` on a constructed 3-agent graph matches a hand computation; it is symmetric when i and j swap
-   frames; and each refusal in decision 4 fires, with a control that the same graph without the fault passes.
+   frames; and each refusal in decision 4 fires, with a control that the same graph without the fault passes. A
+   spread tiny but above zero is honest input, not refused: its w is tiny, finite, and comes with no warning.
 2. **With every weight exactly 1.0**, `_weighted_sheaf` and `_weighted_log` equal the registered
    `rotations_sheaf` and `scales_log` bit for bit on the development seeds (multiplying by 1.0 is exact). This is
-   the control that the weighting is the only change.
+   the control that the weighting is the only change. And on a hand-worked graph of 4 agents with chosen weights
+   that differ pair by pair, both match a computation written out in the test, so a weight landing on the wrong
+   pair fails.
 3. Port conformance comes from the suite as it stands, once the stages are in the tables: it runs every name in
    `fits.ROTATIONS` and `fits.SCALES`, and the offsets' optimality for every pair of them. No test pins those two
-   tables' keys, so nothing in the suite changes (checked by grep on 6c3229de).
+   tables' keys (checked by grep on 6c3229de), so the stages' conformance needs no change. Step 6 changes the
+   two tests that run every fit.
 4. **Reproduction:** `sync_w`'s error on 2 of the confirm run's 450-agent cases equals its committed C column to
    1e-9 relative. The run was on the Mac, so expect it exact here and within 1e-9 on the Pi. These seeds are
    spent; this is a reproduction, not a claim.
 5. **Zero noise:** at noise 0, `sync_w`'s error is below 1e-9 on one development seed.
-6. The hostile-input pass on `pair_weights`'s inputs (wrong types, NaN, huge, empty), and a mutant run of every
+6. **The fit tables:** `fits.composes("sync_w")` is True, and the port suite's two tests that run every fit read
+   `fits.ADDED` as well as `FITS` and `SECONDARY`, so `sync_w`'s offsets are checked to come from its own stage.
+7. The hostile-input pass on `pair_weights`'s inputs (wrong types, NaN, huge, empty), and a mutant run of every
    guard and constant added, each in its own session, before review.
 
 Development seeds 9400-9404, checked as unused in `swarm/`, `tests/` and `docs/superpowers/` before the first
@@ -83,3 +91,20 @@ test, with a known seed found by the same search as the control (done on 6c3229d
 - The pairs-per-agent cap by w (39 of 40 in the confirm run). It goes in the pairs-per-agent spec for the 100k
   scale, with its own measurement.
 - Changing `FITS` or the registered grid.
+
+## Review
+
+A fresh reviewer read draft 1 (3090f698) on 2026-12-03 and approved it with changes. Its verdict is posted whole in
+the room. Taken:
+- **Required:** decision 5 cited "90 to 98 times at 1350 agents", which no committed file holds. It now cites the
+  Mac's committed 43 to 44 times and names the Pi's 90 to 98 as Rio Grande's uncommitted timing.
+- **Suggested, taken:** a hand-worked 4-agent test with weights that differ by pair (build step 2); `composes` and
+  the port suite's every-fit tests reading `fits.ADDED` (step 6); a tiny nonzero spread as honest input (step 1).
+  The reviewer's simulation found the variance formula 30 to 60% off when noise is as large as the spread, a regime
+  no confirm row reached; a pair there gets a small weight either way, so it is recorded, not refused.
+
+The reviewer also derived the weight independently from the world's noise and the closed pair fit, and found it by
+simulation within 1 to 3% of the measured variance in six configurations, the same w right for both stages; and it
+rechecked every number and commit id, the grep of the grid's modules, the bit-equality of weights of 1.0 (run), and
+the seeds.
+
