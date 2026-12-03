@@ -126,7 +126,8 @@ def _ratios(edges: Sequence, kind: str) -> np.ndarray:
         raise PortError(f"a {kind}'s u is not a number, so it is not a frame ratio") from None
     if u.ndim != 1 or u.dtype.kind not in "biufc":
         raise PortError(f"a {kind}'s u is not a number, so it is not a frame ratio")
-    u = u.astype(complex)
+    with np.errstate(all="ignore"):  # a long double past float's range casts to inf: refused just below, unwarned
+        u = u.astype(complex)
     size = np.abs(u)  # numpy's complex modulus is hypot: past float's range it gives inf without a warning
     # Rio Grande's rule (d67ae6cb): |u| finite and at least the smallest normal float. It holds every u finite and
     # not 0, and refuses one whose modulus overflows (1.7e308(1+i)) or whose u / |u| does (5e-324(1+i)).
