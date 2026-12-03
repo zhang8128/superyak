@@ -60,6 +60,45 @@ Not predicted, reported: the pairs kept at each size for these seeds, and how A 
 
 Rows go to `weigh_dev_mac.jsonl`, appended, one per process, in the order of the plan.
 
-## Results
+## Results, run 1 (V as at 15fd4e42)
 
-Not run yet.
+Run 2026-12-03 (UTC), 14:09:07 to 14:20:47, on the Mac (1-minute loads 1.62 to 3.32), 54 rows in
+`weigh_dev_mac.jsonl`, every process exiting 0 and none killed. The faster build of two, in seconds:
+
+| agents | seed | P (0, 1e6, 1e9) | A (0, 1e6, 1e9) | V (0, 1e6, 1e9) | pairs |
+|---|---|---|---|---|---|
+| 1,350 | 9811 | 1.370, 1.379, 1.380 | 1.208, 1.184, 1.187 | 0.648, 0.637, 0.642 | 21,268 |
+| 1,350 | 9812 | 1.451, 1.434, 1.447 | 1.239, 1.241, 1.236 | 0.660, 0.655, 0.671 | 21,246 |
+| 4,050 | 9811 | 5.125, 5.204, 5.172 | 4.399, 4.454, 4.434 | 2.324, 2.333, 2.355 | 73,881 |
+| 4,050 | 9812 | 5.307, 5.315, 5.359 | 4.526, 4.540, 4.556 | 2.399, 2.399, 2.399 | 73,859 |
+| 12,150 | 9811 | 16.825, 16.934, 17.016 | 14.475, 14.413, 14.528 | 7.641, 7.729, 7.701 | 235,349 |
+| 12,150 | 9812 | 17.012, 17.089, 17.293 | 14.478, 14.693, 14.701 | 7.707, 7.782, 7.890 | 235,003 |
+
+Against the predictions:
+
+1. Held: every A row has P's Graph.
+2. Held: every V row has P's Graph, at every shift.
+3. Held: every row's two builds agree.
+4. Held: A / P at 12,150, unshifted, is 0.860 (9811) and 0.851 (9812), inside 0.80 to 0.95, and under the 10% bar's
+   0.90 on the Mac. Across all 18 cells it is 0.850 to 0.882.
+5. Held: V / A at 12,150, unshifted, is 0.528 and 0.532, inside 0.45 to 0.70. Across all cells, 0.524 to 0.543.
+6. Held: the largest move from a shift is 2.4%.
+7. Held: the largest peak is 489.4 MB.
+
+**V as run here has a fault,** found by Rio Grande's read of 15fd4e42 (0f3cca89), not by this run: it weighs a pair
+that P refuses when a side's stations sit on one point. No such pair is in these worlds, so every V row still has
+P's Graph, but run 1 is not a run of the V that may keep its place. 7644032e fixes V (it decides alone only inside a
+band, and sends any other agent to A); run 2 below runs the whole plan again on it. Which arms go to the Pi is read
+from run 2.
+
+## Run 2, after the fix (7644032e), written before it runs
+
+The same plan, as `weigh_dev_all.py mac2`, its rows in `weigh_dev_mac2.jsonl`. P and A are unchanged since run 1;
+V now sends an agent to A when any of its spreads is outside [1e-300, 1e300] or at most 1e-24 of its own sum of
+|p|^2. My reasoning, not measured: near the origin and at 1e6 no spread here comes near either edge, but at 1e9 two
+shared stations a few thousandths apart give a spread about 1e-24 of that sum, so some agents there go to A.
+
+1. Predictions 1, 3, 4 and 7 again, and prediction 2 for the fixed V.
+2. V / A at 12,150, unshifted, is within 5% of run 1's in each seed.
+3. Unshifted and at 1e6, V's build moves by at most 10% from run 1's in each cell.
+4. At 1e9, V's build is between 0% and 30% slower than its unshifted build in the same run, seed and size.

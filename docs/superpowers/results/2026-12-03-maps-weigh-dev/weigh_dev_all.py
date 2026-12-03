@@ -24,6 +24,7 @@ ARMS = ("P", "A", "V")
 SHIFTS = ("0", "1e6", "1e9")
 PLANS = {  # where: (limit in MB, timeout in s, seeds, sizes)
     "mac": (3072, 1800, (9811, 9812), (1350, 4050, 12150)),
+    "mac2": (3072, 1800, (9811, 9812), (1350, 4050, 12150)),  # run 2: the same plan, after V's fix 7644032e
     "smoke": (1024, 600, (9701,), (450,)),  # checks the scripts run; its rows are not the run's
 }
 
