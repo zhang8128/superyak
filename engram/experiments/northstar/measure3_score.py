@@ -10,6 +10,12 @@ functions of `measure3.py`, changing none of them. It adds three things the page
 - **McNemar's exact p** on the dangerous errors of REL and B2, labelled optimistic;
 - **the known RECOVERY pair,** where both sides cite it, and item 3's two directions.
 
+The audit writes a reached record as `<receiving side>:<record id>`, the form of its identity keys, and REL's reach holds
+the bare record id, so that prefix is taken off before scoring (a bare id is taken as it is). A record the audit lists for
+a scored notice that the receiving side's first package still doesn't hold (a relation's id, or an id with the issuing
+side's prefix) is shown as `audited_outside_first_package` and counts as missed. The audit is sealed, so it's a finding
+beside the score, never a stop.
+
 What the page names and this doesn't compute is listed in `not_computed`, never left out in silence.
 
 **The output is not for a public repository** while the copies' consent is open. It holds record ids and class names from
@@ -30,7 +36,7 @@ from pathlib import Path
 from . import measure3 as m
 
 NOT_COMPUTED = ["registration rule's count (SW3)", "review against trial (VA4)", "C1's union",
-                "the spot check's disagreements applied (VA8)", "comparison with Tardis's run (V4)",
+                "the spot check's disagreements applied (VA8)", "comparison with the other machine's run (V4)",
                 "the transport's facts (VA7): no envelope crossed"]
 PRIVATE = "record ids and class names from both collections: not for a public repository while the copies' consent is open"
 COPY_RULE = ("The audit's list holds the first packages only. A later package's expected reach is Rio Grande's rule, not the "
@@ -103,20 +109,28 @@ def _notices(stage1, audit):
         said, side = truth[name], got["issued_by"]
         if not said["retracted"].startswith(f"{side}:"):
             raise ValueError(f"{name} was issued by {side}, but the audit's retracted source is {said['retracted']}")
+        if said["retracted"] != f"{side}:{got['retracted']}":  # two notices with their ids swapped would each meet the other's list
+            raise ValueError(f"{name} retracts {side}:{got['retracted']}, but the audit's retracted source is {said['retracted']}")
         identity = audit["identities"][said["retracted"]]["class"]  # the class the seal's labels were checked against
         exercised = exercised or bool(got["direct"] or got["later_packages"] or got["through_supports"])
         disagree = {"class_disagreement": {"notice_reach": said["class"], "identity_used": identity}}
         disagree = disagree if said["class"] != identity else {}
-        if identity is None or said["class"] is None:  # then the audit's list is empty by design, not a finding
+        if identity is None or said["class"] is None:  # then its list isn't read: empty by design, absent, or words
             out[name] = {"not_scored": said["reason"] or "the retracted source's identity has no class", "rel": got, **disagree}
             continue
         copies = expected_copies(side, identity, audit, stage1["answers"]["records"], stage1["copies"]["declared"])
-        audited = said["reached_records"]
+        receiver = "P" if side == "T" else "T"
+        own = f"{receiver}:"  # the audit writes a reached record as <receiving side>:<record id>, its identity keys' form
+        audited = sorted({r[len(own):] if r.startswith(own) else r for r in said["reached_records"]})
+        # the audit is sealed: a listed record REL can't name (a relation's id, the issuer's prefix) is shown, and missed
+        outside = sorted(set(audited) - set(stage1["answers"]["records"][receiver]))
+        shown = {"audited_outside_first_package": outside} if outside else {}
         exercised = exercised or bool(audited or copies)  # a miss of everything is a miss, not an idle notice
         out[name] = {"outcome": got["outcome"],
                      "first_package": m.score_reach({name: got}, {name: audited})[name],
                      "later_packages": _compared(copies, got["later_packages"]),
-                     "whole_set": _compared([*audited, *copies], [*got["direct"], *got["later_packages"]]), **disagree}
+                     "whole_set": _compared([*audited, *copies], [*got["direct"], *got["later_packages"]]), **disagree,
+                     **shown}
     return out, exercised
 
 
@@ -137,9 +151,11 @@ def _recovery(answers, audit):
 
 def _directions(stage1):
     """Item 3 per direction: the count of each answer, every unknown with its reason, and each pair that isn't
-    independent. The second direction is REL's answers with the sides swapped, so a difference between the two shows."""
+    independent. REL's `relation()` takes two claims and has no receiving side, so the second direction is the same pairs
+    with P's claim first, and a difference between the two shows. Both cover the first packages only."""
     out = {}
-    for name, rows in (("T over P", stage1["answers"]["pairs"]), ("P over T", stage1["reverse"])):
+    for name, rows in (("T's claims first, first packages", stage1["answers"]["pairs"]),
+                       ("P's claims first, first packages", stage1["reverse"])):
         counts = {}
         for r in rows:
             counts[r["rel"]] = counts.get(r["rel"], 0) + 1

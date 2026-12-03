@@ -15,8 +15,8 @@ authorization step is built.
 copies' consent is open. So the command refuses an `--out` inside a git checkout.
 
 Usage, from `atlas/`, with a private folder outside any checkout:
-`python -m workbench.measure3_run --t T1.json T2.json --p P1.json P2.json --t-notices T-notices.json
---p-notices P-notices.json --out ~/.superyak/private/measure3/stage1`"""
+`M=~/.superyak/private/measure3; python -m workbench.measure3_run --t $M/T1.json $M/T2.json --p $M/P1.json $M/P2.json
+--t-notices $M/T-notices.json --p-notices $M/P-notices.json --out $M/stage1`"""
 from __future__ import annotations
 
 import argparse
@@ -85,7 +85,9 @@ def _reach(notice, side, receiver, held):
         finally:
             store.close()
     in_first, later = split(direct, first_ids)
-    return {"issued_by": side, "direct": in_first, "later_packages": later,
+    sentence = notice["payload"]["sentence"]  # a retraction's record, or the one a correction replaces
+    retracted = sentence["old"]["record_id"] if sentence.get("notice") == "correction" else sentence["record_id"]
+    return {"issued_by": side, "retracted": retracted, "direct": in_first, "later_packages": later,
             "through_supports": sorted(supports - direct), "outcome": strongest(outcomes)}
 
 
