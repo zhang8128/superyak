@@ -123,11 +123,20 @@ def test_tree_offsets_refuse_an_edge_whose_translation_is_not_finite(name, v):
     assert np.all(np.isfinite(quietly(lambda: stage(big, np.ones(5, dtype=complex)))))  # np.isfinite(10**20) raises
 
 
+HELD = tuple({0: 0j, 1: 1 + 0j, 2: 1j} for _ in range(3))  # every agent holds 3 stations, so any pair is weighable
+
+
+def all_shared(pairs):
+    """Every pair sharing all 3 stations, as graph() lists it: the weighted stages read g.shared, and a graph
+    without it is refused before u is read, which would hide the refusal these tests look for."""
+    return tuple((a, b, (0, 1, 2)) for a, b, _, _ in pairs)
+
+
 def triangle(u):
     """3 agents, every pair and every tree edge carrying u: so when u is a sequence, numpy stacks them all into one
     array of 2 dimensions instead of refusing a mix (test_rotations_..._not_a_frame_ratio's lists meet the mix)."""
     pairs = ((0, 1, u, 0j), (0, 2, u, 0j), (1, 2, u, 0j))
-    return st.Graph(maps=({},) * 3, agents=(0, 1, 2), anchor=0, pairs=pairs, tree=pairs[:2], shared=())
+    return st.Graph(maps=HELD, agents=(0, 1, 2), anchor=0, pairs=pairs, tree=pairs[:2], shared=all_shared(pairs))
 
 
 U_STAGES = {**{f"rotations_{k}": f for k, f in ROTATIONS.items()}, **{f"scales_{k}": f for k, f in fits.SCALES.items()}}
@@ -146,7 +155,7 @@ def chain(u):
     """3 agents in a line, every pair and both tree edges carrying u. Each u alone is a fine ratio, but they
     compound: the tree's scale at agent 2 is |u|^2, and the log scales' least squares puts it at |u|^(4/3)."""
     pairs = ((0, 1, u, 0j), (1, 2, u, 0j), (0, 2, u, 0j))
-    return st.Graph(maps=({},) * 3, agents=(0, 1, 2), anchor=0, pairs=pairs, tree=pairs[:2], shared=())
+    return st.Graph(maps=HELD, agents=(0, 1, 2), anchor=0, pairs=pairs, tree=pairs[:2], shared=all_shared(pairs))
 
 
 @pytest.mark.parametrize("u", [1e300, 1e-300])  # e^(+-921) and beyond: past float's e^709 and its smallest e^-745

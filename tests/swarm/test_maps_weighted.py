@@ -161,3 +161,15 @@ def test_weighted_log_refuses_scales_past_float_range_without_a_warning():
         quietly(lambda: st._weighted_log(four(1e200 + 0j, 1e200 + 0j, 1 + 0j, 1e200 + 0j), np.ones(4)))
     s = quietly(lambda: st._weighted_log(four(1e200 + 0j, 1e200 + 0j, 1 + 0j, 1e100 + 0j), np.ones(4)))
     assert np.all(np.isfinite(s)) and s[3] == pytest.approx(1e300, rel=1e-9)  # control: 1e300 fits
+
+
+# Build step 3: the stages, in the tables, so the port and refusal suites run them as they run every stage.
+
+def test_the_weighted_stages_are_in_the_tables_and_weigh_each_pair_by_pair_weights():
+    from swarm.maps import drive, fits
+    _, g, _ = drive.setup(9400, 50, 1e-3)
+    w = quietly(lambda: st.pair_weights(g))
+    assert np.array_equal(quietly(lambda: fits.ROTATIONS["sheaf_w"](g)), st._weighted_sheaf(g, w))
+    assert np.array_equal(quietly(lambda: fits.SCALES["log_w"](g)), st._weighted_log(g, w))
+    assert not np.allclose(fits.ROTATIONS["sheaf_w"](g), fits.ROTATIONS["sheaf"](g), rtol=0, atol=1e-12)  # control
+    assert not np.allclose(fits.SCALES["log_w"](g), fits.SCALES["log"](g), rtol=0, atol=1e-12)  # the weights move it
