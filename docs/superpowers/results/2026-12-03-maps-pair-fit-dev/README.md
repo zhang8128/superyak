@@ -83,3 +83,64 @@ Not predicted, reported: the pairs kept at each size, and how C / L and B / C mo
     PYTHONPATH=. python docs/superpowers/results/2026-12-03-maps-pair-fit-dev/pair_fit_dev_all.py mac
 
 Rows go to `pair_fit_dev_mac.jsonl`, appended, one per process, in the order of the plan.
+
+## Results
+
+Run 2026-12-03 (UTC), ending 23:43:44, on the Mac, from a56bdbd4: 30 rows in `pair_fit_dev_mac.jsonl`, every
+process exiting 0 and none killed, 286.1 s for all 30 processes. The Mac's 1-minute load was 5.97 to 7.50 at the rows'
+starts. Just after the run, the top processes by CPU were WindowServer, two Codex helpers of the ChatGPT app, and
+Chrome. The faster build of two, in seconds, unshifted:
+
+| agents | seed | L | C | B | C / L | B / C | pairs |
+|---|---|---|---|---|---|---|---|
+| 1,350 | 9821 | 0.7623 | 0.6011 | 0.4982 | 0.7885 | 0.8288 | 21,095 |
+| 1,350 | 9822 | 0.7649 | 0.6131 | 0.5147 | 0.8015 | 0.8395 | 21,275 |
+| 4,050 | 9821 | 2.7716 | 2.2411 | 1.8609 | 0.8086 | 0.8304 | 73,641 |
+| 4,050 | 9822 | 2.8185 | 2.2981 | 1.8470 | 0.8154 | 0.8037 | 73,869 |
+| 12,150 | 9821 | 9.0643 | 7.4724 | 6.1897 | 0.8244 | 0.8283 | 235,219 |
+| 12,150 | 9822 | 9.1806 | 7.5920 | 6.2345 | 0.8270 | 0.8212 | 235,308 |
+
+Shifted, at 1,350:
+
+| seed | shift | L | C | B | B / C |
+|---|---|---|---|---|---|
+| 9821 | 1e6 | 0.7724 | 0.6135 | 0.6517 | 1.0623 |
+| 9821 | 1e9 | 0.7852 | 0.6462 | 0.6696 | 1.0362 |
+| 9822 | 1e6 | 0.7876 | 0.6280 | 0.6585 | 1.0486 |
+| 9822 | 1e9 | 0.8227 | 0.6665 | 0.6885 | 1.0330 |
+
+Against the predictions:
+
+1. Held: every C and B row passes against its reference. The worst u or v difference is 9.04e-14 (12,150, seed 9821,
+   C and B alike).
+2. Held: every row's two builds give the same hash, 30 of 30.
+3. Held: unshifted, none of B's chunks fell back (1, 2 and 4 chunks at the three sizes). Shifted, its one chunk fell
+   back in all 4 rows, and B equals C bit for bit.
+4. Held: L's shifted rows differ from C by 1.01e-7 and 2.51e-7 at 1e6, and by 1.998 at 1e9 in both seeds.
+5. Held: C / L at 12,150 is 0.8244 and 0.8270.
+6. Held: B / C at 12,150 is 0.8283 and 0.8212.
+7. Held: shifted, B is 3.3% to 6.2% slower than C.
+8. **Failed, for C's z gap:** C's z gaps against L are 3.15e-11 and 2.18e-11, over the 1e-11 bound. B's z gaps, 4.76e-12
+   and 5.23e-12, are under it, and every w gap is under 1e-9 (the largest is 4.82e-11). The bound was set below the
+   solver's own scale; see the check below.
+9. Held: the largest peak is 777.1 MB (B, 12,150, seed 9821).
+
+**The frames' gaps are CG's tolerance, by one exploratory check after the run** (`frames_tight.py`, its output in
+`frames_tight.out`; 12,150 agents, seed 9821, untimed). `scale.frames` solves with `solve.CG()`, whose default rtol is
+1e-10, and CG runs to 1e-11. Solving each arm's frames again at rtol 1e-13:
+
+- each arm's own frames move by z 5.3e-11 and w 6.2e-10 between the two tolerances, more than any arm's gap against
+  L;
+- at 1e-13, C's gaps against L fall from z 3.15e-11 and w 1.29e-11 to z 3.61e-12 and w 4.22e-12, and B's from z
+  4.76e-12 and w 3.48e-11 to z 1.64e-12 and w 1.56e-12.
+
+So at the default tolerance the gaps measure where CG stopped, not the arm. A z bound of 1e-11 was under that. This is
+one seed at one size; the decision doesn't use the frames (as written above, before the run).
+
+Not predicted, reported: C / L rises with the size, from 0.789 and 0.802 at 1,350 to 0.824 and 0.827 at 12,150. B / C
+doesn't move with it (0.804 to 0.840). B / L is 0.653 to 0.683.
+
+**For the confirm:** both C and B go to the Pi. Every C and B row passes. At 12,150, unshifted, C is faster than L and
+B faster than C in both seeds. On the Mac, C clears its 10% bar (C / L at most 0.90) by more than 7 points. B clears
+its 15% bar (B / C at most 0.85) by only 2.2 and 2.9 points, so the Pi decides B. The confirm's README, predictions and
+runner come next, committed before its run, which is announced in all hands first.
