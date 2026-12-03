@@ -69,6 +69,11 @@ def decide(rows: list[dict]) -> list[str]:
     runs = [run_times(rows, k) for k in (1, 2, 3)]
     if runs[0] is None:
         return ["DECISION 7: not yet, a run 1 row is missing"]
+    v_pairs = {r.get("pairs") for r in rows if r.get("what") == "V"}
+    stub_pairs = {r.get("pairs") for r in rows if r.get("what") in ("W", "WS")}
+    if stub_pairs & v_pairs:  # a stub that took ties every candidate and keeps more pairs than V (the ceiling's README)
+        return ["DECISION 7: a stub kept V's pairs, so it never ran (graph_capped's default isn't P's arm?): "
+                "these rows decide nothing"]
     full = all(r is not None for r in runs)
     numbered = [(k, shares(r)) for k, r in zip((1, 2, 3), runs) if r is not None]
     each = [x for _, x in numbered]
