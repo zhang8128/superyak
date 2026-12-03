@@ -217,10 +217,12 @@ def test_graph_capped_refuses_an_anchor_that_is_not_an_agent(anchor):
         pa.graph_capped(FOUR, anchor, 1, 10, 0)
 
 
-def test_graph_capped_refuses_a_candidate_it_cannot_weigh_by_name():
+def test_graph_capped_refuses_a_bad_position_at_a_shared_station_by_name():
+    """Refused before any pair is weighed, by st.graph's rule and message (Rio Grande's review, 63a3848c), where it was
+    _weigh's, naming the pair."""
     bad = [dict(m) for m in FOUR]
     bad[3][6] = complex("nan")
-    with pytest.raises(PortError, match=r"the pair \(1, 3\): station 6 in agent 3's map is at .*not a finite position"):
+    with pytest.raises(PortError, match=r"^station 6 in agent 3's map is at .*, not a finite position$"):
         pa.graph_capped(bad, 0, 1, 10, 0)
 
 
@@ -233,16 +235,51 @@ def test_a_tie_in_w_goes_to_the_lower_index():
     assert _pairs(pa.graph_capped(tied, 0, 1, 10, 0)) == {(0, 1), (1, 3), (2, 3)}
 
 
+@pytest.mark.parametrize("held_by", [(0, 1), (3,)], ids=["shared", "one agent's"])
 @pytest.mark.parametrize("key", ["a", "\ud800", (1, 2), None], ids=["str", "lone surrogate", "tuple", "none"])
-def test_shared_stations_that_cannot_be_put_in_order_are_refused(key):
-    """A pair's shared stations are kept in sorted order, so stations of kinds that don't compare (here an int beside
-    another kind) have none: refused by name, not sorted's TypeError (the hostile-input pass, build step 5)."""
+def test_stations_that_cannot_be_put_in_order_are_refused_alike_by_every_builder(key, held_by):
+    """A pair's shared stations are kept in sorted order, and the draw walks each map's stations in sorted order, so
+    stations of kinds that don't compare (here an int beside another kind) have none. st.graph refuses them up front;
+    Rio Grande's review of maps-scale (63a3848c) found graph_capped took the maps when the odd station was one agent's
+    alone, and refused them by another message when shared. One rule for every builder now, candidates included."""
     maps = [dict(m) for m in FOUR]
-    for m in maps[:2]:
-        m[key] = 50 + 0j
-    with pytest.raises(PortError, match=r"agents 0 and 1 share stations that can't be put in order \((\w+) and (\w+)\)"
-                       ) as refused:
-        pa.graph_capped(maps, 0, 2, 10, 0)
-    named = re.search(r"\((\w+) and (\w+)\)", str(refused.value)).groups()
-    assert set(named) == {"int", type(key).__name__}
+    for a in held_by:
+        maps[a][key] = 50 + 0j
+    builders = {"st.graph": lambda: st.graph(maps, 0), "graph_capped": lambda: pa.graph_capped(maps, 0, 2, 10, 0),
+                "candidates": lambda: pa.candidates(maps, 2, 0)}
+    for name, build in builders.items():
+        with pytest.raises(PortError, match=r"the maps' stations can't be put in order \((\w+) and (\w+)\)") as refused:
+            build()
+        assert set(re.search(r"\((\w+) and (\w+)\)", str(refused.value)).groups()) == {"int", type(key).__name__}, name
     assert _pairs(pa.graph_capped(FOUR, 0, 2, 10, 0)) == {(0, 1), (0, 2), (0, 3), (1, 3)}  # control: FOUR is taken
+
+
+LONE = 9  # a station only agent 3 holds, which no pair shares
+NOT_POSITIONS = {"nan": complex("nan"), "inf": complex(0, float("inf")), "string": "1", "none": None,
+                 "huge": 10 ** 400, "huge negative": -10 ** 400}
+
+
+@pytest.mark.parametrize("p", sorted(NOT_POSITIONS))
+def test_graph_capped_refuses_a_bad_position_at_a_station_it_never_weighs(p):
+    """Rio Grande's review of maps-scale (63a3848c): graph_capped weighs only shared stations, so a bad position at a
+    station one agent holds alone passed it, and fits.error crashed on it (LinAlgError, TypeError). It now checks every
+    position first, as st.graph does."""
+    maps = [dict(m) for m in FOUR]
+    maps[3][LONE] = NOT_POSITIONS[p]
+    with pytest.raises(PortError, match=r"station 9 in agent 3's map is at .*, not a finite position"):
+        pa.graph_capped(maps, 0, 2, 10, 0)
+    honest = [dict(m) for m in FOUR]
+    honest[3][LONE] = 9 + 9j
+    assert _pairs(pa.graph_capped(honest, 0, 2, 10, 0)) == {(0, 1), (0, 2), (0, 3), (1, 3)}  # control
+
+
+def test_equal_maps_give_one_draw_and_one_graph_whatever_their_key_order():
+    """Rio Grande's review of maps-scale (63a3848c): the draw walked each map in its key order, so on world 9480 at 150
+    agents the same maps with their keys reversed drew other candidates (m 2) and gave another graph (k 5). The spec's
+    decision 1 says a graph is repeatable for a seed; the draw now walks each map's stations in sorted order."""
+    maps = _world()
+    flipped = [dict(reversed(list(m.items()))) for m in maps]
+    assert flipped == list(maps) and [list(m) for m in flipped] != [list(m) for m in maps]  # equal, other order
+    assert _drawn(flipped, 2, 0) == _drawn(maps, 2, 0)
+    g, h = pa.graph_capped(maps, 0, 5, 2, 0), pa.graph_capped(flipped, 0, 5, 2, 0)
+    assert h.agents == g.agents and h.tree == g.tree and _pairs(h) == _pairs(g)

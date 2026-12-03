@@ -1,7 +1,7 @@
 """Partners without counting every pair (spec docs/superpowers/specs/2026-12-03-maps-pairs-per-agent.md).
 
 `st.graph` finds an agent's partners by counting every pair of agents that share a station (`shared_counts`), and the
-pairs grow as the square of the agents: at 100k agents, about 610 times the 4050-agent graph (the scale run, 8f02dc2f).
+pairs grow as the square of the agents: at 100k agents, about 610 times the 4050-agent graph (the scale run, ce4bb688).
 Here an agent's partners come from the holder lists instead:
 
 - `holders`: each station's agents, from one pass over the maps.
@@ -46,6 +46,7 @@ def candidates(maps: Any, m: Any, seed: Any) -> Iterator[tuple[int, tuple[int, .
     holders) of them, drawn without replacement by default_rng((seed, agent)). The holder lists are built here, so they
     always match the maps."""
     maps = _maps(maps)
+    st._stations_in_order(maps)  # the draw walks each map's stations in sorted order
     m = whole("m", m, 1, MAX_AGENTS)
     seed = whole("seed", seed, 0, MAX_SEED)
     return _draw(maps, holders(maps), m, seed)
@@ -55,7 +56,7 @@ def _draw(maps: Sequence[Mapping], held_by: dict, m: int, seed: int) -> Iterator
     for a, held in enumerate(maps):
         rng = np.random.default_rng((seed, a))
         drawn: set[int] = set()
-        for s in held:
+        for s in sorted(held):  # so equal maps draw alike, whatever their key order
             others = held_by[s]  # a among them, in increasing order
             n = len(others) - 1
             k = min(m, n)  # 0 for a station only a holds: nothing drawn, and the stream unmoved
@@ -72,6 +73,7 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
     `pairs` and `shared` hold the kept pairs among them. With m and k past everything, it is st.graph's pairs, placement
     and tree."""
     maps = _maps(maps)
+    st._checked_maps(maps)  # every position, and the stations' order, by st.graph's rule
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
     k = whole("k", k, 1, MAX_AGENTS)
     kept: set[tuple[int, int]] = set()
@@ -97,12 +99,6 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
 
 
 def _shared(maps: Sequence[Mapping], a: int, b: int) -> tuple:
-    """The stations agents a and b share, sorted, as st.graph lists a pair's shared stations; refused when they are of
-    kinds that don't compare, which have no order to keep."""
-    common = set(maps[a]) & set(maps[b])
-    try:
-        return tuple(sorted(common))
-    except TypeError:
-        kinds = " and ".join(sorted({type(s).__name__ for s in common}))
-        raise PortError(f"agents {show(a)} and {show(b)} share stations that can't be put in order "
-                        f"({kinds}), so the pair's shared stations have no fixed order") from None
+    """The stations agents a and b share, sorted, as st.graph lists a pair's shared stations (graph_capped has checked
+    that the maps' stations can be put in order)."""
+    return tuple(sorted(set(maps[a]) & set(maps[b])))
