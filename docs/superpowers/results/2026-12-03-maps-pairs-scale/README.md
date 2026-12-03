@@ -55,6 +55,23 @@ From the development and confirm rows (30 seed and noise pairs at 450 and 1350 a
   largest size S(4) reaches is the result.
 - If 5 fails, Andy's picture doesn't hold for this glue on this world, and that is written down.
 
+## Load on the Pi, and a quiet rerun (written 2026-12-03 before the last two rows)
+
+Rio Grande's jobs ran on the Pi during the run, which I hadn't said in the room was going there (its account, message
+7319d890): its mutant run, with no thread limit, until 06:09:09 UTC, over S(4) at 4050 and what ran before it; then
+two one-thread processes from 06:10 to 06:18:53, over the end of S(4) at 12,150 (to 06:10:46) and the first eight
+minutes of A at 12,150; and its train suite, with no thread limit, until about 06:31:40, over the start of S(4) at
+36,450 (from 06:26:09). Rio Grande goes on with its train while the run ends. Written before the rows for S(4) at
+36,450 and 100,000 exist, and before any quiet row:
+
+- Every Pi row is kept as run, with this account beside it. Errors, pairs and peaks don't depend on load; times do.
+- After Rio Grande's train, S(4) runs again at all six sizes on a quiet Pi (`pairs_scale_all.py pi-quiet`, writing
+  `pairs_scale_pi-quiet.jsonl`, the same limits), announced in the room before it starts.
+- **Prediction 6 and every Pi time are scored from the quiet rows.**
+- A kill for time under load doesn't count against prediction 1 if the quiet row at that size fits; a kill for
+  memory counts from either run.
+- A check on the rerun: the quiet rows' errors and pairs equal the loaded rows' wherever both fitted.
+
 ## Results (written after the run)
 
 Not yet run.
