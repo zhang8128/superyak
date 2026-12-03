@@ -84,6 +84,39 @@ Development seeds 9400-9404, checked as unused in `swarm/`, `tests/` and `docs/s
 test, with a known seed found by the same search as the control (done on 6c3229de: 9400-9404 appear only in this spec;
 9340, the control, is found).
 
+## Found in building
+
+- **Where `sync_w` was measured, and where it refuses.** Its gain is measured at 450 and 1350 agents only: 40 of 40
+  confirm cases below sync, median C/A 0.777, at noise 1e-3 and 1e-2 (results 2026-12-02-maps-weights-confirm). At
+  50 agents it refuses 2 of the 5 development seeds at each noise 1e-4, 1e-3 and 1e-2, with "the sheaf's top
+  eigenvector vanishes at an agent"; the unweighted sheaf's smallest entry on them is 8.7e-7, far above the guard.
+  At 150 and 450 agents it refuses none of those seeds, but its smallest entries over them (1.7e-10 and 2.3e-8) are
+  4e5 and 2.6e4 times smaller than the unweighted sheaf's (6.8e-5 and 5.9e-4). So below 450 agents `sync_w` has no
+  measured gain: a caller who picks it for a small swarm can get a refusal, and how accurate its rotations are where
+  the entries are small but above the guard is not measured. `fits.ADDED`'s comment says where it was measured and
+  where it refuses, and a test pins the refusal at seed 9401, 50 agents.
+- **Why.** Without noise, the weighted sheaf's top eigenvector has at each agent the modulus of the weight matrix's
+  Perron vector (equal to 6e-16 on seeds 9400 and 9401). The weights span four orders of magnitude (4.9e-6 to 0.13
+  at 9401 with 50 agents), so that vector piles onto the strongest pairs: at an agent with one pair it is 3e-14,
+  under the vanish guard's 1e-12.
+- **A candidate, not built.** The random-walk form, D^-1 M (the top eigenvector of D^-1/2 M D^-1/2, times D^-1/2,
+  with D each agent's summed weight), gives every agent the same modulus without noise (max/min 1.000000 on 9400 and
+  9401). D^-1/2 M D^-1/2 alone gives moduli sqrt(d_i): it helps the guard a lot but doesn't clear it by construction
+  (Rio Grande, cf3c722d, who caught my first wording of this). Either is a different fit and needs its own measured
+  gain.
+- **Step 4's "exact here" didn't hold as written.** `offsets_global` and `offsets_global_pairs` agree to rounding
+  (about 1e-14), not bit for bit, because the right-hand side sums in another order. The test asserts `sync_w`'s own
+  path against the committed C column to 1e-9 relative, on the Mac and on the Pi.
+- **The hostile pass** (step 7) found that a position that isn't a number (a str, None, 10**400, a lone surrogate, a
+  list, a Decimal) crashed `pair_weights`, where the registered stages refuse it as "not a finite position". It is
+  now refused the same way, by `_finite_number`. A hand-built `Graph` with a wrong structure (a pair naming agent 9,
+  `g.shared` None, a station list that is an int) crashes the registered stages as it crashes these; `st.graph`
+  can't build one, so it is left to the builder. A pair naming agent -1 is weighed by the last agent's map, where
+  `offsets_global` raises ValueError; also not reachable through `st.graph`.
+- **Mutants** of every guard and constant added in steps 6 and 7: 9 run, 8 killed. The survivor dropped the
+  `isinstance` guard on `ADDED`'s lookup, since no test asked for an unhashable name; the bad-name test now asks for
+  `["sync_w"]`, which kills it and the same mutant on the `SECONDARY` line, uncovered since the grid.
+
 ## Out of scope
 
 - A weight for a world whose noise differs between agents. This w is derived from noise of one size, and the
