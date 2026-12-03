@@ -27,9 +27,11 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   ([results](docs/superpowers/results/2026-12-03-maps-solve/README.md)). The graph is now 0.909 of the run, so it is
   the next cost. Weighing each agent's candidates at once builds the same graph at 100,000 in 0.4244 of the plain
   method's time on the Pi (258.060 s of 608.125, medians of three runs;
-  [results](docs/superpowers/results/2026-12-03-maps-weigh-confirm/README.md)), and the weighing is then 0.2828 of
-  the build, under the 0.3 bar for a port, so it stays in Python. The next cost is the rest of the build, 0.3869:
-  drawing candidates, their shared stations, the cap and placement
+  [results](docs/superpowers/results/2026-12-03-maps-weigh-confirm/README.md)), and decision 7 as registered reads
+  the weighing at 0.2828 of the build, under the 0.3 bar for a port. A bias found after the run may put the direct
+  share over it (on the Mac at 12,150, 0.2711 timed directly against 0.2458 the stubs' way), so a direct measure on
+  the Pi, registered before it runs, decides. By the same rule the next cost is the rest, 0.3869, which that bias
+  overstates; step by step it is several steps, while the similarities are one step, 0.3679 of the build on the Mac
   ([results](docs/superpowers/results/2026-12-03-maps-weigh-share/README.md)).
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
   on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.

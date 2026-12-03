@@ -128,10 +128,55 @@ predictions read run 1), then, in its words:
     run 3 0.2853) is under 0.3: the weighing no longer needs a port, written down; the next cost is the rest, 0.3869
     of V's build
 
-**So the weighing stays in Python, and the next cost is the rest.** Every run is under the bar, by 1.47 to 1.91
-points, and in every run the rest is the largest part, 5.5 to 5.9 points over the similarities. Each share's median
-is taken on its own, so the three medians add to 1.0009, not 1. The rest is what graph_capped does besides weighing
-and similarities: drawing each agent's candidates, finding the stations they share, keeping the k heaviest, and
-placing the agents. The stubs keep 0.27% more pairs than V, so the rest's share is overstated and the weighing's
-understated by about that much (the ceiling's judgement above, not measured here); the weighing would need 1.72 more
-points to reach the bar.
+**By decision 7's rule, the weighing stays in Python and the next cost is the rest; a bias found after the run
+(below) leaves that unsettled.** Every run is under the bar, by 1.47 to 1.91 points, and in every run the rest is the
+largest part, 5.5 to 5.9 points over the similarities. Each share's median is taken on its own, so the three medians
+add to 1.0009, not 1. The rest is what graph_capped does besides weighing and similarities: drawing each agent's
+candidates, finding the stations they share, keeping the k heaviest, and placing the agents. The stubs keep 0.27%
+more pairs than V, so the rest's share is overstated and the weighing's understated by about that much (the ceiling's
+judgement above, not measured here); the weighing would need 1.72 more points to reach the bar.
+
+## Found after the run: the stubs' measure reads the weighing low
+
+Exploratory and not registered: one run, on the Mac, at one size. Nothing above changes; this says what the
+registered measure misses.
+
+**The mechanism.** `_weighed` (partners.py) gathers each candidate's shared stations before it picks the arm, so W
+and WS gather as V does. But W and WS run P's path, where `ceiling_build.py` replaces `stages._weigh`, and on that
+path each weighed candidate still builds the pair's name, `f"the pair ({show(min(a, b))}, {show(max(a, b))})"`, and
+calls the stub (partners.py:121). V never takes that path. So W is slower than V without its weighing, and 1 - W / V
+reads the weighing low; WS pays the same loop, so WS / V reads the rest high. "What it measures" names only the pairs
+the stubs keep. I found this second bias after the three runs, reading the code, and Rio Grande confirmed the
+mechanism at 58860ea8 (all hands d5543bc9).
+
+**The look.** `rest_steps.py`, committed as it ran, times V's build step by step in one process: two whole
+graph_capped V builds, then a copy of graph_capped's steps with a timer around each, then W's loop alone over the
+same weighed candidates. Its row is `rest_steps_mac.jsonl`: seed 9812, 12,150 agents, run on the Mac with
+OPENBLAS_NUM_THREADS=1 and -W error, one-minute load 3.73 before and 6.32 after, peak 683.3 MB. Two controls held:
+the copy's Graph hashes as graph_capped's V build does, and its steps add to 7.657 s against the copy's 7.664 s. Each
+step's seconds and its share of V's faster whole build, 7.458 s:
+
+| step | s | share of V |
+|---|---|---|
+| pair similarity for each kept pair (the similarities) | 2.744 | 0.3679 |
+| `_weighed_at_once`, V's own weighing | 2.022 | 0.2711 |
+| gathering each candidate's shared stations | 1.286 | 0.1724 |
+| the seeded draw of candidates | 0.811 | 0.1087 |
+| each kept pair's shared stations | 0.335 | 0.0449 |
+| placing the agents | 0.161 | 0.0216 |
+| each agent's k heaviest | 0.116 | 0.0155 |
+| sorting the kept pairs | 0.114 | 0.0153 |
+| the kept pairs' neighbours | 0.036 | 0.0048 |
+| checking the maps | 0.027 | 0.0036 |
+| each station's holders | 0.007 | 0.0009 |
+
+W's loop over the same candidates took 0.189 s, 0.0253 of V. So at this size the stubs' way would read the weighing
+as 0.2458 against 0.2711 timed directly, before the extra pairs the stubs keep. A smoke run at 1,350 agents (not kept
+as a row) passed both controls and gave 0.2641 and 0.2405.
+
+**What it means.** A different machine, a smaller size and one run: not a measure of the Pi at 100,000. If the Pi's
+ratio were the Mac's, the direct share there would be at least 0.2828 + 0.025, over the bar. So decision 7 stands as
+registered, 0.2828 by its rule, but whether the weighing stays in Python is not settled: a direct measure of
+`_weighed_at_once`'s share of V on the Pi at 100,000, registered before it runs, decides. Read step by step, the rest
+(0.3869 by the stubs) is several steps, the largest gathering shared stations at 0.1724, while the similarities are
+one step, the largest here at 0.3679.
