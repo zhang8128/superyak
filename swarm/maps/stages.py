@@ -302,7 +302,8 @@ def pair_weights(g: Graph) -> np.ndarray:
     agent k's own frame. It is the inverse of the variance of the pair's rotation angle and log |u| when every frame
     has noise of one size (spec 2026-12-03-maps-weighted-fit; results 2026-12-02-maps-weights-dev and -confirm). A pair
     that can't be weighed is refused, by name: no entry in g.shared, fewer than 2 shared stations, a station a map
-    doesn't hold, a spread that is 0 or not finite, or spreads so small that w leaves floating point range."""
+    doesn't hold, a position that isn't a finite number, a spread that is 0 or not finite, or spreads so small that w
+    leaves floating point range."""
     shared = {(a, b): stations for a, b, stations in g.shared}
     w = np.empty(len(g.pairs))
     for k, (a, b, *_) in enumerate(g.pairs):
@@ -318,6 +319,9 @@ def pair_weights(g: Graph) -> np.ndarray:
                 if station not in g.maps[agent]:
                     raise PortError(f"{name}: agent {show(agent)}'s map does not hold station {show(station)}, which "
                                     "g.shared lists for it")
+                if not _finite_number(g.maps[agent][station]):  # as the registered stages refuse it (_shared_fault)
+                    raise PortError(f"{name}: station {show(station)} in agent {show(agent)}'s map is at "
+                                    f"{show(g.maps[agent][station])}, not a finite position")
             with np.errstate(all="ignore"):  # a spread that isn't finite is refused just below, not warned about
                 spread = _spread(g.maps[agent], stations)
             if not np.isfinite(spread):

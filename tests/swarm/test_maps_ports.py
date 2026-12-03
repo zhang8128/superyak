@@ -172,7 +172,7 @@ def test_composes_reads_a_range_as_rotations_then_scales(monkeypatch):
 
 
 def test_composes_refuses_a_name_that_is_not_a_fit():
-    for bad in ("A5", "", None, 3, "x" * 100_000):
+    for bad in ("A5", "", None, 3, "x" * 100_000, ["sync_w"]):  # a list can't be a dict key: a TypeError unguarded
         with pytest.raises(PortError) as refused:
             fits.composes(bad)
         assert len(str(refused.value)) < 1_000
