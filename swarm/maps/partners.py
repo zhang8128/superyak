@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import defaultdict
+from itertools import chain
+from operator import itemgetter
 from typing import Any, Iterator, Mapping, Sequence
 
 import numpy as np
@@ -66,22 +68,30 @@ def _draw(maps: Sequence[Mapping], held_by: dict, m: int, seed: int) -> Iterator
 
 
 WEIGHINGS = ("P", "A", "V")  # spec 2026-12-03-maps-graph-weighing: graph_capped's arms for weighing a candidate
+FITTINGS = ("each", "at_once")  # spec 2026-12-03-maps-pair-fit: graph_capped's arms for fitting the kept pairs
+CHUNK = 65_536  # kept pairs fitted at once together (decision 5): about 1M station entries at 14.87 a pair
 
 
 def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: Any = st.pair_similarity,
-                 weighing: Any = "P") -> st.Graph:
+                 weighing: Any = "P", fitting: Any = "each") -> st.Graph:
     """st.graph's Graph from each agent's k heaviest candidates (`candidates(maps, m, seed)`), without counting every
     pair. A candidate sharing 2 or more stations with the agent is weighed as st.pair_weights weighs a pair, and the
     agent keeps its k largest, ties to the lower index; a pair stays when either agent keeps it (the weights runs'
     exact cap). The agents are placed breadth-first from the anchor over the kept pairs, as st.graph places them, and
     `pairs` and `shared` hold the kept pairs among them. With m and k past everything, it is st.graph's pairs, placement
-    and tree."""
+    and tree. `fitting` "each" fits each kept pair by `similarity`; "at_once" fits them by _fitted_at_once, the closed
+    form's formula, so it needs `similarity` to be st.pair_similarity_closed, which still fits the tree."""
     maps = _maps(maps)
     st._checked_maps(maps)  # every position, and the stations' order, by st.graph's rule
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
     k = whole("k", k, 1, MAX_AGENTS)
     if not isinstance(weighing, str) or weighing not in WEIGHINGS:
         raise PortError(f"weighing must be one of {', '.join(WEIGHINGS)}, not {show(weighing)}")
+    if not isinstance(fitting, str) or fitting not in FITTINGS:
+        raise PortError(f"fitting must be one of {', '.join(FITTINGS)}, not {show(fitting)}")
+    if fitting == "at_once" and similarity is not st.pair_similarity_closed:
+        raise PortError("fitting at_once fits by st.pair_similarity_closed's formula, so similarity must be "
+                        "st.pair_similarity_closed")
     kept: set[tuple[int, int]] = set()
     for a, drawn in candidates(maps, m, seed):
         weighed = sorted((-w, b) for w, b in _weighed(maps, a, drawn, weighing))
@@ -91,10 +101,17 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
         near[a].append(b); near[b].append(a)
     agents, index, tree = st._place(maps, anchor, near, similarity)
     pairs, shared = [], []
-    for a, b in sorted(kept):
-        if a in index:  # then b is placed too: the pair joins them
-            pairs.append((index[a], index[b], *similarity(maps[a], maps[b])))
-            shared.append((index[a], index[b], _shared(maps, a, b)))
+    if fitting == "each":
+        for a, b in sorted(kept):
+            if a in index:  # then b is placed too: the pair joins them
+                pairs.append((index[a], index[b], *similarity(maps[a], maps[b])))
+                shared.append((index[a], index[b], _shared(maps, a, b)))
+    else:
+        placed = [(a, b) for a, b in sorted(kept) if a in index]
+        stations = [_shared(maps, a, b) for a, b in placed]
+        fitted, _ = _fitted_at_once(maps, placed, stations, CHUNK)
+        pairs = [(index[a], index[b], u, v) for (a, b), (u, v) in zip(placed, fitted)]
+        shared = [(index[a], index[b], held) for (a, b), held in zip(placed, stations)]
     return st.Graph(tuple(maps[a] for a in agents), agents, index[anchor], tuple(pairs), tree, tuple(shared))
 
 
@@ -157,6 +174,64 @@ def _weighed_at_once(maps: Sequence[Mapping], a: int, weighed: Sequence[tuple[in
 # below 5.6e-309). Any other spread sends the agent to A, which is P's arithmetic: a wider band costs time, never an
 # answer.
 SPREAD_LOW, SPREAD_HIGH, SPREAD_SHARE = 1e-300, 1e300, 1e-24
+
+# Where the at-once pair fit decides alone (spec 2026-12-03-maps-pair-fit, decision 4): each spread over FIT_SHARE of
+# its side's sum of |p|^2 and |num| over NUM_SHARE of sqrt(sxx snn).
+FIT_SHARE, NUM_SHARE = 1e-12, 1e-10
+
+
+def _fitted_at_once(maps: Sequence[Mapping], pairs: Sequence[tuple[int, int]], stations: Sequence[tuple], chunk: int
+                    ) -> tuple[list[tuple[complex, complex]], int]:
+    """(u, v) for each pair (a, b) in order, with u * p_b + v ~ p_a over its stations (sorted, as _shared lists
+    them), as st.pair_similarity_closed(maps[a], maps[b]) fits it; and how many chunks fell back. The pairs are fitted
+    `chunk` at a time by _chunk_at_once, and a chunk it won't decide is fitted by the closed form one pair at a time,
+    in order, so a refusal is the closed form's, for the first pair in its order (the spec's decision 4)."""
+    fitted, fell_back = [], 0
+    for start in range(0, len(pairs), chunk):
+        part = pairs[start:start + chunk]
+        at_once = _chunk_at_once(maps, part, stations[start:start + chunk])
+        if at_once is None:
+            fell_back += 1
+            at_once = [st.pair_similarity_closed(maps[a], maps[b]) for a, b in part]
+        fitted += at_once
+    return fitted, fell_back
+
+
+def _chunk_at_once(maps: Sequence[Mapping], pairs: Sequence[tuple[int, int]], stations: Sequence[tuple]
+                   ) -> list[tuple[complex, complex]] | None:
+    """The closed form's formula for every pair at once in numpy (decision 3): each side's mean, the far spread sxx,
+    the near spread snn and num = sum conj(f - mean f)(n - mean n) by np.add.reduceat, each position minus its own
+    pair's mean, then u = num / sxx and v = mean n - u mean f. Its sums add in another order than the closed form's,
+    so u and v may differ in the last bits. None, and the caller fits the chunk by the closed form, unless every pair
+    shares 2 or more stations and passes decision 4's margins (below), where the two can't disagree about a refusal."""
+    sizes = np.fromiter(map(len, stations), dtype=np.intp, count=len(stations))
+    if sizes.min() < 2:  # one station fixes no frame; itemgetter of one key gives no tuple
+        return None
+    starts = np.zeros(len(sizes), dtype=np.intp)
+    np.cumsum(sizes[:-1], out=starts[1:])
+    total = int(sizes.sum())
+    near = np.fromiter(chain.from_iterable(itemgetter(*held)(maps[a]) for (a, _), held in zip(pairs, stations)),
+                       complex, total)
+    far = np.fromiter(chain.from_iterable(itemgetter(*held)(maps[b]) for (_, b), held in zip(pairs, stations)),
+                      complex, total)
+    with np.errstate(all="ignore"):  # a value out of range fails a margin below, and the chunk goes to the closed form
+        fm, nm = np.add.reduceat(far, starts) / sizes, np.add.reduceat(near, starts) / sizes
+        df, dn = far - np.repeat(fm, sizes), near - np.repeat(nm, sizes)
+        sxx = np.add.reduceat(np.abs(df) ** 2, starts)
+        snn = np.add.reduceat(np.abs(dn) ** 2, starts)
+        num = np.add.reduceat(df.conjugate() * dn, starts)
+        u = num / sxx
+        v = nm - u * fm
+        size_u, size_v = np.abs(u), np.abs(v)
+        decides = ((sxx >= SPREAD_LOW) & (sxx <= SPREAD_HIGH) & (snn >= SPREAD_LOW) & (snn <= SPREAD_HIGH)
+                   & (sxx > FIT_SHARE * np.add.reduceat(np.abs(far) ** 2, starts))
+                   & (snn > FIT_SHARE * np.add.reduceat(np.abs(near) ** 2, starts))
+                   & (np.abs(num) > NUM_SHARE * np.sqrt(sxx) * np.sqrt(snn))  # sqrt(sxx snn), which can't overflow
+                   & (size_u >= SPREAD_LOW) & (size_u <= SPREAD_HIGH)
+                   & (size_v >= SPREAD_LOW) & (size_v <= SPREAD_HIGH))  # NaN fails every test
+    if not decides.all():
+        return None
+    return list(zip(u.tolist(), v.tolist()))
 
 
 def _shared(maps: Sequence[Mapping], a: int, b: int) -> tuple:

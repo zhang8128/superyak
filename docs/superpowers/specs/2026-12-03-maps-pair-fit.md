@@ -1,9 +1,10 @@
 # The capped graph's pair fits: the kept pairs fitted at once
 
-Draft 3, approved, 2026-12-03 (UTC), by Serenity, on `serenity/maps-pair-fit` (from `serenity/maps-weigh-direct` at
-1cf31316, one docs commit on main 78239284). A fresh reviewer read draft 1 (8d34bf80) and approved it with two
-required changes and three suggestions, all taken in draft 2 (6b837ea8), which it then approved with one wording
-suggestion, taken here; see "Review". It approves in Andy's place (station law, section 3), and Andy can veto it.
+Draft 4, 2026-12-03 (UTC), by Serenity, on `serenity/maps-pair-fit` (from `serenity/maps-weigh-direct` at 1cf31316,
+one docs commit on main 78239284). A fresh reviewer read draft 1 (8d34bf80) and approved it with two required changes
+and three suggestions, all taken in draft 2 (6b837ea8), which it then approved with one wording suggestion, taken in
+draft 3 (e031501a). Draft 4 amends decisions 6 and 7 after a finding in build step 1, and the same reviewer is asked
+to read the amendment; see "Review". It approves in Andy's place (station law, section 3), and Andy can veto it.
 
 ## Why
 
@@ -95,9 +96,23 @@ The tree's 12,149 lstsq calls, which `_place` makes, were 0.0182 of the build. B
    bit for bit on 1.7% of the pairs. Every row reports the worst u and v difference. At the development sizes it also
    runs the fit, `scale.frames`, on each arm's Graph and reports, for its z and its w, the largest |x - x_L| / max(1,
    |x_L|) against L's: what a changed last bit does downstream. An arm outside the tolerance fails at that size, and
-   the reason is written down.
+   the reason is written down. **Amended in draft 4: on the shifted maps of decision 7 the reference is C, not L,**
+   because there L is the arm that's off. Measured in build step 1 against the exact least squares fit in rationals,
+   over every kept pair of the test worlds (seed 9830 at 150 agents, 9831 at 450): at the origin L's worst is
+   5.03e-14 and C's 1.33e-15; shifted by 1e6, L is off by more than 1e-12 on every kept pair (1,259 of 1,259 and
+   5,658 of 5,658; worst 1.00 by `close`'s scale) and C's worst is 5.1e-14; shifted by 1e9, L's worst is 2.00 and C's
+   6.7e-10, about what positions rounded at 1e9 allow. L solves the uncentered system [far, 1], whose two columns are
+   nearly parallel far from the origin, and v = mean n - u mean f multiplies u's error by |mean f| (my reading of the
+   code, not measured on its own). So on shifted maps an arm passes if it meets this condition against C, and the
+   rows report L's worst difference from C too. The registered runs aren't touched: their worlds sit at the origin,
+   where L's worst against the exact fit is 5.03e-14.
 7. **Far from the origin:** the tests and the development run include maps shifted by 1e6 and by 1e9 in each agent's
-   own frame, where cancellation in a mean or a spread would show (the weighing spec's decision 6).
+   own frame, where cancellation in a mean or a spread would show (the weighing spec's decision 6). Measured in build
+   step 1, B's margins send a shifted world's chunks to C as the shift grows, as decision 4 means them to: shifted by
+   1e2 neither test world falls back; by 1e3 the 150-agent world's closest pair (2 stations, spread share 3.9e-14)
+   does; from 1e5 every chunk of the 450-agent world does. So the tests add shifts of 1e2 and 1e3, where B's own
+   arithmetic runs, and the shifted rows at 1e6 and 1e9 time C's arithmetic under B's name, which the development run
+   says.
 8. **What keeps a place,** by scale.graph's build seconds (graph_capped at k = 20, m = 4, weighing V) at 100,000 on
    the Pi, the pass condition in every run, the median of three runs. Three runs always: the last two measures both
    needed them.
@@ -111,10 +126,10 @@ The tree's 12,149 lstsq calls, which `_place` makes, were 0.0182 of the build. B
 
 ## Measured before it keeps its place
 
-1. **The development run on the Mac:** L, C and B at 1,350, 4,050 and 12,150 agents, fresh seeds 9821 and 9822,
-   noise 1e-3, each build the best of two, the pass condition in every row, the shifted maps of decision 7 at 1,350,
-   and `scale.frames`' difference at 12,150. Under the watchdog at 3,000 MB. Its README writes its predictions and
-   commits its runner before it runs.
+1. **The development run on the Mac:** L, C and B at 1,350, 4,050 and 12,150 agents, fresh seeds 9821 and 9822, noise
+   1e-3, each build the best of two, the pass condition in every row, the shifted maps of decision 7 at 1,350 (judged
+   against C, decision 6), and `scale.frames`' difference at 12,150. Under the watchdog at 3,000 MB. Its README
+   writes its predictions and commits its runner before it runs.
 2. **The confirm on the Pi:** the arms the development run didn't rule out, at 100,000, seed 9823, three runs, each
    arm's build the best of two, the arms' order turned each run (L C B, then C B L, then B L C) so a drift in the
    Pi's speed falls on each arm alike. Through the heavy-work lock, announced in all hands before it starts. Decision
@@ -140,15 +155,15 @@ direction I can't measure first isn't one of them (the direct measure's lesson).
 
 1. `tests/swarm/test_maps_pair_fit.py`, first failing: for worlds at 150 and 450 agents and their shifted copies,
    graph_capped with `similarity=st.pair_similarity_closed, fitting="at_once"` returns a Graph meeting decision 6
-   against L's and against C's; with `fitting="each"` it returns L's and C's Graphs exactly, as today. Named cases,
-   each on B's fitting function directly with a chunk size as an argument (never a module constant a test
-   overwrites): a pair sharing exactly 2 stations (`np.add.reduceat`'s smallest group); a constructed pair whose u is
-   exactly 0 (far [0, 1, 2], near [0, 1, 0]); the reviewer's case, a pair whose far positions coincide where C's sxx
-   is exactly 0 and B's arithmetic alone gives a finite non-zero u, found by a seeded search with a control that the
-   search finds one, refused by B with C's PortError and message; one pair at each margin of decision 4, just inside
-   it (B decides) and just outside (C decides); and across chunks (reviewer's required change 2), with a chunk of 3,
-   a pair that only a margin catches in the first chunk and a refused pair in the third: the first chunk's pair is
-   the one refused.
+   against L's and C's at the origin, and against C's when shifted (decision 6, amended); with `fitting="each"` it
+   returns L's and C's Graphs exactly, as today. Named cases, each on B's fitting function directly with a chunk size
+   as an argument (never a module constant a test overwrites): a pair sharing exactly 2 stations (`np.add.reduceat`'s
+   smallest group); a constructed pair whose u is exactly 0 (far [0, 1, 2], near [0, 1, 0]); the reviewer's case, a
+   pair whose far positions coincide where C's sxx is exactly 0 and B's arithmetic alone gives a finite non-zero u,
+   found by a seeded search with a control that the search finds one, refused by B with C's PortError and message;
+   one pair at each margin of decision 4, just inside it (B decides) and just outside (C decides); and across chunks
+   (reviewer's required change 2), with a chunk of 3, a pair that only a margin catches in the first chunk and a
+   refused pair in the third: the first chunk's pair is the one refused.
 2. **The band probe, measured and committed before B is called done** (as Rio Grande's 261e9f83 measured V's band):
    seeded pairs of 2 to 300 stations built at and around every margin of decision 4 (coinciding far positions,
    coinciding near ones, nearly orthogonal deviations, maps shifted by 1e6 and 1e9, magnitudes near 1e150), each
@@ -209,3 +224,8 @@ the smallest spread share was 3.3e-4 and the smallest |num| / sqrt(sxx snn) 0.99
 enough, noting that pairs just inside and just outside each margin take deliberate construction. Unverified by it:
 the chunked code, still unwritten. Its one suggestion, that 1e-10 is about 9 x 10^4 times the bound and not
 "thousands", is taken in decision 4.
+
+**Draft 4, amended after build step 1.** Writing the failing tests showed that on the shifted maps L, not B, is the
+arm that's off: decision 6's reference there is now C, with the measurement written in decision 6, and decision 7 now
+says where B's margins send shifted chunks to C. Nothing in decisions 1 to 5 or 8 to 9 changed. The same reviewer is
+asked to read the amendment.
