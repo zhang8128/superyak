@@ -17,20 +17,23 @@ from swarm.ports import PortError, show
 
 
 class CG:
-    """A solve with stages._anchored_solve's arguments: CG(rtol, maxiter)(n, anchor, rows, cols, vals, rhs) -> x.
+    """A solve with stages._anchored_solve's arguments: CG(rtol, maxiter, jacobi)(n, anchor, rows, cols, vals, rhs).
 
     Its answer holds ||L x - rhs|| <= rtol ||rhs|| over the agents other than the anchor, computed from L after the run:
     CG's own stopping test reads a recurrence, so it runs to rtol / 10 to leave room. A run that doesn't converge
     in maxiter iterations (default 10 per unknown), an answer over its tolerance, and a right-hand side that isn't
-    finite are refused with PortError. Each answer appends (iterations, relative residual) to `calls`.
+    finite are refused with PortError. Each answer appends (iterations, relative residual) to `calls`. jacobi=False
+    runs it without the preconditioner, so a measurement can say what the preconditioner buys.
     """
 
-    def __init__(self, rtol: float = 1e-10, maxiter: int | None = None) -> None:
+    def __init__(self, rtol: float = 1e-10, maxiter: int | None = None, jacobi: bool = True) -> None:
         if not (type(rtol) is float and 0.0 < rtol < 1.0):  # nan fails the comparison
             raise PortError(f"CG's rtol must be a float above 0 and below 1, not {show(rtol)}")
         if maxiter is not None and not (type(maxiter) is int and maxiter >= 1):  # type(True) is bool, not int
             raise PortError(f"CG's maxiter must be a whole number of at least 1, not {show(maxiter)}")
-        self.rtol, self.maxiter = rtol, maxiter
+        if type(jacobi) is not bool:
+            raise PortError(f"CG's jacobi must be True or False, not {show(jacobi)}")
+        self.rtol, self.maxiter, self.jacobi = rtol, maxiter, jacobi
         self.calls: list[tuple[int, float]] = []
 
     def __call__(self, n: int, anchor: int, rows: Any, cols: Any, vals: Any, rhs: np.ndarray) -> np.ndarray:
@@ -55,7 +58,8 @@ class CG:
             nonlocal count
             count += 1
 
-        y, info = cg(L, b, rtol=self.rtol / 10, atol=0.0, maxiter=maxiter, M=sp.diags(1.0 / d), callback=tick)
+        M = sp.diags(1.0 / d) if self.jacobi else None
+        y, info = cg(L, b, rtol=self.rtol / 10, atol=0.0, maxiter=maxiter, M=M, callback=tick)
         if info != 0:
             raise PortError(f"CG did not converge in {maxiter} iterations to a relative residual of {self.rtol:g}"
                             if info > 0 else f"CG refused its input (scipy's info {info})")

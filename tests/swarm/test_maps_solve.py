@@ -74,6 +74,32 @@ def test_the_residual_it_records_is_the_true_one_and_under_its_tolerance(case):
     assert residual == pytest.approx(true, rel=1e-6, abs=1e-15) and residual <= 1e-9 and iterations >= 1
 
 
+@pytest.mark.parametrize("kind", ["real", "complex"])
+def test_without_the_preconditioner_it_still_agrees_with_the_direct_solve(kind):
+    rows, cols, vals = laplacian(9326, 300, 600, True)
+    rhs = right_side(9326, 300, kind)
+    direct = st._anchored_solve(300, 7, rows, cols, vals, rhs)
+    cg = solve.CG(rtol=1e-12, jacobi=False)
+    x = cg(300, 7, rows, cols, vals, rhs)
+    assert np.max(np.abs(x - direct)) <= 1e-8 * max(1.0, np.max(np.abs(direct))) and cg.calls[0][0] >= 1
+
+
+def test_the_preconditioner_acts_where_the_weights_spread():
+    """Weights from 1 to 10,000: the diagonal scaling should cut the iterations (it is a structure, so its gain on the
+    maps' own graphs is for the measurement, not this test)."""
+    n = 400
+    rng = np.random.default_rng(9327)
+    rows, cols, _ = laplacian(9327, n, 400, False)
+    m = len(rows) // 4
+    w = 10.0 ** rng.uniform(0, 4, m)
+    vals = list(np.concatenate([w, w, -w, -w]))
+    rhs = right_side(9327, n, "real")
+    with_j, without = solve.CG(), solve.CG(jacobi=False)
+    with_j(n, 0, rows, cols, vals, rhs)
+    without(n, 0, rows, cols, vals, rhs)
+    assert with_j.calls[0][0] < without.calls[0][0]
+
+
 def test_it_refuses_when_it_does_not_converge():
     rows, cols, vals = path(400)  # a path: CG needs about as many iterations as agents
     with pytest.raises(PortError, match="did not converge in 5 iterations"):
@@ -129,7 +155,8 @@ def test_a_right_side_that_is_not_finite_is_refused_not_solved(bad):
 @pytest.mark.parametrize("settings", [{"rtol": 0.0}, {"rtol": -1e-9}, {"rtol": float("nan")}, {"rtol": 1.0},
                                       {"rtol": float("inf")}, {"rtol": "1e-9"}, {"rtol": 1}, {"maxiter": 0},
                                       {"maxiter": -3}, {"maxiter": 2.5}, {"maxiter": True}, {"maxiter": "9"},
-                                      {"rtol": 10**5000}, {"maxiter": -10**5000}])  # repr of these raises ValueError
+                                      {"rtol": 10**5000}, {"maxiter": -10**5000},  # repr of these raises ValueError
+                                      {"jacobi": 1}, {"jacobi": "no"}, {"jacobi": None}])
 def test_settings_that_cannot_hold_are_refused(settings):
     with pytest.raises(PortError):
         solve.CG(**settings)
