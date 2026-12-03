@@ -18,11 +18,13 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
 - **The swarm modules** (Andy, 2026-12-01: "work on getting the swarm systems tested with the sheaf and n category
   systems tested and optimized. cleaner more modular"). The n-category kernel gives loop erasure's routes at 83 times
   the cost; the witness rule was falsified as registered, and forced finders beat it in all 12 copying cells. On his
-  section 5, in the registered grid, sync over a sheaf had 2.17 to 2.59 times less error than chaining at 50 agents
-  and 11.85 to 15.37 at 450 ([results](docs/superpowers/results/2026-12-02-maps-glue-grid/README.md)). Toward his
-  "100k": pairs per agent is on main; on the Pi it fits 36,450 agents within the hour and not 100,000, and at 36,450
-  the time is in the fit ([results](docs/superpowers/results/2026-12-03-maps-pairs-scale/README.md)). The iterative
-  solve, in review, is the next measured step.
+  section 5, in the registered grid, sync over a sheaf had 2.17 to 2.59 times less error than chaining at 50 agents and
+  11.85 to 15.37 at 450 ([results](docs/superpowers/results/2026-12-02-maps-glue-grid/README.md)). Toward his "100k":
+  with the direct solve, pairs per agent fits 36,450 agents on the Pi within the hour and not 100,000, and at 36,450 the
+  time is in the fit ([results](docs/superpowers/results/2026-12-03-maps-pairs-scale/README.md)). With CG, an iterative
+  solve, the same fit within 2.34e-10 took 42.9 s of a 662.7 s run at 100,000
+  ([results](docs/superpowers/results/2026-12-03-maps-solve/README.md)); `swarm/maps/scale.py` holds that path. The
+  graph is now 0.916 of the run, so it is the next cost.
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
   on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
