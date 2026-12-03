@@ -68,6 +68,14 @@ agent to keep 20, and 17,839,535 calls of `_finite_number`. Whether 0.677 holds 
    again with the arm that kept its place. If the weighing is still at least 0.3 of the build at 100,000 on the Pi, a
    Rust spec follows (Andy, 2026-11-21: new components in Rust where practical). If not, it is written down that the
    weighing no longer needs a port, and the next cost is named from the same measurement.
+
+   **Amended 2026-12-03, written after 20:07:02 UTC, when decision 7's three runs were scored (Serenity, all hands
+   971d2819 and d4bbf45d; Rio Grande d5543bc9):** the stub ceiling's W runs P's path, where each weighed candidate
+   still builds the pair's name and calls the stub, and V never takes that path, so its 1 - W / V reads V's weighing
+   low. Decision 7's number stands as registered (0.2828), and its consequence, whether a Rust spec follows, is
+   decided by the direct measure registered in docs/superpowers/results/2026-12-03-maps-weigh-direct before any of
+   its rows: `_weighed_at_once`'s time over V's build, at 100,000 on the Pi, the median of three runs against the
+   same 0.3; under it, the next cost is the largest other step.
 8. **What keeps a place,** by the build's seconds at 100,000 on the Pi, the same graph in every run (decision 5):
    - A replaces P's path in graph_capped if its build is at least 10% faster than P's.
    - V replaces A if its build is at least 15% faster than A's (or than P's, if A didn't keep its place).
