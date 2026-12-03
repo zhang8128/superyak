@@ -116,7 +116,8 @@ the capped graphs 0.26 to 0.45 s.
 7. **Held.** S(8)'s fit took at most half of A's in 10 of 10 at 1350 agents.
 8. **Held.** S(16)'s graph took longer than S(2)'s in 20 of 20.
 9. **Held.** The largest peak of any arm was 190 MB (A at 1350); the control's rows, with the dense sheaf, peaked at
-   487 to 503 MB. S(8)'s peak was at most A's in 10 of 10 at 1350.
+   106 to 110 MB at 450 agents and 487 to 503 MB at 1350 (corrected 2026-12-03 after Rio Grande's read, 11e505fc:
+   this said only "487 to 503 MB", the 1350-agent rows). S(8)'s peak was at most A's in 10 of 10 at 1350.
 
 **Measured, not predicted:** at these sizes the capped builds are slower than `st.graph`. At 1350 agents S(4)'s
 graph took 1.40 to 1.47 s against A's 1.30 to 1.43 s (no faster in any of the 10 cases), and E's 3.16 to 3.34 s.

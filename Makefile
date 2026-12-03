@@ -169,31 +169,34 @@ setup-lighthouse:
 	cd lighthouse && pnpm install --frozen-lockfile
 	cd lighthouse && pnpm build
 
+# One heavy job at a time on a shared machine (scripts/heavy.sh says how, and how to turn it off).
+HEAVY = "$(CURDIR)/scripts/heavy.sh" --
+
 check: check-engram check-lighthouse check-atlas check-integration check-research-tasks check-swarm check-peer check-tuning check-team check-agent
 
 check-engram:
-	cd engram && LIGHTHOUSE_REPO="$(CURDIR)/lighthouse" uv run --locked --extra dev python -m pytest -q -ra --tb=short
+	cd engram && LIGHTHOUSE_REPO="$(CURDIR)/lighthouse" $(HEAVY) uv run --locked --extra dev python -m pytest -q -ra --tb=short
 
 check-atlas:
-	cd atlas && uv run --locked --extra dev --extra mcp python -m pytest -q -ra --tb=short
+	cd atlas && $(HEAVY) uv run --locked --extra dev --extra mcp python -m pytest -q -ra --tb=short
 
 check-research-tasks:
-	"$(RESEARCH_TASK_PYTHON)" -m pytest tests/research_tasks -q -ra --tb=short
+	$(HEAVY) "$(RESEARCH_TASK_PYTHON)" -m pytest tests/research_tasks -q -ra --tb=short
 
 # The swarm modules (docs/superpowers/specs/2026-12-01-swarm-modules-design.md): the suite, then the tiny pipeline
 # (3 agents, 1 world) end to end under the memory watchdog. Its few KB of output stay in a fresh mktemp directory.
 check-swarm:
-	PYTHONDONTWRITEBYTECODE=1 "$(SWARM_PYTHON)" -m pytest tests/swarm -q -ra --tb=short -p no:cacheprovider
-	out=$$(mktemp -d) && "$(SWARM_PYTHON)" -m swarm.watchdog --limit-mb 2048 --timeout 60 -- \
+	PYTHONDONTWRITEBYTECODE=1 $(HEAVY) "$(SWARM_PYTHON)" -m pytest tests/swarm -q -ra --tb=short -p no:cacheprovider
+	out=$$(mktemp -d) && $(HEAVY) "$(SWARM_PYTHON)" -m swarm.watchdog --limit-mb 2048 --timeout 60 -- \
 		"$(SWARM_PYTHON)" -m swarm.run swarm/pipelines/tiny.json "$$out/run"
 
 check-lighthouse:
-	cd lighthouse && pnpm check && pnpm proof && pnpm recall:proof
+	cd lighthouse && $(HEAVY) sh -c 'pnpm check && pnpm proof && pnpm recall:proof'
 
 check-integration:
-	cd engram && uv run --locked --extra dev python ../scripts/check_integration.py
-	cd engram && ENGRAM_REQUIRE_LIGHTHOUSE_INTEROP=1 LIGHTHOUSE_REPO="$(CURDIR)/lighthouse" uv run --locked --extra dev python -m pytest tests/test_lighthouse_interop.py -q -ra --tb=short
-	"$(ATLAS_PYTHON)" scripts/check_atlas_integration.py
+	cd engram && $(HEAVY) uv run --locked --extra dev python ../scripts/check_integration.py
+	cd engram && ENGRAM_REQUIRE_LIGHTHOUSE_INTEROP=1 LIGHTHOUSE_REPO="$(CURDIR)/lighthouse" $(HEAVY) uv run --locked --extra dev python -m pytest tests/test_lighthouse_interop.py -q -ra --tb=short
+	$(HEAVY) "$(ATLAS_PYTHON)" scripts/check_atlas_integration.py
 
 atlas-demo:
 	"$(ATLAS_PYTHON)" scripts/atlas.py --project "$(ATLAS_PROJECT)"
@@ -246,7 +249,7 @@ setup-team:
 	cd team && uv sync --locked --extra dev --python "$(PYTHON_VERSION)"
 
 check-team:
-	cd team && uv run --locked --extra dev python -m pytest -q -ra --tb=short
+	cd team && $(HEAVY) uv run --locked --extra dev python -m pytest -q -ra --tb=short
 
 setup-agent:
 	cd agent && uv sync --locked --extra dev --python "$(PYTHON_VERSION)"
@@ -263,19 +266,19 @@ kick:
 	@$(AGENT_PYTHON) -u agent/run_agent.py kick
 
 check-agent:
-	cd agent && uv run --locked --extra dev python -m pytest -q -ra --tb=short
+	cd agent && $(HEAVY) uv run --locked --extra dev python -m pytest -q -ra --tb=short
 
 MUTANTS_SCRATCH ?= /var/tmp
 
 mutants:
 	@test -n "$(SPEC)" || { echo 'Usage: make mutants SPEC=<spec.json> [HEAD=<reviewed head>] [MUTANTS_SCRATCH=/var/tmp] (scripts/mutants.py says what a spec holds)'; exit 2; }
-	python3 -I scripts/mutants.py "$(SPEC)" --scratch "$(MUTANTS_SCRATCH)"$(if $(HEAD), --head "$(HEAD)")
+	$(HEAVY) python3 -I scripts/mutants.py "$(SPEC)" --scratch "$(MUTANTS_SCRATCH)"$(if $(HEAD), --head "$(HEAD)")
 
 setup-peer:
 	cd peer && uv sync --locked --python "$(PYTHON_VERSION)"
 
 check-peer:
-	cd peer && uv run --locked python -m pytest -q -ra --tb=short
+	cd peer && $(HEAVY) uv run --locked python -m pytest -q -ra --tb=short
 
 home-demo:
 	uv run --locked --project peer python -m superyak_peer demo --data-dir "$(HOME_DEMO_DATA)"
@@ -679,7 +682,7 @@ setup-tuning:
 	cd tuning && uv sync --locked --extra dev --extra "$(TUNING_EXTRA)" --python "$(PYTHON_VERSION)"
 
 check-tuning:
-	cd tuning && uv run --locked --extra dev --extra "$(TUNING_EXTRA)" python -m pytest -q -ra --tb=short
+	cd tuning && $(HEAVY) uv run --locked --extra dev --extra "$(TUNING_EXTRA)" python -m pytest -q -ra --tb=short
 
 tuning:
 	cd tuning && uv run --locked --extra "$(TUNING_EXTRA)" python -m superyak_tuning $(TUNING_ARGS)
