@@ -1,8 +1,9 @@
 """Score the iterative solve's seven predictions (README.md) from solve_confirm_mac.jsonl and solve_confirm_pi.jsonl, as
 written before the run: each prints the numbers it rests on and HELD or FAILED, and the Jacobi decision prints last. A
-planned row that is missing, refused, killed or failed counts against every prediction that needs it. Written after the
-Mac rows finished and before they were read; it encodes the README's predictions and thresholds unchanged. From the
-repository root:
+planned row that is missing, refused, killed, failed or run more than once counts against every prediction that needs
+it. Written after the Mac rows finished and before they were read; it encodes the README's predictions and thresholds
+unchanged. The rule for a row run more than once came after (Rio Grande's review, 12-03), before any Pi row existed:
+the runner appends, so a rerun after a kill would otherwise replace the kill. From the repository root:
 
     python docs/superpowers/results/2026-12-03-maps-solve/score_solve.py [mac.jsonl [pi.jsonl]]
 """
@@ -24,7 +25,8 @@ def rows(path: Path) -> dict:
     if path.exists():  # no Pi rows yet: what needs them fails as not yet measured
         for line in path.read_text().splitlines():
             r = json.loads(line)
-            out[(r["seed"], r["agents"], r["arm"])] = r
+            key = (r["seed"], r["agents"], r["arm"])
+            out[key] = {**r, "failed": "run more than once"} if key in out else r  # neither run is chosen
     return out
 
 
@@ -44,6 +46,9 @@ def verdict(n: int, ok: bool, text: str) -> bool:
 
 def main(mac_path: Path, pi_path: Path) -> None:
     table = {"mac": rows(mac_path), "pi": rows(pi_path)}
+    again = [f"{w} {s} {n} {a}" for w in table for (s, n, a), r in table[w].items()
+             if r.get("failed") == "run more than once"]
+    print(f"RUN MORE THAN ONCE: {again or 'none'}")
 
     def get(where, seed, n, arm):
         return table[where].get((seed, n, arm))

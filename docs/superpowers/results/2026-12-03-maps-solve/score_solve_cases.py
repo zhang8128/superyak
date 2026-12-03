@@ -80,6 +80,14 @@ def drop(t, key):
     del t[key]
 
 
+def run_twice(t, key, first):
+    """The runner appends: a row run again lands after the first. The first's key gets a fifth part only so that this
+    table can hold both; run() writes both under the same seed, agents and arm."""
+    second = t.pop(key)
+    t[key + ("first",)] = {**second, **first}
+    t[key] = second
+
+
 def scale_c_and_c0(t, where, seed, n, fit):
     t[(where, seed, n, "C")]["fit_s"] = fit
     t[(where, seed, n, "C0")]["fit_s"] = fit * 1.05
@@ -116,6 +124,11 @@ CASES = [
     ("a refused C row", change(lambda t: t[("mac", 9701, 450, "C")].update(refused="fit: made up")), True,
      expect({1, 2, 7}), "jacobi=False"),
     ("no Pi rows yet", base(), False, expect({1, 2, 5, 6, 7}), "not decided"),
+    ("C at 100,000 killed, then run again", change(lambda t: run_twice(t, ("pi", 9701, 100000, "C"),
+                                                                       {"killed": "time", "returncode": -9})), True,
+     expect({2, 5, 6, 7}), "not decided"),
+    ("a Mac C0 row run twice, both fitted", change(lambda t: run_twice(t, ("mac", 9701, 450, "C0"), {})), True,
+     expect({1, 2, 7}), "jacobi=False"),
 ]
 
 
