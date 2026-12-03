@@ -135,8 +135,9 @@ def _weighed_at_once(maps: Sequence[Mapping], a: int, weighed: Sequence[tuple[in
         spreads = [np.add.reduceat(np.abs(p - np.repeat(np.add.reduceat(p, starts) / sizes, sizes)) ** 2, starts)
                    for p in (mine, theirs)]
         w = 1 / (1 / spreads[0] + 1 / spreads[1])
-    if not (np.isfinite(spreads[0]).all() and np.isfinite(spreads[1]).all() and (spreads[0] != 0).all()
-            and (spreads[1] != 0).all() and (w > 0).all()):
+    # A spread of 0 needs no test of its own: 1 / 0 is inf, so its w is 0, refused by w > 0 (mutants M13 and M14 of
+    # c451d9ae, the two removed). An infinite spread does: its 1 / inf is 0, and w would be the other side's spread.
+    if not (np.isfinite(spreads[0]).all() and np.isfinite(spreads[1]).all() and (w > 0).all()):
         return None
     return [(float(x), b) for x, (b, _) in zip(w, weighed)]
 

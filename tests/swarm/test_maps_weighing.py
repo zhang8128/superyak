@@ -14,6 +14,7 @@ import pytest
 
 from swarm.maps import fits
 from swarm.maps import partners as pa
+from swarm.maps import stages as st
 from swarm.maps import world
 from swarm.ports import PortError
 
@@ -164,7 +165,67 @@ def test_the_first_refused_pair_in_p_s_order_is_the_one_named():
 
 
 @pytest.mark.parametrize("weighing", ["", "p", "a", "X", "PA", " P", "P ", "\ud800", None, 1, 0, True, b"P", ["P"],
-                                      ("P",), {"P"}, 1.0])
+                                      ("P",), {"P"}, 1.0, np.array("P")])  # an array that compares equal to "P"
 def test_a_weighing_that_is_not_one_of_the_arms_is_refused(weighing):
     with pytest.raises(PortError, match="weighing must be one of P, A, V"):
         pa.graph_capped([{1: 0j, 2: 1 + 0j}, {1: 0j, 2: 1j}], 0, K, M, 0, weighing=weighing)
+
+
+def refuse_station_checks(monkeypatch):
+    """st._weigh's station checks (its membership test and _finite_number) raise from here on, so a path that makes
+    them shows. graph_capped runs _checked_maps first, which uses _finite_number too: these tests call _weighed."""
+    def checked(*args):
+        raise AssertionError("a station check ran")
+    monkeypatch.setattr(st, "_finite_number", checked)
+
+
+def test_arm_a_makes_none_of_p_s_station_checks_and_p_makes_them(monkeypatch):
+    seed, maps = 9820, world.nested(9820, 150, 1e-3).maps
+    a, drawn = next((a, d) for a, d in pa.candidates(maps, M, seed) if pa._weighed(maps, a, d, "P"))
+    expected = pa._weighed(maps, a, drawn, "P")
+    refuse_station_checks(monkeypatch)
+    assert pa._weighed(maps, a, drawn, "A") == expected
+    with pytest.raises(AssertionError, match="a station check ran"):
+        pa._weighed(maps, a, drawn, "P")
+
+
+def test_arm_v_weighs_a_clean_agent_at_once_without_the_one_by_one_path(monkeypatch):
+    seed, maps = 9820, world.nested(9820, 150, 1e-3).maps
+    plain = every_agent_s_weighing(maps, seed, "P")
+    def one_by_one(*args):
+        raise AssertionError("V weighed one by one")
+    monkeypatch.setattr(st, "_weigh", one_by_one)
+    monkeypatch.setattr(st, "_weigh_checked", one_by_one)
+    v = every_agent_s_weighing(maps, seed, "V")
+    assert [[b for _, b in w] for _, w in v] == [[b for _, b in w] for _, w in plain]
+
+
+def test_every_arm_gives_nothing_for_an_agent_with_no_candidate_sharing_two_stations():
+    maps = [{1: 0j, 2: 1j}, {1: 0j, 3: 1 + 0j}]
+    assert [pa._weighed(maps, 0, (1,), arm) for arm in ARMS] == [[], [], []]
+
+
+@pytest.mark.parametrize("maps, says", [
+    ([{1: 0j, 2: 1e200 + 0j}, {1: 0j, 2: 1j}], "spread in agent 0's frame is inf, not finite"),
+    ([{1: 0j, 2: 1j}, {1: 0j, 2: 1e200 + 0j}], "spread in agent 1's frame is inf, not finite"),
+    ([{1: 0j, 2: 0j}, {1: 0j, 2: 1j}], "no spread in agent 0's frame"),
+    ([{1: 0j, 2: 1j}, {1: 0j, 2: 0j}], "no spread in agent 1's frame"),
+    ([{1: 0j, 2: 1e-160 + 0j}, {1: 0j, 2: 1e-160 + 0j}], "so small that w leaves floating point range"),
+], ids=["inf-side-a", "inf-side-b", "no-spread-side-a", "no-spread-side-b", "w-out-of-range"])
+@pytest.mark.parametrize("arm", ARMS)
+def test_each_arm_refuses_agent_0_s_one_candidate_from_agent_0_s_side(maps, says, arm, monkeypatch):
+    # Called for agent 0 alone, so the refusal can't come from agent 1's draw, which weighs the sides the other way.
+    with pytest.raises(PortError, match="^the pair \\(0, 1\\): ") as caught:
+        pa._weighed(maps, 0, (1,), arm)
+    assert says in str(caught.value)
+    if arm != "P":  # and A, and V's fallback, refuse by the arithmetic alone
+        refuse_station_checks(monkeypatch)
+        with pytest.raises(PortError, match="^the pair \\(0, 1\\): "):
+            pa._weighed(maps, 0, (1,), arm)
+
+
+def test_weigh_keeps_each_side_s_checks_before_its_spread_side_a_first():
+    # pair_weights' path: side a has no spread and side b lacks a station. _weigh checks side a's stations, takes its
+    # spread and refuses it, before it looks at side b's stations.
+    with pytest.raises(PortError, match="no spread in agent 0's frame"):
+        st._weigh("the pair (0, 1)", ((0, {1: 0j, 2: 0j}), (1, {1: 0j})), (1, 2))
