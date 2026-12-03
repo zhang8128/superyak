@@ -182,6 +182,15 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
   stderr, and 1e308(1+i) returns a Graph. tests/swarm/test_maps_refusals.py's docstring says graph() refuses a NaN or
   infinite position before any pair is made; for a NaN it doesn't. Its mixed station kinds raise the same TypeError.
   The fix is the next step, held to the registered rows: a refusal only, so no honest output changes.
+- **st.graph's refusals** (test first, then the fix): `_checked_maps`, before any pair is made, refuses a position
+  that isn't a finite number (the file's own NOT_POSITIONS: NaN, inf, the string "1", None, a list, an array, a value
+  whose repr raises, 10**400 at both signs) and stations of kinds that don't compare. 13 tests, failing first with
+  numpy's cast and SVD errors and sorted's TypeError; test_maps_refusals.py's docstring now says what holds. Mutants,
+  4 of 4 killed: the call removed (13 failed), the position check off (9), catching ValueError (4), sorting by repr
+  so nothing fails (4). The 1e308(1+i) case isn't a gap: its positions are finite, and its pair (0, 1) gets u =
+  5e-309(1-i), below the smallest normal float, which every stage's ratio check refuses. Cost, one run each: 0.9 ms
+  of st.graph's 147 ms at 450 agents, 2.7 ms of 1,327 ms at 1350. The registered rows of seed 6000 still reproduce
+  (test_maps_ports). tests/swarm: 1,833 passed on the Mac.
 
 ## Out of scope
 

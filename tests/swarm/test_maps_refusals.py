@@ -1,9 +1,10 @@
-"""Every stage of every port refuses a graph it can't use, with PortError and without a warning (modules spec, rule
-4; stage contracts, decision 1). graph() never builds these: it refuses a NaN or infinite position before any pair is
-made. A Graph built any other way could, and on 6c3229de five stages answered one without a word: the dense sheaf and
-the sparse one gave rotation 1 for a pair whose u was infinite or 0, scales_log gave NaN scales, and both global
-offsets gave NaN offsets for a NaN position and a KeyError for a shared station that a map doesn't hold. Each stage
-is held only to the input it reads.
+"""Every stage of every port refuses a graph it can't use, with PortError and without a warning (modules spec, rule 4;
+stage contracts, decision 1). graph() never builds these: it refuses a position that isn't a finite number before any
+pair is made (since the pairs-per-agent spec's step 5: before it, a NaN gave LinAlgError). A Graph built any other
+way could, and on 6c3229de five stages answered one without a word: the dense sheaf and the sparse one gave rotation
+1 for a pair whose u was infinite or 0, scales_log gave NaN scales, and both global offsets gave NaN offsets for a
+NaN position and a KeyError for a shared station that a map doesn't hold. Each stage is held only to the input it
+reads.
 """
 from __future__ import annotations
 
@@ -249,3 +250,28 @@ def test_pairs_or_shared_edges_that_fall_into_islands_are_refused_by_name(name, 
         with pytest.raises(PortError, match=refused):
             OFF_THE_TREE[name](_chain(kept, anchor))
         OFF_THE_TREE[name](_chain((0, 1, 2), anchor))  # control: every link kept, the same graph is taken
+
+
+GRAPH_MAPS = ({1: 0j, 2: 1 + 0j, 3: 2 + 1j}, {1: 0j, 2: 1 + 0j, 3: 2 + 1j}, {2: 0j, 3: 1 + 1j})  # 3 pairs, 2+ stations
+
+
+@pytest.mark.parametrize("p", sorted(NOT_POSITIONS))
+def test_graph_refuses_a_position_that_is_not_a_finite_number_before_any_pair_is_made(p):
+    """Found in the pairs-per-agent spec's step 5: graph() handed positions straight to numpy's least squares, so a
+    string, None or 10**400 gave UFuncTypeError, and a NaN LinAlgError with LAPACK's "illegal value" lines on stderr."""
+    maps = [dict(m) for m in GRAPH_MAPS]
+    maps[1][2] = NOT_POSITIONS[p]
+    with pytest.raises(PortError, match=r"station 2 in agent 1's map is at .*, not a finite position"):
+        quietly(lambda: st.graph(maps, 0))
+    assert len(quietly(lambda: st.graph(GRAPH_MAPS, 0)).pairs) == 3  # control: the same maps, honest, are taken
+
+
+@pytest.mark.parametrize("key", ["a", "\ud800", (1, 2), None], ids=["str", "lone surrogate", "tuple", "none"])
+def test_graph_refuses_stations_that_cannot_be_put_in_order(key):
+    """A pair's shared stations are kept sorted, so stations of kinds that don't compare have no order to keep."""
+    maps = [dict(m) for m in GRAPH_MAPS]
+    for m in maps[:2]:
+        m[key] = 5 + 0j
+    with pytest.raises(PortError, match=r"the maps' stations can't be put in order \((\w+) and (\w+)\)") as refused:
+        quietly(lambda: st.graph(maps, 0))
+    assert set(re.search(r"\((\w+) and (\w+)\)", str(refused.value)).groups()) == {"int", type(key).__name__}

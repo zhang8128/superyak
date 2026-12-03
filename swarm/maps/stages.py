@@ -105,6 +105,7 @@ def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
     if not isinstance(maps, Sequence) or not maps or not all(isinstance(m, Mapping) for m in maps):
         raise PortError("maps must be a non-empty list of maps")
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
+    _checked_maps(maps)
     counts = shared_counts(maps)
     near = defaultdict(list)
     for (a, b), k in counts.items():
@@ -121,6 +122,26 @@ def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
                 pairs.append((i, j, *similarity(maps[a], maps[b])))
     return Graph(placed, agents, index[anchor], tuple(pairs), tree, tuple(shared))
 
+
+
+def _checked_maps(maps: Sequence[Mapping]) -> None:
+    """graph()'s refusals before any pair is made: a position that isn't a finite number, and stations of kinds that
+    don't compare. pair_similarity hands positions straight to numpy's least squares, and a pair's shared stations are
+    kept sorted: unchecked, a string, None or 10**400 gave numpy's UFuncTypeError, a NaN LinAlgError with LAPACK's
+    "illegal value" lines on stderr, and mixed kinds sorted's TypeError (step 5 of spec
+    2026-12-03-maps-pairs-per-agent.md)."""
+    for agent, held in enumerate(maps):
+        for station, position in held.items():
+            if not _finite_number(position):
+                raise PortError(f"station {show(station)} in agent {show(agent)}'s map is at {show(position)}, not a "
+                                "finite position")
+    stations = set().union(*maps)
+    try:
+        sorted(stations)
+    except TypeError:
+        kinds = " and ".join(sorted({type(s).__name__ for s in stations}))
+        raise PortError(f"the maps' stations can't be put in order ({kinds}), so a pair's shared stations have no "
+                        "fixed order") from None
 
 TINY = np.finfo(float).tiny  # the smallest normal float, 2.2e-308
 
