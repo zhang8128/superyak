@@ -101,3 +101,25 @@ def test_tree_offsets_refuse_an_edge_whose_translation_is_not_finite(name, v):
     g = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, NOT_POSITIONS[v]),) + g.tree[2:])
     with pytest.raises(PortError, match="not a finite translation"):
         quietly(lambda: stage(g, np.ones(5, dtype=complex)))
+    for honest in (np.complex64(0), np.int64(0), 0):  # control: numpy's own scalars are numbers too, not refused
+        h = replace(g, tree=g.tree[:1] + ((1, 2, 1 + 0j, honest),) + g.tree[2:])
+        assert np.allclose(quietly(lambda: stage(h, np.ones(5, dtype=complex))), 0)
+
+
+def triangle(u):
+    """3 agents, every pair and every tree edge carrying u: so when u is a sequence, numpy stacks them all into one
+    array of 2 dimensions instead of refusing a mix (test_rotations_..._not_a_frame_ratio's lists meet the mix)."""
+    pairs = ((0, 1, u, 0j), (0, 2, u, 0j), (1, 2, u, 0j))
+    return st.Graph(maps=({},) * 3, agents=(0, 1, 2), anchor=0, pairs=pairs, tree=pairs[:2], shared=())
+
+
+U_STAGES = {**{f"rotations_{k}": f for k, f in ROTATIONS.items()}, **{f"scales_{k}": f for k, f in fits.SCALES.items()}}
+
+
+@pytest.mark.parametrize("u", ["list", "array"])
+@pytest.mark.parametrize("name", sorted(U_STAGES))
+def test_a_graph_whose_every_u_is_a_sequence_is_refused(name, u):
+    with pytest.raises(PortError, match="not a frame ratio"):
+        quietly(lambda: U_STAGES[name](triangle(WRONG_TYPES[u])))
+    for honest in (1 + 0j, 1, True, np.float32(1)):  # control: every u 1, of any type Python counts as a number
+        assert np.allclose(quietly(lambda: U_STAGES[name](triangle(honest))), 1), honest
