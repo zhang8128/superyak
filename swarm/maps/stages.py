@@ -362,7 +362,7 @@ def _weigh(name: str, sides: tuple[tuple[Any, Mapping], tuple[Any, Mapping]], st
     if len(stations) < 2:
         raise PortError(f"{name} shares fewer than 2 stations, so they fix no frame between them")
     spreads = []
-    for agent, held in sides:
+    for agent, held in sides:  # each side's stations checked, then its spread: side a's refusals before side b's
         for station in stations:
             if station not in held:
                 raise PortError(f"{name}: agent {show(agent)}'s map does not hold station {show(station)}, which "
@@ -370,15 +370,33 @@ def _weigh(name: str, sides: tuple[tuple[Any, Mapping], tuple[Any, Mapping]], st
             if not _finite_number(held[station]):  # as the registered stages refuse it (_shared_fault)
                 raise PortError(f"{name}: station {show(station)} in agent {show(agent)}'s map is at "
                                 f"{show(held[station])}, not a finite position")
-        with np.errstate(all="ignore"):  # a spread that isn't finite is refused just below, not warned about
-            spread = _spread(held, stations)
-        if not np.isfinite(spread):
-            raise PortError(f"{name}: its shared stations' spread in agent {show(agent)}'s frame is "
-                            f"{show(spread)}, not finite")
-        if spread == 0:
-            raise PortError(f"{name}: its shared stations have no spread in agent {show(agent)}'s frame, so the "
-                            "pair fixes nothing there")
-        spreads.append(spread)
+        spreads.append(_side_spread(name, agent, held, stations))
+    return _w(name, spreads)
+
+
+def _weigh_checked(name: str, sides: tuple[tuple[Any, Mapping], tuple[Any, Mapping]], stations: Sequence[Any]) -> float:
+    """_weigh's arithmetic and its refusals, without its checks of the stations: for a caller that has made them
+    already, as graph_capped has (_checked_maps holds every position a finite number, and its stations come from both
+    maps, 2 or more). The same spreads and w, bit for bit, refused in the same order (spec
+    2026-12-03-maps-graph-weighing, arm A)."""
+    return _w(name, [_side_spread(name, agent, held, stations) for agent, held in sides])
+
+
+def _side_spread(name: str, agent: Any, held: Mapping, stations: Sequence[Any]) -> float:
+    """One side's spread, refused when it isn't finite or is 0."""
+    with np.errstate(all="ignore"):  # a spread that isn't finite is refused just below, not warned about
+        spread = _spread(held, stations)
+    if not np.isfinite(spread):
+        raise PortError(f"{name}: its shared stations' spread in agent {show(agent)}'s frame is "
+                        f"{show(spread)}, not finite")
+    if spread == 0:
+        raise PortError(f"{name}: its shared stations have no spread in agent {show(agent)}'s frame, so the "
+                        "pair fixes nothing there")
+    return spread
+
+
+def _w(name: str, spreads: Sequence[float]) -> float:
+    """w = 1 / (1/S_a + 1/S_b) from two spreads, each positive and finite; refused if it leaves floating point range."""
     # Python floats, as the weights runs computed it. With each spread positive and finite, w can't be infinite; but
     # 1 / 5e-311 is inf (not an error), and then w is 0, a weight that would drop the pair without a word.
     w = 1 / (1 / spreads[0] + 1 / spreads[1])

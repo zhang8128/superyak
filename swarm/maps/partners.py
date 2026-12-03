@@ -65,7 +65,11 @@ def _draw(maps: Sequence[Mapping], held_by: dict, m: int, seed: int) -> Iterator
         yield a, tuple(sorted(drawn))
 
 
-def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: Any = st.pair_similarity) -> st.Graph:
+WEIGHINGS = ("P", "A", "V")  # spec 2026-12-03-maps-graph-weighing: graph_capped's arms for weighing a candidate
+
+
+def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: Any = st.pair_similarity,
+                 weighing: Any = "P") -> st.Graph:
     """st.graph's Graph from each agent's k heaviest candidates (`candidates(maps, m, seed)`), without counting every
     pair. A candidate sharing 2 or more stations with the agent is weighed as st.pair_weights weighs a pair, and the
     agent keeps its k largest, ties to the lower index; a pair stays when either agent keeps it (the weights runs'
@@ -76,16 +80,12 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
     st._checked_maps(maps)  # every position, and the stations' order, by st.graph's rule
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
     k = whole("k", k, 1, MAX_AGENTS)
+    if not isinstance(weighing, str) or weighing not in WEIGHINGS:
+        raise PortError(f"weighing must be one of {', '.join(WEIGHINGS)}, not {show(weighing)}")
     kept: set[tuple[int, int]] = set()
     for a, drawn in candidates(maps, m, seed):
-        weighed = []
-        for b in drawn:
-            stations = _shared(maps, a, b)
-            if len(stations) >= 2:  # either order of the sides gives the same w: floating point addition commutes
-                name = f"the pair ({show(min(a, b))}, {show(max(a, b))})"
-                w = st._weigh(name, ((a, maps[a]), (b, maps[b])), stations)
-                weighed.append((-w, b))
-        kept.update((min(a, b), max(a, b)) for _, b in sorted(weighed)[:k])
+        weighed = sorted((-w, b) for w, b in _weighed(maps, a, drawn, weighing))
+        kept.update((min(a, b), max(a, b)) for _, b in weighed[:k])
     near = defaultdict(list)
     for a, b in kept:
         near[a].append(b); near[b].append(a)
@@ -96,6 +96,67 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
             pairs.append((index[a], index[b], *similarity(maps[a], maps[b])))
             shared.append((index[a], index[b], _shared(maps, a, b)))
     return st.Graph(tuple(maps[a] for a in agents), agents, index[anchor], tuple(pairs), tree, tuple(shared))
+
+
+def _weighed(maps: Sequence[Mapping], a: int, drawn: Sequence[int], weighing: str) -> list[tuple[float, int]]:
+    """(w, b) for each candidate b in `drawn` sharing 2 or more stations with agent a, in drawn's order, weighed by
+    the arm `weighing` names (spec 2026-12-03-maps-graph-weighing): "P" by st._weigh, as graph_capped always has; "A"
+    by its arithmetic alone (st._weigh_checked), the same w bit for bit; "V" by _weighed_at_once. graph_capped has
+    run st._checked_maps, which A and V rely on. A pair either arm can't weigh is refused by name as P refuses it.
+    In the spec's confirm at 100,000 on the Pi (medians of three runs) A took 0.8756 of P's time and V 0.4846 of
+    A's. graph_capped's default stays P, so registered runs that replace st._weigh still reach it (decision 9,
+    amended); A's place is V's fallback, and scale.graph passes V."""
+    weighed = []
+    for b in drawn:
+        stations = _shared(maps, a, b)
+        if len(stations) >= 2:
+            weighed.append((b, stations))
+    if weighing == "V":
+        at_once = _weighed_at_once(maps, a, weighed)
+        if at_once is not None:
+            return at_once
+        weighing = "A"  # a pair V would refuse: weighed again one by one, so the refusal is P's, in P's order
+    weigh = st._weigh if weighing == "P" else st._weigh_checked
+    # either order of the sides gives the same w: floating point addition commutes
+    return [(weigh(f"the pair ({show(min(a, b))}, {show(max(a, b))})", ((a, maps[a]), (b, maps[b])), stations), b)
+            for b, stations in weighed]
+
+
+def _weighed_at_once(maps: Sequence[Mapping], a: int, weighed: Sequence[tuple[int, tuple]]) -> list | None:
+    """Arm V: every (b, stations) of agent a's weighed at once in numpy, by st._spread's formula (each position minus
+    its own pair's mean, never sum |p|^2 - |sum p|^2 / n, which cancels far from the origin), then w as st._w computes
+    it. Its sums may add in another order than _spread's, so w may differ in the last bits. None, and the caller weighs
+    that agent again one by one, unless every spread is in [SPREAD_LOW, SPREAD_HIGH] and over SPREAD_SHARE of its own
+    sum of |p|^2 (below): there V's spreads, and so its refusals, can't come out other than P's."""
+    if not weighed:
+        return []
+    sizes = np.array([len(stations) for _, stations in weighed])  # each 2 or more: no group of 0 for reduceat
+    starts = np.concatenate(([0], np.cumsum(sizes)[:-1]))
+    held = maps[a]
+    mine = np.array([complex(held[s]) for _, stations in weighed for s in stations])
+    theirs = np.array([complex(maps[b][s]) for b, stations in weighed for s in stations])
+    spreads = []
+    with np.errstate(all="ignore"):  # a spread out of the band below sends the agent back to one by one
+        for p in (mine, theirs):
+            spread = np.add.reduceat(np.abs(p - np.repeat(np.add.reduceat(p, starts) / sizes, sizes)) ** 2, starts)
+            if not ((spread >= SPREAD_LOW) & (spread <= SPREAD_HIGH)
+                    & (spread > SPREAD_SHARE * np.add.reduceat(np.abs(p) ** 2, starts))).all():  # NaN fails too
+                return None
+            spreads.append(spread)
+        w = 1 / (1 / spreads[0] + 1 / spreads[1])  # each 1/S at most 1e300: w is finite and over 0, as P's is here
+    return [(float(x), b) for x, (b, _) in zip(w, weighed)]
+
+
+# Where V decides alone (Rio Grande's read of 15fd4e42, 0f3cca89). P refuses a spread of exactly 0, which needs every
+# position equal; V's mean adds in another order than P's (numpy's mean adds in blocks of 8, reduceat left to right),
+# so V's spread of equal positions can be a rounding's worth over 0, at most about (n eps)^2 of their sum of |p|^2:
+# under 1e-27 up to 300 stations, so 1e-24 catches it. Over 1e-24 the mean's rounding enters a spread at second order
+# only (the deviations sum to 0), which bounds V's difference from P only loosely; measured, it was a few parts in 1e8
+# at worst (Rio Grande, 261e9f83: 300 pairs at each of 2 to 300 stations near the band, worst relative V - P
+# 3.11e-08). Inside [1e-300, 1e300] neither spread is 0, infinite, or so small that w leaves range (1/S overflows
+# below 5.6e-309). Any other spread sends the agent to A, which is P's arithmetic: a wider band costs time, never an
+# answer.
+SPREAD_LOW, SPREAD_HIGH, SPREAD_SHARE = 1e-300, 1e300, 1e-24
 
 
 def _shared(maps: Sequence[Mapping], a: int, b: int) -> tuple:
