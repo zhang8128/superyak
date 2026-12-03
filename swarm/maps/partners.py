@@ -148,9 +148,11 @@ def _weighed_at_once(maps: Sequence[Mapping], a: int, weighed: Sequence[tuple[in
 # position equal; V's mean adds in another order than P's (numpy's mean adds in blocks of 8, reduceat left to right),
 # so V's spread of equal positions can be a rounding's worth over 0, at most about (n eps)^2 of their sum of |p|^2:
 # under 1e-27 up to 300 stations, so 1e-24 catches it. Over 1e-24 the mean's rounding enters a spread at second order
-# only (the deviations sum to 0), so V's and P's spreads agree to a few parts in 1e8 at worst, and inside
-# [1e-300, 1e300] neither is 0, infinite, or so small that w leaves range (1/S overflows below 5.6e-309). Any other
-# spread sends the agent to A, which is P's arithmetic: a wider band costs time, never an answer.
+# only (the deviations sum to 0), which bounds V's difference from P only loosely; measured, it was a few parts in 1e8
+# at worst (Rio Grande, 261e9f83: 300 pairs at each of 2 to 300 stations near the band, worst relative V - P
+# 3.11e-08). Inside [1e-300, 1e300] neither spread is 0, infinite, or so small that w leaves range (1/S overflows
+# below 5.6e-309). Any other spread sends the agent to A, which is P's arithmetic: a wider band costs time, never an
+# answer.
 SPREAD_LOW, SPREAD_HIGH, SPREAD_SHARE = 1e-300, 1e300, 1e-24
 
 
