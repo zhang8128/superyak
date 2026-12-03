@@ -360,6 +360,17 @@ def _weighted_log(g: Graph, w: np.ndarray) -> np.ndarray:
     return _in_range(s, "scales_log_w")
 
 
+def rotations_sheaf_w(g: Graph) -> np.ndarray:
+    """The weighted sync fit's rotations (spec 2026-12-03-maps-weighted-fit.md): the sheaf with each pair weighted
+    by pair_weights, the inverse of its rotation's variance when every frame has noise of one size."""
+    return _weighted_sheaf(g, pair_weights(g))
+
+
+def scales_log_w(g: Graph) -> np.ndarray:
+    """The weighted sync fit's scales: the log scales' least squares with each pair weighted by pair_weights."""
+    return _weighted_log(g, pair_weights(g))
+
+
 def _frames(g: Graph, z: Any) -> np.ndarray:
     z = np.asarray(z)
     if z.shape != (len(g.agents),) or not np.issubdtype(z.dtype, np.number):

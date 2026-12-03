@@ -20,8 +20,8 @@ FITS = {
 }
 SECONDARY = {"A3": ("tree", "tree", "global")}
 
-ROTATIONS = {"tree": st.rotations_tree, "sheaf": st.rotations_sheaf}
-SCALES = {"tree": st.scales_tree, "log": st.scales_log}
+ROTATIONS = {"tree": st.rotations_tree, "sheaf": st.rotations_sheaf, "sheaf_w": st.rotations_sheaf_w}
+SCALES = {"tree": st.scales_tree, "log": st.scales_log, "log_w": st.scales_log_w}
 OFFSETS = {"tree": st.offsets_tree, "global": st.offsets_global}
 
 # The offsets port (spec 2026-12-02-maps-stage-contracts.md): each stage's declared edges ("tree": the tree's edges;
