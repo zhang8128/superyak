@@ -70,9 +70,13 @@ def decide(rows: list[dict]) -> list[str]:
     if runs[0] is None:
         return ["DECISION 7: not yet, a run 1 row is missing"]
     full = all(r is not None for r in runs)
-    each = [shares(r) for r in runs if r is not None]
+    numbered = [(k, shares(r)) for k, r in zip((1, 2, 3), runs) if r is not None]
+    each = [x for _, x in numbered]
     s = {k: statistics.median(x[k] for x in each) if full else each[0][k] for k in ("weighing", "similarities", "rest")}
     how = "the median of runs 1 to 3" if full else "run 1"
+    alone = ", ".join(f"run {k} {x['weighing']:.4f}" for k, x in numbered)
+    if len(each) > 1:  # each run's own share beside the median, so a reader sees whether it sits on the edge
+        how += f" (each alone: {alone})"
     if not full and abs(s["weighing"] - BAR) <= BAND:
         return [f"DECISION 7: the weighing's share {s['weighing']:.4f} by run 1 is within 3 points of {BAR}: "
                 "run `again`; run 1 decides nothing yet"]

@@ -36,8 +36,9 @@ much. My judgement, from the ceiling's rows, not measured here.
 
 **What decides:** decision 7's bar, 0.3. A share within 3 points of it (0.27 to 0.33) in run 1 runs twice more
 (`again`), and the median of the three runs decides, as decision 8 does for its bars. The spec has no band for
-decision 7; this one is the run's, written here before any row. If the share is under 0.3, the next cost is the
-larger of the similarities' share and the rest's.
+decision 7; this one is the run's, written here before any row. The band was chosen after the 0.2689 below was known:
+that estimate is 0.0011 under the band's lower edge (0.27), so a repeat of it would decide without two more runs (Rio
+Grande, 7f7210e4). If the share is under 0.3, the next cost is the larger of the similarities' share and the rest's.
 
 ## Before the run: what the rows I have say
 
