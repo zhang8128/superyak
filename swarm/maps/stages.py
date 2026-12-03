@@ -20,6 +20,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import ArpackError, LinearOperator, eigsh, spsolve
 
 from swarm.ports import PortError, show, whole
@@ -178,6 +179,23 @@ def _shared_fault(g: Graph) -> str:
             "out")
 
 
+def _joined(g: Graph, edges: Sequence, kind: str) -> None:
+    """Refuse unless `edges` (g.pairs or g.shared, each edge's first two entries its agents) join every placed agent to
+    the anchor. Nothing ties an agent in another piece to the anchor's frame, so its rotation, scale or offset is
+    undetermined: unchecked, both global offsets gave NaN with only a MatrixRankWarning, scales_log blamed floating
+    point range and the sheaf a repeated top eigenvalue (step 4 of spec 2026-12-03-maps-pairs-per-agent.md).
+    graph() and graph_capped place only agents their pairs join; each stage checks it just before its solve, after
+    its own checks of what it reads."""
+    n = len(g.agents)
+    a = np.fromiter((e[0] for e in edges), dtype=np.intp, count=len(edges))
+    b = np.fromiter((e[1] for e in edges), dtype=np.intp, count=len(edges))
+    _, piece = connected_components(sp.coo_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), directed=False)
+    apart = np.flatnonzero(piece != piece[g.anchor])
+    if len(apart):
+        raise PortError(f"the graph's {kind} don't join every placed agent to the anchor: {len(apart)} of the {n} lie "
+                        f"apart from it (the first is agent {apart[0]}), so nothing fixes their frames relative to it")
+
+
 def rotations_tree(g: Graph) -> np.ndarray:
     _ratios(g.tree, "tree edge")
     r = np.ones(len(g.agents), dtype=complex)
@@ -188,6 +206,7 @@ def rotations_tree(g: Graph) -> np.ndarray:
 
 def rotations_sheaf(g: Graph) -> np.ndarray:
     _ratios(g.pairs, "pair")
+    _joined(g, g.pairs, "pairs")
     n = len(g.agents)
     M = np.zeros((n, n), dtype=complex)
     for a, b, u, _ in g.pairs:
@@ -229,9 +248,8 @@ def rotations_sheaf_sparse(g: Graph) -> np.ndarray:
         return rotations_sheaf(g)
     a = np.fromiter((i for i, _, _, _ in g.pairs), dtype=np.intp, count=m)
     b = np.fromiter((j for _, j, _, _ in g.pairs), dtype=np.intp, count=m)
-    if m == 0:  # every eigenvalue is 0, so the top one is repeated
-        return _unit_rotations(g, np.zeros(2), np.ones(n, dtype=complex))
     phase = np.exp(-1j * np.angle(_ratios(g.pairs, "pair")))
+    _joined(g, g.pairs, "pairs")  # with 4 or more agents, this refuses a graph with no pairs too
     M = sp.coo_matrix((np.concatenate([phase, phase.conj()]), (np.concatenate([a, b]), np.concatenate([b, a]))),
                       shape=(n, n)).tocsr()
     first, second_start = (np.random.default_rng(seed).standard_normal(n).astype(complex) for seed in (0, 1))
@@ -295,6 +313,7 @@ def scales_log(g: Graph) -> np.ndarray:
     for a, b, u, _ in g.pairs:
         rhs[b] += np.log(abs(u)); rhs[a] -= np.log(abs(u))
     rows, cols, vals = _laplacian_entries((a, b) for a, b, *_ in g.pairs)
+    _joined(g, g.pairs, "pairs")
     with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
         s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
     return _in_range(s, "scales_log")
@@ -364,6 +383,7 @@ def _weighted_sheaf(g: Graph, w: np.ndarray) -> np.ndarray:
     M = np.zeros((n, n), dtype=complex)
     for k, (a, b, u, _) in enumerate(g.pairs):
         M[a, b] = w[k] * np.exp(-1j * np.angle(u)); M[b, a] = np.conj(M[a, b])
+    _joined(g, g.pairs, "pairs")
     lam, vectors = np.linalg.eigh(M)
     return _unit_rotations(g, lam, vectors[:, -1])
 
@@ -379,6 +399,7 @@ def _weighted_log(g: Graph, w: np.ndarray) -> np.ndarray:
         c = w[k]
         rhs[b] += c * np.log(abs(u)); rhs[a] -= c * np.log(abs(u))
         rows += [a, b, a, b]; cols += [a, b, b, a]; vals += [c, c, -c, -c]
+    _joined(g, g.pairs, "pairs")
     with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
         s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
     return _in_range(s, "scales_log_w")
@@ -520,6 +541,7 @@ def offsets_global(g: Graph, z: Any) -> np.ndarray:
     if not np.all(np.isfinite(rhs)):
         raise PortError(_shared_fault(g))
     rows, cols, vals = _laplacian_entries(edges)
+    _joined(g, g.shared, "shared edges")
     return _anchored_solve(n, g.anchor, rows, cols, vals, rhs)
 
 
@@ -547,6 +569,7 @@ def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
     if not np.all(np.isfinite(rhs)):  # a term that isn't finite reaches rhs too, so one check holds both
         raise PortError(_shared_fault(g))
     rows, cols = np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a])
+    _joined(g, g.shared, "shared edges")
     return _anchored_solve(n, g.anchor, rows, cols, np.concatenate([k, k, -k, -k]), rhs)
 
 

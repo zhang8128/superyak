@@ -80,7 +80,7 @@ def test_an_agent_whose_partners_disagree_by_a_half_turn_is_refused(stage, m):
 @pytest.mark.parametrize("stage", [st.rotations_sheaf, "sparse"])
 def test_agents_with_no_pairs_are_refused(stage):
     stage = st.rotations_sheaf_sparse if stage == "sparse" else stage
-    with pytest.raises(PortError, match="repeated"):
+    with pytest.raises(PortError, match="don't join every placed agent to the anchor: 5 of the 6"):  # was "repeated"
         stage(st.Graph(maps=({},) * 6, agents=tuple(range(6)), anchor=0, pairs=(), tree=(), shared=()))
 
 

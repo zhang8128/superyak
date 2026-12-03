@@ -204,3 +204,48 @@ def test_refit_says_overflow_when_the_positions_are_finite_but_their_sum_is_not(
     with pytest.raises(PortError, match=r"tree edge \(0, 1\).*positions are finite.*overflow"):
         quietly(lambda: st.offsets_tree_refit(with_position(p), np.full(5, frame, dtype=complex)))
     assert np.all(np.isfinite(quietly(lambda: st.offsets_tree_refit(with_position(p), np.ones(5, dtype=complex)))))
+
+
+CHAIN = ((0, 1, (1, 2)), (1, 2, (3, 4)), (2, 3, (5, 6)))  # agent, agent, the two stations they share
+
+
+def _chain(kept, anchor):
+    """Agents 0 to 3, each sharing two stations with the next, every map in one frame; the tree joins all four from
+    the anchor, and the pairs and shared edges are the CHAIN links numbered in `kept`."""
+    at = {1: 0j, 2: 1 + 0j, 3: 5 + 0j, 4: 6 + 0j, 5: 9 + 0j, 6: 10 + 0j}
+    maps = tuple({s: at[s] for s in held} for held in ((1, 2), (1, 2, 3, 4), (3, 4, 5, 6), (5, 6)))
+    links = [CHAIN[k] for k in kept]
+    tree = [(a, b) for a, b, _ in CHAIN] if anchor == 0 else [(b, a) for a, b, _ in reversed(CHAIN)]
+    return st.Graph(maps, (0, 1, 2, 3), anchor, tuple((a, b, 1 + 0j, 0j) for a, b, _ in links),
+                    tuple((a, b, 1 + 0j, 0j) for a, b in tree), tuple(links))
+
+
+# links kept, the anchor, how many agents lie apart from it
+ISLANDS = {"two islands": ((0, 2), 0, 2), "the last agent alone": ((0, 1), 0, 1), "the anchor alone": ((0, 1), 3, 3)}
+
+def _off_the_tree():
+    """Every stage that reads the pairs or the shared edges rather than the tree, as a call on a graph."""
+    calls = {f"rotations {n}": s for n, s in ROTATIONS.items() if n != "tree"}
+    calls |= {f"scales {n}": s for n, s in fits.SCALES.items() if n != "tree"}
+    for n in READ_SHARED:
+        calls[f"offsets {n}"] = (lambda s: lambda g: s(g, np.ones(len(g.agents), dtype=complex)))(OFFSETS[n])
+    return calls
+
+
+OFF_THE_TREE = _off_the_tree()
+
+
+@pytest.mark.parametrize("case", sorted(ISLANDS))
+@pytest.mark.parametrize("name", sorted(OFF_THE_TREE))
+def test_pairs_or_shared_edges_that_fall_into_islands_are_refused_by_name(name, case):
+    """Nothing ties an agent apart from the anchor to the anchor's frame. Found in the pairs-per-agent spec's step 4:
+    both global offsets gave NaN with only a MatrixRankWarning, scales_log blamed floating point range, the sheaf a
+    repeated top eigenvalue."""
+    assert len(OFF_THE_TREE) == 7  # rotations sheaf, sheaf_sparse, sheaf_w; scales log, log_w; offsets global, pairs
+    kept, anchor, apart = ISLANDS[case]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        refused = rf"don't join every placed agent to the anchor: {apart} of the 4 lie apart"
+        with pytest.raises(PortError, match=refused):
+            OFF_THE_TREE[name](_chain(kept, anchor))
+        OFF_THE_TREE[name](_chain((0, 1, 2), anchor))  # control: every link kept, the same graph is taken
