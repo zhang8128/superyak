@@ -5,6 +5,7 @@ noise of one size (weights-dev README; confirmed 40 of 40, weights-confirm READM
 """
 from __future__ import annotations
 
+import decimal
 import json
 import warnings
 from dataclasses import replace
@@ -63,8 +64,9 @@ def with_agent_2(stations):
 REFUSED = {
     # agent 2's two stations at one place: the pairs (0, 2) and (1, 2) fix nothing in its frame
     "no spread": (lambda: with_agent_2({1: 5 + 0j, 2: 5 + 0j}), r"the pair \(0, 2\).*no spread"),
-    "nan": (lambda: with_agent_2({1: complex("nan"), 2: 3 + 0j}), r"the pair \(0, 2\).*not finite"),
-    "inf": (lambda: with_agent_2({1: 0j, 2: complex(float("inf"), 0)}), r"the pair \(0, 2\).*not finite"),
+    "nan": (lambda: with_agent_2({1: complex("nan"), 2: 3 + 0j}), r"the pair \(0, 2\).*station 1 .*not a finite pos"),
+    "inf": (lambda: with_agent_2({1: 0j, 2: complex(float("inf"), 0)}),
+            r"the pair \(0, 2\).*station 2 .*not a finite pos"),
     "overflows": (lambda: with_agent_2({1: 0j, 2: 1e200 + 0j}), r"the pair \(0, 2\).*not finite"),  # 1e400
     "no entry": (lambda: three(shared=((1, 2, (1, 2)), (0, 1, (0, 1, 2)))), r"the pair \(0, 2\).*no entry"),
     "one station": (lambda: three(shared=((1, 2, (1, 2)), (0, 2, (1,)), (0, 1, (0, 1, 2)))),
@@ -72,6 +74,12 @@ REFUSED = {
     "not held": (lambda: three(shared=((1, 2, (1, 2)), (0, 2, (1, 2, 9)), (0, 1, (0, 1, 2)))),
                  r"the pair \(0, 2\).*does not hold station 9"),
     # spreads above 0 but so small that 1/S overflows: w would come out 0, a weight that drops the pair unsaid
+    # Step 7's hostile pass: a position that isn't a number crashed pair_weights (TypeError, OverflowError,
+    # ValueError) where the registered stages refuse it as "not a finite position", by _finite_number.
+    **{f"position {name}": (lambda v=v: with_agent_2({1: v, 2: 3 + 0j}),
+                            r"the pair \(0, 2\): station 1 in agent 2's map is at .*not a finite position")
+       for name, v in (("str", "abc"), ("None", None), ("10**400", 10 ** 400), ("surrogate", "\ud800"),
+                       ("list", [1, 2]), ("Decimal", decimal.Decimal(1)))},
     "out of range": (lambda: three(maps=({0: 0j, 1: 1e-155 + 0j, 2: 0j}, {0: 0j, 1: 1e-155 + 0j, 2: 1e-155j},
                                          {1: 0j, 2: 3 + 0j})),
                      r"the pair \(0, 1\).*floating point range"),
