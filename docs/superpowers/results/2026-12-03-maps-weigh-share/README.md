@@ -73,3 +73,34 @@ Five processes, about 20 minutes by the confirm's and the ceiling's process time
 agents on the Mac before this was committed; its rows only check that the scripts run, and were not kept.
 
 ## Results
+
+### Run 1
+
+On the Pi (`smart`), from an archive of 2978d926, announced in all hands (7a137d06): queued 18:11:04 UTC and inside
+the heavy-work lock at once, exit 0 at 18:32:35, `locked` true in every row. 5 rows in `share_pi.jsonl`, copied with
+matching sha256; the Pi's `/proc/loadavg` each minute in `share_pi-load.log` (22 samples, one-minute load 1.87 to
+6.05, mean 2.90). The 6.05 was at 18:17:05, during V's first build (361.81 s); its second build, 261.66 s, is the
+row's time, and the faster of two is what the plan reads. Whose work raised the load is not known: at 18:21:02 only
+this run was busy. In seconds:
+
+| cell | build (s) | pairs | peak (MB) |
+|---|---|---|---|
+| V (faster of 2 builds: 361.806, 261.655) | 261.655 | 1,990,102 | 2,147.8 |
+| W, two processes | 188.248, 187.662 | 1,995,494 | 1,256.0, 1,255.6 |
+| WS, two processes | 101.006, 101.138 | 1,995,494 | 1,127.9, 1,127.2 |
+
+`score_share.py`, in its words:
+
+    1. HELD: V's Graph is P's (same_as_p True), its builds agree True
+    2. HELD: V 261.66 s, 1.0139 of the confirm's 258.0595 s
+    3. HELD: W 187.66 s (0.9946 of the ceiling's), WS 101.01 s (0.9902), stub pairs [1995494], V's 1990102
+    4. HELD: the weighing's share 1 - W / V is 0.2828
+    5. HELD: the similarities' share 0.3312, the rest's 0.3860
+    6. HELD: largest peak 2147.8 MB, killed or failed 0
+    DECISION 7: the weighing's share 0.2828 by run 1 is within 3 points of 0.3: run `again`; run 1 decides nothing yet
+
+**Decision 7 isn't decided by run 1.** The estimate before the run, 0.2689, was 0.0011 under the band; run 1's 0.2828
+is 1.72 points under the bar and inside the band, so runs 2 and 3 run (`share_all.py again`) and the median of the
+three decides. The stubs took: both kept 1,995,494 pairs, more than V's 1,990,102, as a stub that ties every
+candidate does. The three shares are close to each other (weighing 0.28, similarities 0.33, the rest 0.39), so
+whichever side of the bar the medians fall, the next cost is not one part alone.
