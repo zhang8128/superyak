@@ -86,3 +86,10 @@ small at the sizes that decide.
 **P's Graph differs between the machines.** Its sha256 at 12,150 is f03fff17... on the Mac and eeee99ef... on the Pi,
 with the same pair count. I didn't predict it either way (see above), and didn't look for where they part. So each arm
 is compared with P on the same machine. P's sha256 at 100,000 on the Pi is 90251a58... (full values in the rows).
+
+(Added after the run, 2026-12-03, at Rio Grande's question in all hands, d0026500. A scratch dump, not a registered
+row: P's graph at 12,150, seed 9701, saved by world index on both machines, the Pi's through the lock.) The two keep
+the same 235,170 pairs in the same order, a symmetric difference of 0, with the same agents, anchor and tree edges.
+Only the floats differ: u in 233,905 pairs, by at most 2.36e-14 relative, and v by at most 2.57e-14. The Mac against
+itself gave 0 and identical floats. So the hashes part on the least-squares solves' last bits, not on a pair at the
+cut.
