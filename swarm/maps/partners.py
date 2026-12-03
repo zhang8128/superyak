@@ -8,6 +8,9 @@ Here an agent's partners come from the holder lists instead:
 - `candidates`: for each agent, m of each held station's other holders, drawn without replacement by a generator
   seeded from (seed, agent), one agent at a time. A partner sharing s of the agent's stations can be drawn at each of
   them, so the draw leans toward the partners that overlap most.
+- `graph_capped`: each agent keeps the k of its candidates sharing 2 or more stations with the largest w
+  (st.pair_weights' formula), a pair stays when either agent keeps it, and the agents are placed from the anchor over
+  the pairs kept.
 """
 from __future__ import annotations
 
@@ -17,8 +20,9 @@ from typing import Any, Iterator, Mapping, Sequence
 
 import numpy as np
 
+from swarm.maps import stages as st
 from swarm.maps.world import MAX_AGENTS, MAX_SEED
-from swarm.ports import PortError, whole
+from swarm.ports import PortError, show, whole
 
 
 def _maps(maps: Any) -> Sequence[Mapping]:
@@ -58,3 +62,39 @@ def _draw(maps: Sequence[Mapping], held_by: dict, m: int, seed: int) -> Iterator
             me = bisect_left(others, a)
             drawn.update(others[t + (t >= me)] for t in rng.choice(n, k, replace=False).tolist())  # t skips a
         yield a, tuple(sorted(drawn))
+
+
+def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: Any = st.pair_similarity) -> st.Graph:
+    """st.graph's Graph from each agent's k heaviest candidates (`candidates(maps, m, seed)`), without counting every
+    pair. A candidate sharing 2 or more stations with the agent is weighed as st.pair_weights weighs a pair, and the
+    agent keeps its k largest, ties to the lower index; a pair stays when either agent keeps it (the weights runs'
+    exact cap). The agents are placed breadth-first from the anchor over the kept pairs, as st.graph places them, and
+    `pairs` and `shared` hold the kept pairs among them. With m and k past everything, it is st.graph's pairs, placement
+    and tree."""
+    maps = _maps(maps)
+    anchor = whole("anchor", anchor, 0, len(maps) - 1)
+    k = whole("k", k, 1, MAX_AGENTS)
+    kept: set[tuple[int, int]] = set()
+    for a, drawn in candidates(maps, m, seed):
+        weighed = []
+        for b in drawn:
+            stations = _shared(maps, a, b)
+            if len(stations) >= 2:  # either order of the sides gives the same w: floating point addition commutes
+                name = f"the pair ({show(min(a, b))}, {show(max(a, b))})"
+                w = st._weigh(name, ((a, maps[a]), (b, maps[b])), stations)
+                weighed.append((-w, b))
+        kept.update((min(a, b), max(a, b)) for _, b in sorted(weighed)[:k])
+    near = defaultdict(list)
+    for a, b in kept:
+        near[a].append(b); near[b].append(a)
+    agents, index, tree = st._place(maps, anchor, near, similarity)
+    pairs, shared = [], []
+    for a, b in sorted(kept):
+        if a in index:  # then b is placed too: the pair joins them
+            pairs.append((index[a], index[b], *similarity(maps[a], maps[b])))
+            shared.append((index[a], index[b], _shared(maps, a, b)))
+    return st.Graph(tuple(maps[a] for a in agents), agents, index[anchor], tuple(pairs), tree, tuple(shared))
+
+
+def _shared(maps: Sequence[Mapping], a: int, b: int) -> tuple:
+    return tuple(sorted(set(maps[a]) & set(maps[b])))  # as st.graph lists a pair's shared stations

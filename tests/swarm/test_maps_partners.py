@@ -221,3 +221,12 @@ def test_graph_capped_refuses_a_candidate_it_cannot_weigh_by_name():
     bad[3][6] = complex("nan")
     with pytest.raises(PortError, match=r"the pair \(1, 3\): station 6 in agent 3's map is at .*not a finite position"):
         pa.graph_capped(bad, 0, 1, 10, 0)
+
+
+def test_a_tie_in_w_goes_to_the_lower_index():
+    """Two stations 2 apart give a spread of exactly 2, and 10 apart exactly 50. Agent 0 ties between 1 and 2 (w 1
+    each) and keeps 1; agents 1 and 2 each keep 3 (25 over 1); agent 3 ties between 1 and 2 (25 each) and keeps 1. So
+    (0, 2) goes. Ties to the higher index would keep (0, 2) and drop (0, 1)."""
+    at = {0: 0j, 1: 2 + 0j, 2: 10 + 0j, 3: 12 + 0j, 4: 20 + 0j, 5: 30 + 0j, 6: 40 + 0j, 7: 50 + 0j}
+    tied = [{s: at[s] for s in held} for held in ((0, 1, 2, 3), (0, 1, 4, 5), (2, 3, 6, 7), (4, 5, 6, 7))]
+    assert _pairs(pa.graph_capped(tied, 0, 1, 10, 0)) == {(0, 1), (1, 3), (2, 3)}

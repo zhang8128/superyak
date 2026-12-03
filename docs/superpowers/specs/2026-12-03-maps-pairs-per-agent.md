@@ -1,19 +1,20 @@
 # Pairs per agent: the maps glue toward 100k agents
 
-Draft 2, 2026-12-03 (UTC), by Serenity, on `serenity/maps-scale` (from main at 4a8a3874). A fresh reviewer read
-draft 1 (c66869ac) and approved it with two required changes, taken here with its five suggestions; see "Review". It
-approves in Andy's place (station law, section 3), and Andy can veto it.
+Draft 2, 2026-12-03 (UTC), by Serenity, on `serenity/maps-scale` (from main at 4a8a3874; rebased onto 16fa819d). A
+fresh reviewer read draft 1 (c66869ac) and approved it with two required changes, taken here with its five
+suggestions; see "Review". It approves in Andy's place (station law, section 3), and Andy can veto it.
 
-**It depends on an unmerged branch.** The cap needs `pair_weights`, which exists only on `serenity/maps-weighted-fit`
-(under review). Steps 1 and 2 (`holders` and `candidates`) need nothing from it and are built
-(`swarm/maps/partners.py`). Step 3 on, and the development run, wait until that branch is merged to main and this one
-is rebased on it.
+**It depended on the weighted fit** for `pair_weights`. Rio Grande merged that to main as 16fa819d (2026-12-03, 04:11
+UTC), and this branch was rebased onto it, so every commit id this spec gave before that changed; the old ids were
+never pushed. Before the rebase, then after: draft 1 c66869ac, 4997c114; the scale run 97be7a4d and 8f02dc2f,
+abe1cb4c and ce4bb688; draft 2 e10b3b65, 2cec0707; steps 1-2 RED 18e42378, 145e635e, and GREEN 8b21f8c8, a0f9a0eb;
+MAP up next da23b00f, 09efb192. The room's posts give the old ones.
 
 ## Why
 
 Andy, timeloop section 5: "if you ask one person to draw a world map it will be kinda shitty, but 100k gets you a
 pretty good world map". The maps glue can't reach 100k agents as it stands, because it builds every pair. The scale
-development run (`../results/2026-12-03-maps-scale-dev/`, 8f02dc2f) measured the pairs multiplying by 9.07 and 8.99
+development run (`../results/2026-12-03-maps-scale-dev/`, ce4bb688) measured the pairs multiplying by 9.07 and 8.99
 per tripling of the agents, to 965,146 pairs at 4050 agents, with the graph taking 6.44 s and a 638 MB peak. At that
 square, 100k agents is about 610 times the 4050 row: about 65 minutes and a few hundred GB for the graph alone.
 
@@ -105,7 +106,7 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
 
 ## Found in building
 
-- **Steps 1 and 2** (RED 18e42378, then GREEN): `swarm/maps/partners.py` and `tests/swarm/test_maps_partners.py`, 32
+- **Steps 1 and 2** (RED 145e635e, GREEN a0f9a0eb): `swarm/maps/partners.py` and `tests/swarm/test_maps_partners.py`, 32
   tests.
 - **The interface changed in one place.** `candidates(maps, m, seed)` builds the holder lists itself, where the spec
   had them handed in: holder lists from outside could fail to match the maps, and it would have to check that. It
@@ -123,7 +124,20 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
   empty; and one stream for every agent passed, since nothing checked that agents draw apart. The third was the guard
   above. On the version with choice, all 17 of its mutants were killed, drawing with replacement and forgetting to
   leave the agent out among them.
-- **Suite:** tests/swarm, 1,652 passed on the Mac.
+- **Suite, steps 1-2:** tests/swarm, 1,652 passed on the Mac.
+- **Step 3** (RED 4c9951dc, then GREEN): `graph_capped`, 21 tests. A candidate is weighed by `_weigh`, the per-pair
+  body of `pair_weights` moved out unchanged, so the sampled cap and the exact cap weigh a pair alike and refuse
+  alike; the placement is `_place`, st.graph's breadth-first placement moved out. A hand case worked by hand
+  (identity frames, w half the spread), the limit case (m and k past everything give st.graph's pairs, placement and
+  tree exactly), and m past every holder giving the weights runs' exact cap at k = 20, with a control that the cap
+  dropped pairs.
+- **Step 3's mutants:** 18 on the first version, 16 killed. The two survivors were equivalent, and both lines went: a
+  check that both ends of a kept pair are placed (one is whenever the other is), and putting the pair's sides in
+  index order before weighing (w adds 1/S for each side, and floating point addition commutes). On the version
+  without them, 17 of 17 killed, among them the code moved into `_weigh` and `_place`. One kill was hollow: reversing
+  the tie order also made every kept index negative, so it failed on that. A mutant reversing only the tie order
+  survived; a hand case with exact ties now kills it (run alone with -k; the original passes).
+- **Suite, step 3:** tests/swarm, 1,774 passed on the Mac.
 
 ## Out of scope
 
@@ -132,8 +146,8 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
 
 ## Review
 
-A fresh reviewer read draft 1 (c66869ac) on 2026-12-03 and approved it with changes. Its verdict is posted whole in
-the room (fc83e341). Taken:
+A fresh reviewer read draft 1 (c66869ac, now 4997c114) on 2026-12-03 and approved it with changes. Its verdict is
+posted whole in the room (fc83e341). Taken:
 - **Required:** the dependency on `serenity/maps-weighted-fit` is now stated at the top.
 - **Required:** one fit for every arm. Draft 1 said "the sync_w fit" for the sampled cap and left the others open.
   The confirm run's arm G (the cap, weighted) earned nothing over E (the cap, unweighted), so every arm is scored by
