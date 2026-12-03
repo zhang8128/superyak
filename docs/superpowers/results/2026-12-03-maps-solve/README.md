@@ -113,6 +113,6 @@ step 0.880 to 0.999 of the one before) and is 1.0008 of that at 100,000: 0.990 o
 agent's prediction 5 asked for at most 0.9 on its own seed. From 12,150 to 100,000 it stays within 0.12% on this seed
 (0.31% from 4,050).
 
-**What follows** (my judgement, not registered): at 100,000 the graph is now the cost, 0.916 of the run. That reopens
-what pairs per agent's results set aside while the fit took 0.934 of the run: a Rust port of the candidate loop (its
-spec's decision 6).
+**What follows** (my judgement, not registered): at 100,000 the graph is now the cost, 0.916 of C's run and 0.909 of
+C0's, the arm that is now the default. That reopens what pairs per agent's results set aside while the fit took 0.934
+of the run: a Rust port of the candidate loop (its spec's decision 6).

@@ -4,11 +4,13 @@ Each part keeps its place by a measured gain over the plain method:
 - The graph is the sampled cap, graph_capped at k = 20 and m = 4. In pairs per agent's confirm it beat every pair in
   40 of 40 cases and matched the exact cap in 37 of 40 (docs/superpowers/results/2026-12-03-maps-pairs-confirm).
 - The fit is the sparse sheaf's rotations, scales_log and offsets_global_pairs, with CG for both solves. In the solve
-  confirm it was the same fit as the direct solve within 2.34e-10, 6.4 and 6.9 times faster at 12,150 agents on the
-  Mac, and it fitted 100,000 on the Pi in 662.7 s (docs/superpowers/results/2026-12-03-maps-solve). The direct solve,
-  in pairs per agent's quiet run on the Pi (seed 9501, where the confirm's is 9701), took 3,091.5 s to fit 36,450 and
-  didn't finish 100,000 within the hour (docs/superpowers/results/2026-12-03-maps-pairs-scale). CG runs without
-  Jacobi, its default, as the solve confirm decided.
+  confirm it was the same fit as the direct solve within 2.34e-10, 6.2 and 6.6 times faster at 12,150 agents on the
+  Mac, and at 100,000 on the Pi its fit took 48.07 s of a 669.0 s run
+  (docs/superpowers/results/2026-12-03-maps-solve). Those are the confirm's arm C0, CG without Jacobi, as this path
+  runs it. The direct solve, in pairs per agent's quiet run on the Pi (seed 9501, where the confirm's is 9701), took
+  3,091.5 s to fit 36,450 and didn't finish 100,000 within the hour
+  (docs/superpowers/results/2026-12-03-maps-pairs-scale). CG runs without Jacobi, its default, as the solve confirm
+  decided: Jacobi's arm C took 10.8% less time than C0 in the fit at 100,000, where its place needed 15%.
 
 The registered fits (fits.py) keep the direct solve, so their rows still reproduce.
 """
