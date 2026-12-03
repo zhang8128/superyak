@@ -198,3 +198,19 @@ def test_the_weighted_frames_reproduce_the_confirm_run_s_c_column_and_the_regist
         error = fits.error(world, g, z, quietly(lambda: st.offsets_global(g, z)), evaluated)
         assert error == pytest.approx(row[column], rel=1e-9, abs=0), column
     assert abs(row["C"] / row["A"] - 1) > 0.05  # control: the two columns are far apart, so neither passes for both
+
+
+# Build step 5: with no noise every pair agrees, so any positive weights must give the truth.
+
+@pytest.mark.parametrize("agents", [50, 450])
+def test_with_no_noise_the_weighted_frames_and_global_offsets_give_the_truth(agents):
+    """Measured on the Mac at seed 9400: 3.6e-15 at 50 agents and 6.7e-14 at 450 (sync, unweighted, 1.4e-15 and
+    5.1e-15: weights that differ condition the solve a little worse). This checks that the weighting keeps the fit
+    exact on data that agree, not which weights it uses: there, any weights give the same answer."""
+    from swarm.maps import drive, fits
+    world, g, evaluated = drive.setup(9400, agents, 0.0)
+    z = quietly(lambda: fits.ROTATIONS["sheaf_w"](g) * fits.SCALES["log_w"](g))
+    assert fits.error(world, g, z, quietly(lambda: st.offsets_global(g, z)), evaluated) < 1e-9
+    world, g, evaluated = drive.setup(9400, agents, 1e-3)  # control: with noise the same fit is far from 1e-9
+    z = quietly(lambda: fits.ROTATIONS["sheaf_w"](g) * fits.SCALES["log_w"](g))
+    assert fits.error(world, g, z, quietly(lambda: st.offsets_global(g, z)), evaluated) > 1e-6
