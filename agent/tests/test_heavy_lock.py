@@ -101,7 +101,9 @@ def test_the_inner_mark_counts_only_while_its_holder_lives(env, holder):
     """A long-lived process started by a heavy command keeps the mark after it: it must not skip the lock then."""
     gone = subprocess.Popen(['true'])
     gone.wait()
-    assert heavy(env | {'SUPERYAK_HEAVY_HELD': str(gone.pid)}, '--no-wait', '--', 'true').returncode == 75
+    # kill -0 of 0, 00 or -1 signals a group or every process, and succeeds with no holder at all (Serenity's review)
+    for mark in (str(gone.pid), '0', '00', '-1', '007', 'abc', '1x'):
+        assert heavy(env | {'SUPERYAK_HEAVY_HELD': mark}, '--no-wait', '--', 'true').returncode == 75, mark
 
 
 @needs_flock
@@ -124,6 +126,22 @@ def test_a_lock_it_cannot_open_is_said_and_the_command_still_runs(env, tmp_path)
     (tmp_path / 'file').write_text('')
     done = heavy(env | {'SUPERYAK_HEAVY_LOCK': str(tmp_path / 'file' / 'heavy.lock')}, '--', 'echo', 'ran')
     assert (done.returncode, done.stdout) == (0, 'ran\n') and 'unlocked' in done.stderr
+
+
+@needs_flock
+def test_a_lock_path_that_is_a_directory_is_said_and_the_command_still_runs(env, tmp_path):
+    """touch takes a directory, and opening it fails (Serenity's review): no holder is made up, and nothing else is said."""
+    (tmp_path / 'dir').mkdir()
+    for args in (('--',), ('--no-wait', '--')):
+        done = heavy(env | {'SUPERYAK_HEAVY_LOCK': str(tmp_path / 'dir')}, *args, 'sh', '-c', 'echo ran; echo err >&2')
+        assert (done.returncode, done.stdout) == (0, 'ran\n')
+        assert done.stderr == f"heavy: can't open {tmp_path / 'dir'}, so this runs unlocked\nerr\n"
+
+
+@needs_flock
+def test_the_command_keeps_its_stderr(env):
+    done = heavy(env, '--', 'sh', '-c', 'echo err >&2')
+    assert (done.returncode, done.stderr) == (0, 'err\n')
 
 
 CHECKS = ('engram', 'atlas', 'research-tasks', 'swarm', 'lighthouse', 'integration', 'peer', 'tuning', 'team', 'agent')

@@ -28,22 +28,23 @@ fi
 shift
 [ $# -gt 0 ] || usage
 
-# SUPERYAK_HEAVY_HELD is the pid of the heavy.sh this one runs inside; it counts only while that one lives.
+# SUPERYAK_HEAVY_HELD is the pid of the heavy.sh this one runs inside; it counts only while that one lives. Only a plain
+# pid counts: kill -0 of 0 or -1 signals a group or every process, and succeeds with no holder at all.
 inside=0
-if [ -n "${SUPERYAK_HEAVY_HELD:-}" ] && kill -0 "$SUPERYAK_HEAVY_HELD" 2>/dev/null; then
-  inside=1
-fi
+case ${SUPERYAK_HEAVY_HELD:-} in
+  '' | 0* | *[!0-9]*) ;;
+  *) kill -0 "$SUPERYAK_HEAVY_HELD" 2>/dev/null && inside=1 ;;
+esac
 if [ "${SUPERYAK_HEAVY:-}" = off ] || [ "$inside" = 1 ] || ! command -v flock >/dev/null 2>&1; then
   exec "$@"
 fi
 
 lock=${SUPERYAK_HEAVY_LOCK:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/superyak/heavy.lock}
 mkdir -p "$(dirname "$lock")" 2>/dev/null
-if ! touch "$lock" 2>/dev/null; then
+if ! { exec 9<>"$lock"; } 2>/dev/null; then  # the braces keep stderr: a bare exec's redirection lasts
   echo "heavy: can't open $lock, so this runs unlocked" >&2
   exec "$@"
 fi
-exec 9<>"$lock"
 
 if ! flock -n 9; then
   echo "heavy: held by $(head -n 1 "$lock")" >&2
