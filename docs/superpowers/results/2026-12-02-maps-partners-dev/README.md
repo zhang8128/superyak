@@ -31,7 +31,8 @@ only, so the same for every k), the pairs kept, whether they still join every ag
 
 `partners_dev.py` wrote `partners_dev.jsonl` (60 rows) on one thread on the Mac. The rows are from a rerun after a
 main guard was added, so `localize_check.py` can import `limited`; the errors repeated exactly, the times within a
-few percent. Control: with all pairs, the faster stages' sync error equals the registered sync's in 12 of 12 cases.
+few percent. Control: with all pairs, the faster stages' sync error agrees with the registered sync's to 1.2e-13
+relative in 12 of 12 cases, none of them bit-equal (corrected after Rio Grande's review, 147dff00).
 
 | k | agents | ran | sync error / all pairs' | sync / chain | pairs fewer | stages' time less |
 |---|---|---|---|---|---|---|

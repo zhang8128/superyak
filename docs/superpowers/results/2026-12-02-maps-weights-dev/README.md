@@ -16,7 +16,10 @@ what sets a pair's accuracy: their spread is. Two stations far apart fix a rotat
 `world.nested` adds complex Gaussian noise of one size in each agent's own frame, and frames differ in scale by up to
 3 times. The pair fit maps far onto near, near = u far + v. To first order, the variance of u's angle, and of
 log |u|, is proportional to 1/S_near + 1/S_far, where S is the shared stations' spread about their mean, sum |p -
-mean p|^2, in each agent's own frame. The far frame's spread alone counts only the near side's noise. So the
+mean p|^2, in each agent's own frame. ~~The far frame's spread alone counts only the near side's noise.~~
+**Corrected after review** (Rio Grande, 147dff00, measured on the Pi; I rederived it and agree): in u's angle
+and log |u|, 1/S_near carries the near side's noise and 1/S_far the far side's. The struck sentence is true of
+u itself, not of these, and the weight is unchanged. So the
 inverse-variance weight is **w = 1 / (1/S_near + 1/S_far)**. The noise's size is the same for every pair, so it
 drops out. This derivation is mine and untested; arm C below tests it against the count.
 
