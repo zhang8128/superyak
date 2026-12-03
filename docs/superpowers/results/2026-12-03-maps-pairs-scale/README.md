@@ -91,18 +91,24 @@ held; 1, 5 and 6 failed, all three because S(4) at 100,000 agents didn't fit wit
   450 to 36,450.
 - **7 HELD.** A at 12,150 on the Pi was killed for memory at 6,146.4 MB.
 - **CHECK HELD.** The quiet rows repeat the loaded errors and pairs at 450, 1350, 4050 and 12,150.
+- **The quiet run's load** (`pairs_scale_pi-quiet-load.log`, the Pi's `/proc/loadavg` once a minute beside the run):
+  118 samples, one-minute load mean 2.35, min 2.03, max 3.37. The run is one thread, so about 1.35 of the mean was
+  something else. Rio Grande saw a kernel worker blocked in state D at 10:42 UTC, after the run, which adds about 1
+  to the load and uses no CPU; whether it was there during the run isn't known.
 
 **Where the hour went** (described, not predicted). At 36,450 agents the fit took 3,091.5 of the run's 3,309.9 s
 (0.934), and the graph 213.5 s. From 12,150 to 36,450 the pairs grew 3.07 times and the graph 3.09 times, but the fit
-grew 60.2 times (51.4 s to 3,091.5 s), and its peak reached 6,087.6 of the 6,144 MB limit. So the build is not what
-stops 100,000; the fit is. Which part of the fit is not in these rows. The fit's solves are direct sparse solves, and
-the iterative solve (`serenity/maps-solve`, development rows 6.4 to 6.9 times faster than the direct solve at 12,150
-on the Mac) is the measured candidate: its registered Pi half started at 10:37 UTC.
+grew 60.2 times (51.4 s to 3,091.5 s), and its peak reached 6,087.6 of the 6,144 MB limit. The 100,000 rows were
+killed before they could report graph or fit times, so what stops 100,000 is an inference from 36,450's split: at
+5.859 ms an agent its graph would take about 586 s of the hour, and the fit is what doesn't finish. Which part of the
+fit is not in these rows. The fit's solves are direct sparse solves, and the iterative solve (`serenity/maps-solve`;
+its confirm's Mac rows at 12,150 fit 6.4 and 6.9 times faster than the direct solve, seeds 9701 and 9702) is the
+measured candidate: its registered Pi half started at 10:37 UTC.
 
 Also described, not predicted: at 36,450 S(4)'s error is 0.971 of its error at 1350, where prediction 5 asked for at
 most 0.9 at 100,000; and its graph time per agent is 1.074 times its time at 4050, where prediction 6 allowed 1.5 at
 100,000. Neither says what 100,000 would have given.
 
 **What follows,** by the section above: 1 failed at 100,000 for time, so the largest size S(4) reaches on the Pi
-within the hour is 36,450 agents, and the cause is the fit. Andy's 100,000 waits on the solve. A Rust port of the
-candidate loop is not the next step: the build took 0.065 of the run at 36,450.
+within the hour is 36,450 agents, and the cause, inferred from 36,450's split, is the fit. Andy's 100,000 waits on
+the solve. A Rust port of the candidate loop is not the next step: the build took 0.065 of the run at 36,450.
