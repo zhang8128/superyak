@@ -63,3 +63,30 @@ Rows go to `weigh_confirm_pi.jsonl`, appended. The smoke plan ran on the Mac at 
 P, A and V each exited 0, A and V with P's Graph. Its rows aren't kept.
 
 ## Results
+
+### Run 1
+
+On the Pi (`smart`), from an archive of 71baea85 whose `swarm/` and `tests/swarm/` Rio Grande found identical to
+af9212a7's (261e9f83). Queued 14:54:34 UTC, inside the heavy-work lock from 15:12:36 to 16:18:38 (`locked` true in
+every row), exit 0, announced in all hands (35004f9b). 6 rows in `weigh_confirm_pi.jsonl`; the Pi's `/proc/loadavg`
+each minute in `weigh_confirm_pi-load.log` (85 samples, the wait included; inside the run, 66 samples, one-minute load
+2.01 to 2.75, mean 2.24). The faster build of two, in seconds:
+
+| agents | P | A | V | A / P | V / A | pairs | peak (MB) |
+|---|---|---|---|---|---|---|---|
+| 36,450 | 216.481 | 192.196 | 91.340 | 0.8878 | 0.4752 | 720,386 | 840.4, 845.8, 840.2 |
+| 100,000 | 608.125 | 534.856 | 258.060 | **0.8795** | 0.4825 | 1,990,102 | 2,140.4, 2,136.8, 2,156.8 |
+
+`score_confirm.py` (committed at 4bd892dd, before any row at 100,000 existed) says, in its words:
+
+1. HELD: every A and V row has P's Graph, every row's builds agree.
+2. HELD: P at 100,000 placed 100000, 608.12 s, 0.9913 of the ceiling's 613.46 s.
+3. HELD: A / P at 100,000 is 0.8795.
+4. HELD: V / A at 100,000 is 0.4825.
+5. HELD: at 36,450 A / P 0.8878 and V / A 0.4752.
+6. HELD: largest peak 2156.8 MB, killed or failed 0.
+
+**Decision 8 isn't decided by run 1.** A / P is 0.8795: A is 12% faster than P, over its 10% bar but within 3 points
+of it, so the spec's rule runs the size twice more (`again 100000`, runs 2 and 3) and each arm's median over the three
+runs decides. V / A, 0.4825, is 37 points under its bar of 0.85; the same median decides it, and nothing here suggests
+it will move far. On the Mac, A / P at 12,150 was 0.84 to 0.86; on the Pi it is 0.88 at both sizes.
