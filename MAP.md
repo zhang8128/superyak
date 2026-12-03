@@ -19,8 +19,8 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   systems tested and optimized. cleaner more modular"). Phases 1 and 2 are on main; the n-category kernel ties loop
   erasure at 83 times the cost. On his section 5, in the registered grid, sync over a sheaf had 2.17 to 2.59 times
   less error than chaining at 50 agents and 11.85 to 15.37 at 450
-  ([results](docs/superpowers/results/2026-12-02-maps-glue-grid/README.md)). Toward his "100k": a weighted fit (in
-  review) and partners found without counting every pair (building).
+  ([results](docs/superpowers/results/2026-12-02-maps-glue-grid/README.md)). Toward his "100k": the weighted fit is
+  on main, and partners found without counting every pair are building.
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
   on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
@@ -40,7 +40,7 @@ distinct things it carried between machines, never by its trips (Tardis's lesson
 | The agreement for sharing | `lighthouse/` (protocol v0.1, a TypeScript kit), `engram/lighthouse_protocol.py`, `atlas/workbench/lighthouse_wire.py` | Used by Engram's recall crossing. Kit untouched since 2026-09-11 |
 | The station: where ships and people meet | `peer/` (26,886 lines) and `agent/` (9,516) | Live on the Pi: nine `superyak-*` services running there on 2026-11-20, by `systemctl --user list-units`. Its own API for rooms; `peer/superyak_peer/crossing.py` carries the protocol's recall and read frames between peers |
 | Teams of builders | `team/` (9,955 lines) | Live on the Mac |
-| Tests of the structures | `swarm/` (Python, 885 lines in 7 files at `0ad1bc7d`), on `serenity/swarm-modules` | Approved under section 2; phase 2 stacked on `serenity/swarm-phase-2` |
+| Tests of the structures | `swarm/` (Python, 3,926 lines in 23 files at `16fa819d`: the top level, `maps/`, `pipelines/`, `preregistered/`) | On main: phases 1 and 2, the maps glue and its weighted fit. `serenity/maps-scale` adds `maps/partners.py` |
 | Evidence for research | `atlas/` (8,334 lines) | Last touched on main 2026-10-27; `retraction_impact` (#9) rides train 1144b. North-star tests 1 and 5 build here |
 | Frames | Outside this repository | Not connected to anything here |
 | Lab | `tuning/`, `deploy/`, `research_tasks/`, `research_poc/` | Untouched since 2026-09-13. They move under `lab/` |
