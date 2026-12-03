@@ -91,6 +91,19 @@ def test_frames_refuses_what_is_not_a_graph():
         scale.frames({"agents": (0,)})
 
 
+def test_the_graph_weighs_with_arm_v_and_builds_p_s_graph(monkeypatch):
+    """Decision 9 of the weighing spec: V kept its place, and scale.graph alone passes it; graph_capped's default
+    doesn't use it, so the registered runs never run V."""
+    w = world.nested(9368, 300, 1e-3)
+    anchor = fits.anchor(w.maps)
+    plain = pa.graph_capped(w.maps, anchor, 20, 4, 9368, weighing="P")
+    real, calls = pa._weighed_at_once, []
+    monkeypatch.setattr(pa, "_weighed_at_once", lambda *args: calls.append(args[1]) or real(*args))
+    assert pa.graph_capped(w.maps, anchor, 20, 4, 9368) == plain and calls == []
+    assert scale.graph(w.maps, anchor, 9368) == plain
+    assert calls
+
+
 def test_the_graph_refuses_a_bad_seed_as_graph_capped_does():
     w = world.nested(9366, 60, 1e-3)
     with pytest.raises(PortError):

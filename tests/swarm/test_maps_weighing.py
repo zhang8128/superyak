@@ -50,6 +50,20 @@ def test_the_default_weighing_is_the_plain_build(a_world):
     assert pa.graph_capped(maps, anchor, K, M, seed) == pa.graph_capped(maps, anchor, K, M, seed, weighing="P")
 
 
+def test_the_default_stays_p_s_arm_so_a_replaced_weigh_still_takes(monkeypatch):
+    """Decision 9: the registered runs call graph_capped with its default, and the ceiling's stubs replace st._weigh,
+    which only P's arm calls (docs/superpowers/results/2026-12-03-maps-weigh-ceiling/ceiling_build.py). With A as the
+    default its W stub kept P's pairs at 450 agents: the stub never ran. So A keeps its place as V's fallback, and
+    the default stays P."""
+    seed, maps = 9820, world.nested(9820, 150, 1e-3).maps
+    anchor = fits.anchor(maps)
+    plain = pa.graph_capped(maps, anchor, K, M, seed, weighing="P")
+    monkeypatch.setattr(st, "_weigh", lambda name, sides, stations: 1.0)  # the ceiling's W stub
+    stubbed = pa.graph_capped(maps, anchor, K, M, seed)
+    assert len(stubbed.pairs) > len(plain.pairs)  # every candidate ties, so the cap keeps more (the ceiling's README)
+    assert pa.graph_capped(maps, anchor, K, M, seed, weighing="A") == plain  # the control: A never calls it
+
+
 def every_agent_s_weighing(maps, seed, arm):
     return [(a, pa._weighed(maps, a, drawn, arm)) for a, drawn in pa.candidates(maps, M, seed)]
 
