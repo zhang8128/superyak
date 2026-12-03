@@ -4,16 +4,19 @@ It calls the fixed functions of `measure3_answers.py` and changes none of them. 
 writes, into a new folder:
 - `answers.json`: `answers()` over the two first packages, the primary's pairs;
 - `copies.json`: `copy_answers()` over every package of both sides;
+- `reverse.json`: REL's answers with the two sides swapped, for item 3's second direction;
 - `reach.json`: each notice's reach on the side that didn't issue it;
 - `MANIFEST.json`: the sha256 of every input and output, and what wasn't run.
 
 This is the git fallback's road (the page's line 114): the files come from git, so no transport fact is measured, and no
-authorization step is built. `answers.json` holds both collections' source titles and urls, so it isn't for a public
-repository while the copies' consent is open.
+authorization step is built.
 
-Usage, from `atlas/`:
+**None of the output is for a public repository.** `answers.json` holds both collections' source titles and urls, and the
+copies' consent is open. So the command refuses an `--out` inside a git checkout.
+
+Usage, from `atlas/`, with a private folder outside any checkout:
 `python -m workbench.measure3_run --t T1.json T2.json --p P1.json P2.json --t-notices T-notices.json
---p-notices P-notices.json --out DIR`"""
+--p-notices P-notices.json --out ~/.superyak/private/measure3/stage1`"""
 from __future__ import annotations
 
 import argparse
@@ -25,6 +28,19 @@ from pathlib import Path
 from .measure3_answers import answers, copy_answers, notice_reach
 from .sourced import validate_sourced
 from .store import Store
+
+
+PRIVATE = "holds both collections' source titles and urls: not for a public repository while the copies' consent is open"
+DECLARED_COPIES = 6  # the page: each side copies 3 of the other's records
+
+
+def refuse_checkout(path):
+    """An output inside a git work tree is one `git add -A` away from a public push."""
+    path = Path(path).expanduser().resolve()
+    for folder in (path, *path.parents):
+        if (folder / ".git").exists():
+            raise ValueError(f"{path} is inside the git checkout {folder}; write to a private folder outside any checkout")
+    return path
 
 
 def _issuer(side, packages):
@@ -78,6 +94,8 @@ def stage1(t_side, p_side, notices, *, also_held=()):
     "P": {id: notice}}, by issuing side. `also_held` are other publications a notice may name (none in Measure 3)."""
     sides = {"T": list(t_side), "P": list(p_side)}
     issuers = {side: _issuer(side, packages) for side, packages in sides.items()}
+    if issuers["T"] == issuers["P"]:
+        raise ValueError("Both sides have one issuer; T's and P's packages are mixed up")
     held = [*sides["T"], *sides["P"], *also_held]
     for package in held:
         validate_sourced(package)
@@ -89,7 +107,9 @@ def stage1(t_side, p_side, notices, *, also_held=()):
             if notice_id in reach:
                 raise ValueError(f"Two notices are named {notice_id}")
             reach[notice_id] = _reach(notice, side, sides[other], held)
+    swapped = answers(sides["P"][0], sides["T"][0])
     return {"answers": answers(sides["T"][0], sides["P"][0]), "copies": copy_answers(sides["T"], sides["P"]),
+            "reverse": [{"t": r["p"], "p": r["t"], "rel": r["rel"], "reason": r["reason"]} for r in swapped["pairs"]],
             "reach": reach}
 
 
@@ -104,8 +124,11 @@ def main(argv=None):
     parser.add_argument("--t-notices", required=True)
     parser.add_argument("--p-notices", required=True)
     parser.add_argument("--also-held", nargs="*", default=[], help="other publications a notice may name")
-    parser.add_argument("--out", required=True, help="a new folder; an existing one is refused")
+    parser.add_argument("--out", required=True, help="a new folder outside any git checkout; an existing one is refused")
+    parser.add_argument("--expect-copies", type=int, default=DECLARED_COPIES,
+                        help="how many declared copies the packages must hold (the page fixes 6)")
     a = parser.parse_args(argv)
+    out = refuse_checkout(a.out)
     raw = {Path(p).name: Path(p).read_bytes() for p in [*a.t, *a.p, *a.also_held, a.t_notices, a.p_notices]}
     if len(raw) != len(a.t) + len(a.p) + len(a.also_held) + 2:
         raise ValueError("Two input files share a name, so the manifest couldn't tell them apart")
@@ -113,11 +136,14 @@ def main(argv=None):
     got = stage1([read[Path(p).name] for p in a.t], [read[Path(p).name] for p in a.p],
                  {"T": read[Path(a.t_notices).name], "P": read[Path(a.p_notices).name]},
                  also_held=[read[Path(p).name] for p in a.also_held])
-    files = {f"{name}.json": _bytes(got[name]) for name in ("answers", "copies", "reach")}
+    declared = len(got["copies"]["declared"])
+    if declared != a.expect_copies:
+        raise ValueError(f"The packages hold {declared} declared copies, not {a.expect_copies}; is a second package missing?")
+    files = {f"{name}.json": _bytes(got[name]) for name in ("answers", "copies", "reverse", "reach")}
     manifest = {"format": "measure3-stage1", "version": 1, "transport": "not run", "authorization": "no step built",
+                "private": PRIVATE, "declared_copies": declared,
                 "inputs": {name: hashlib.sha256(data).hexdigest() for name, data in raw.items()},
                 "outputs": {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
-    out = Path(a.out)
     out.mkdir(parents=True)  # refuses an existing folder, before anything is written
     for name, data in {**files, "MANIFEST.json": _bytes(manifest)}.items():
         (out / name).write_bytes(data)
