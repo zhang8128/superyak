@@ -112,6 +112,9 @@ def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
     return Graph(placed, agents, index[anchor], tuple(pairs), tree, tuple(shared))
 
 
+TINY = np.finfo(float).tiny  # the smallest normal float, 2.2e-308
+
+
 def _ratios(edges: Sequence, kind: str) -> np.ndarray:
     """The edges' u, refused unless each is a frame ratio: a number, finite and not 0. Unchecked, a NaN u gave NaN
     rotations and scales or numpy's LinAlgError, and an infinite u or a u of 0, whose angle numpy calls 0, gave
@@ -124,11 +127,14 @@ def _ratios(edges: Sequence, kind: str) -> np.ndarray:
     if u.ndim != 1 or u.dtype.kind not in "biufc":
         raise PortError(f"a {kind}'s u is not a number, so it is not a frame ratio")
     u = u.astype(complex)
-    bad = ~np.isfinite(u) | (u == 0)
+    size = np.abs(u)  # numpy's complex modulus is hypot: past float's range it gives inf without a warning
+    # Rio Grande's rule (d67ae6cb): |u| finite and at least the smallest normal float. It holds every u finite and
+    # not 0, and refuses one whose modulus overflows (1.7e308(1+i)) or whose u / |u| does (5e-324(1+i)).
+    bad = ~(np.isfinite(size) & (size >= TINY))
     if bad.any():
         e = edges[int(np.argmax(bad))]
         raise PortError(f"the {kind} ({show(e[0])}, {show(e[1])}) has u = {show(e[2])}, which is not a frame ratio: "
-                        "one is finite and not 0")
+                        "one is finite, and its modulus too, at least the smallest normal float")
     return u
 
 
@@ -318,11 +324,19 @@ def offsets_tree_unchecked(g: Graph, z: Any) -> np.ndarray:
     it, through fits.REGISTERED_EXCEPTIONS, so that its rows still reproduce."""
     z = _frames(g, z)
     w = np.zeros(len(g.agents), dtype=complex)
-    for parent, child, _, v in g.tree:
-        if not _finite_number(v):
-            raise PortError(f"the tree edge ({show(parent)}, {show(child)}) has v = {show(v)}, which is not a finite "
-                            "translation")
-        w[child] = w[parent] + z[parent] * v
+    with np.errstate(all="ignore"):  # a product or a sum past float's range is refused below, not warned about
+        for parent, child, _, v in g.tree:
+            try:  # a translation is taken when z_parent v is a finite number, as a position is (Rio Grande, d67ae6cb)
+                step = z[parent] * v
+            except (TypeError, ValueError, OverflowError):
+                step = None
+            if not _finite_number(step):
+                raise PortError(f"the tree edge ({show(parent)}, {show(child)}) has v = {show(v)}, and z_parent v is "
+                                "not a finite translation")
+            w[child] = w[parent] + step
+            if not cmath.isfinite(w[child]):
+                raise PortError(f"the tree offsets leave floating point range at agent {show(child)}: the translations "
+                                "carried along the tree overflow")
     return w
 
 
@@ -346,8 +360,13 @@ def offsets_tree_refit(g: Graph, z: Any) -> np.ndarray:
         except (TypeError, ValueError, OverflowError):  # a position that isn't a number, or one past float's range
             w[child] = np.nan
         if not np.isfinite(w[child]):
-            raise PortError(f"the tree edge ({show(parent)}, {show(child)}): a shared station's position is not a "
-                            "finite position")
+            for k in (parent, child):  # name the cause: a position that isn't a finite number, or else the sum
+                for s in common:
+                    if not _finite_number(g.maps[k][s]):
+                        raise PortError(f"the tree edge ({show(parent)}, {show(child)}): station {show(s)} in agent "
+                                        f"{show(k)}'s map is at {show(g.maps[k][s])}, not a finite position")
+            raise PortError(f"the tree edge ({show(parent)}, {show(child)}): its shared stations' positions are "
+                            "finite, but times their frames they overflow, so no finite offset comes out")
     return w
 
 

@@ -184,3 +184,12 @@ def test_tree_offsets_refuse_a_translation_or_a_sum_past_float_range(name):
     with pytest.raises(PortError, match="not a finite translation"):
         quietly(lambda: stage(big, np.full(5, 1e200, dtype=complex)))
     assert np.all(np.isfinite(quietly(lambda: stage(big, np.ones(5, dtype=complex)))))  # control: 1e200 alone fits
+
+
+@pytest.mark.parametrize("p, frame", [(1.7e308 + 0j, 10), (np.float32(1e10), 1e300)], ids=["1.7e308", "float32"])
+def test_refit_says_overflow_when_the_positions_are_finite_but_their_sum_is_not(p, frame):
+    """Rio Grande (d67ae6cb): a position of 1.7e308 with frames of 10 overflowed the refit's sum, and the refusal said
+    the position wasn't finite. A numpy float32 position is a finite number too."""
+    with pytest.raises(PortError, match=r"tree edge \(0, 1\).*positions are finite.*overflow"):
+        quietly(lambda: st.offsets_tree_refit(with_position(p), np.full(5, frame, dtype=complex)))
+    assert np.all(np.isfinite(quietly(lambda: st.offsets_tree_refit(with_position(p), np.ones(5, dtype=complex)))))
