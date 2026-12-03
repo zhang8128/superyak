@@ -51,14 +51,16 @@ def test_a_start_nested_deeper_than_repr_can_go_is_refused_with_a_port_error():
 
 def test_no_refusal_in_the_swarm_modules_formats_a_value_with_repr():
     """Every refusal goes through ports.show, in every file under swarm/, subpackages too (follow-up 2 first read only
-    swarm/*.py and missed maps/, Rio Grande found). The one !r left names an internal state, not an outside value."""
+    swarm/*.py and missed maps/, Rio Grande found). Any !r counts, a cut one too: {x!r:.40} still runs repr on all of x
+    first, so a value too deep to show raised RecursionError from the maps stages' own refusals (8014a1c8). The one !r
+    left names an internal state, not an outside value."""
     from pathlib import Path
     root = Path(ports.__file__).parent
     files = sorted(root.rglob("*.py"))
     assert root / "maps" / "world.py" in files  # control: the search reaches the subpackage
     left = [f"{path.relative_to(root)}:{number}" for path in files
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
-            if "!r}" in line and "AssertionError" not in line]
+            if "!r" in line and "AssertionError" not in line]
     assert left == []
 
 
