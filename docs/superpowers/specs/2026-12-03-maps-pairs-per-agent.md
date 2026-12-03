@@ -153,9 +153,20 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
   still joining them), `offsets_global` and `offsets_global_pairs` return NaN offsets with only a MatrixRankWarning,
   and `scales_log` refuses with a message about floating point range, not the split. No builder makes such a graph
   (st.graph and graph_capped place only agents their pairs join), and a fit computes its rotations first, which
-  refuse it; so no result holds such a NaN. But the ports promise a PortError, never a NaN: the fix, test-first, is
-  the next step.
+  refuse it; so no result holds such a NaN. But the ports promise a PortError, never a NaN: fixed test-first, below.
 - **Suite, step 4:** tests/swarm, 1,795 passed on the Mac.
+- **The islands refusal** (1849553b, test first, then the fix): `_joined` in stages.py, called by each stage that
+  reads the pairs or the shared edges just before its solve, after its own checks of what it reads, so their messages
+  don't change. A graph whose edges leave an agent apart from the anchor is refused with "the graph's pairs (or
+  shared edges) don't join every placed agent to the anchor: k of the n lie apart from it". 21 tests, the 7 stages on
+  3 hand cases (two islands; the last agent alone; the anchor alone), each with the same graph, every link kept, as
+  its control. The sparse stage's branch for a graph with no pairs went, since the check refuses it first; so
+  `test_agents_with_no_pairs_are_refused` now matches the new message instead of "repeated" (six agents, no pairs: 5
+  of the 6 lie apart). Mutants: 11 of 11 killed, each read by its failure lines, after two first survived (the
+  anchor's piece read as agent 0's, and a refusal only for 2 or more apart), which the second and third cases now
+  kill. Without its call, the sparse stage met the islands as ARPACK's error -9. Cost, my arithmetic from timing one
+  pairs check and one shared check: about 4 to 5% of the sparse sync fit (1.9 ms of 38 ms at 450 agents, 15 ms of 348
+  ms at 1350). tests/swarm: 1,816 passed on the Mac.
 
 ## Out of scope
 
