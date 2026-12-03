@@ -7,7 +7,9 @@ grid's 6000 to 6019 or a registered run's."""
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
+import numpy as np
 import pytest
 
 from swarm.maps import fits
@@ -61,16 +63,53 @@ def test_arm_a_weighs_every_candidate_bit_for_bit_as_p_does(a_world, by):
         [(agent, [(repr(w), b) for w, b in weighed]) for agent, weighed in plain]
 
 
-@pytest.mark.parametrize("by", [0, 1e9 * (1 - 1j)], ids=["at-origin", "1e9"])
-def test_arm_v_weighs_the_same_candidates_in_the_same_order_within_the_last_bits(a_world, by):
+def test_arm_v_weighs_the_same_candidates_in_the_same_order_within_the_last_bits(a_world):
     seed, maps = a_world
-    maps = shifted(maps, by)
     plain, v = every_agent_s_weighing(maps, seed, "P"), every_agent_s_weighing(maps, seed, "V")
     assert [(agent, [b for _, b in weighed]) for agent, weighed in v] == \
         [(agent, [b for _, b in weighed]) for agent, weighed in plain]
     for (_, wv), (_, wp) in zip(v, plain):
         for (x, _), (y, _) in zip(wv, wp):
             assert math.isclose(x, y, rel_tol=1e-12, abs_tol=0)
+
+
+def exact_w(maps, a, b):
+    """w from exact rational arithmetic on the maps' own floats: the answer either order of the sums approximates."""
+    def spread(held, stations):
+        xs = [(Fraction(complex(held[s]).real), Fraction(complex(held[s]).imag)) for s in stations]
+        mx, my = sum(x for x, _ in xs) / len(xs), sum(y for _, y in xs) / len(xs)
+        return sum((x - mx) ** 2 + (y - my) ** 2 for x, y in xs)
+    stations = pa._shared(maps, a, b)
+    return float(1 / (1 / spread(maps[a], stations) + 1 / spread(maps[b], stations)))
+
+
+def shortcut(maps, a, drawn):
+    """The cancelling formula decision 3 forbids, sum |p|^2 - |sum p|^2 / n, weighed as P weighs: for the control."""
+    out = []
+    for b in drawn:
+        stations = pa._shared(maps, a, b)
+        if len(stations) >= 2:
+            s = [np.sum(np.abs(p) ** 2) - abs(p.sum()) ** 2 / len(p)
+                 for p in (np.array([complex(maps[x][t]) for t in stations]) for x in (a, b))]
+            out.append((float(1 / (1 / s[0] + 1 / s[1])) if s[0] > 0 and s[1] > 0 else math.inf, b))
+    return out
+
+
+def worst_error(maps, seed, weigh):
+    return max(abs(w - exact_w(maps, a, b)) / exact_w(maps, a, b)
+               for a, drawn in pa.candidates(maps, M, seed) for w, b in weigh(maps, a, drawn))
+
+
+@pytest.mark.parametrize("by", [1e6 * (1 + 1j), 1e9 * (1 - 1j)], ids=["1e6", "1e9"])
+def test_far_from_the_origin_arm_v_is_as_accurate_as_p_and_the_shortcut_is_not(by):
+    # Far out, the positions themselves hold only ~1e-7 absolute at 1e9, so no order of the sums meets 1e-12 there: P
+    # is 4.4e-9 relative from exact arithmetic on the 450-agent world (measured before this test). So V is held to
+    # P's own accuracy, and the bar is checked to catch the formula decision 3 forbids.
+    seed = 9822
+    maps = shifted(world.nested(seed, 150, 1e-3).maps, by)
+    bar = 2 * worst_error(maps, seed, lambda m, a, d: pa._weighed(m, a, d, "P")) + 1e-15
+    assert worst_error(maps, seed, lambda m, a, d: pa._weighed(m, a, d, "V")) <= bar
+    assert worst_error(maps, seed, shortcut) > bar
 
 
 def test_a_pair_sharing_exactly_two_stations_is_weighed_alike_by_every_arm():
