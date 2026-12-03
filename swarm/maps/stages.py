@@ -20,6 +20,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import ArpackError, LinearOperator, eigsh, spsolve
 
 from swarm.ports import PortError, show, whole
@@ -80,28 +81,38 @@ def shared_counts(maps: Sequence[Mapping[int, complex]]) -> dict[tuple[int, int]
     return counts
 
 
+def _place(maps: Sequence[Mapping], anchor: int, near: Mapping[int, list[int]], similarity: Any
+           ) -> tuple[tuple[int, ...], dict[int, int], tuple[Pair, ...]]:
+    """Breadth-first from the anchor over `near` (an agent to its partners, every agent a key), each agent's partners
+    in increasing order: the placed agents, ascending; each one's index among them; and the tree, (parent, child, u, v)
+    in placement order with (u, v) from `similarity`. st.graph's placement, and the capped graph's
+    (swarm/maps/partners.py)."""
+    seen, edges, todo = {anchor}, [], deque([anchor])
+    while todo:
+        a = todo.popleft()
+        for b in sorted(near[a]):
+            if b not in seen:
+                seen.add(b); todo.append(b)
+                edges.append((a, b, *similarity(maps[a], maps[b])))
+    agents = tuple(sorted(seen))
+    index = {a: i for i, a in enumerate(agents)}
+    return agents, index, tuple((index[a], index[b], u, v) for a, b, u, v in edges)
+
+
 def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
     """Place the agents the anchor reaches by pairs sharing 2 or more stations, in breadth-first order. Each pair's
     (u, v) comes from `similarity`: the registered pair_similarity unless another implementation is given."""
     if not isinstance(maps, Sequence) or not maps or not all(isinstance(m, Mapping) for m in maps):
         raise PortError("maps must be a non-empty list of maps")
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
+    _checked_maps(maps)
     counts = shared_counts(maps)
     near = defaultdict(list)
     for (a, b), k in counts.items():
         if k >= 2:
             near[a].append(b); near[b].append(a)
-    seen, order, edges, todo = {anchor}, [anchor], [], deque([anchor])
-    while todo:
-        a = todo.popleft()
-        for b in sorted(near[a]):
-            if b not in seen:
-                seen.add(b); order.append(b); todo.append(b)
-                edges.append((a, b, *similarity(maps[a], maps[b])))
-    agents = tuple(sorted(seen))
-    index = {a: i for i, a in enumerate(agents)}
+    agents, index, tree = _place(maps, anchor, near, similarity)
     placed = tuple(maps[a] for a in agents)
-    tree = tuple((index[a], index[b], u, v) for a, b, u, v in edges)
     pairs, shared = [], []
     for (a, b), k in sorted(counts.items()):
         if a in index and b in index:
@@ -110,6 +121,33 @@ def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
             if k >= 2:
                 pairs.append((i, j, *similarity(maps[a], maps[b])))
     return Graph(placed, agents, index[anchor], tuple(pairs), tree, tuple(shared))
+
+
+
+def _checked_maps(maps: Sequence[Mapping]) -> None:
+    """The builders' refusals before any pair is made (st.graph's and partners.graph_capped's alike): a position that
+    isn't a finite number, and stations of kinds that don't compare. pair_similarity hands positions straight to numpy's
+    least squares, and fits.error reads every evaluated agent's positions: unchecked, a string, None or 10**400 gave
+    numpy's UFuncTypeError, and a NaN LinAlgError with LAPACK's "illegal value" lines on stderr (step 5 of spec
+    2026-12-03-maps-pairs-per-agent.md, and Rio Grande's review of it, for a station only one agent holds)."""
+    for agent, held in enumerate(maps):
+        for station, position in held.items():
+            if not _finite_number(position):
+                raise PortError(f"station {show(station)} in agent {show(agent)}'s map is at {show(position)}, not a "
+                                "finite position")
+    _stations_in_order(maps)
+
+
+def _stations_in_order(maps: Sequence[Mapping]) -> None:
+    """A pair's shared stations are kept sorted, and partners' draw walks each map's stations sorted, so stations of
+    kinds that don't compare are refused by name, not by sorted's TypeError."""
+    stations = set().union(*maps)
+    try:
+        sorted(stations)
+    except TypeError:
+        kinds = " and ".join(sorted({type(s).__name__ for s in stations}))
+        raise PortError(f"the maps' stations can't be put in order ({kinds}), so neither a pair's shared stations nor "
+                        "a draw has a fixed order") from None
 
 
 TINY = np.finfo(float).tiny  # the smallest normal float, 2.2e-308
@@ -169,6 +207,23 @@ def _shared_fault(g: Graph) -> str:
             "out")
 
 
+def _joined(g: Graph, edges: Sequence, kind: str) -> None:
+    """Refuse unless `edges` (g.pairs or g.shared, each edge's first two entries its agents) join every placed agent to
+    the anchor. Nothing ties an agent in another piece to the anchor's frame, so its rotation, scale or offset is
+    undetermined: unchecked, both global offsets gave NaN with only a MatrixRankWarning, scales_log blamed floating
+    point range and the sheaf a repeated top eigenvalue (step 4 of spec 2026-12-03-maps-pairs-per-agent.md).
+    graph() and graph_capped place only agents their pairs join; each stage checks it just before its solve, after
+    its own checks of what it reads."""
+    n = len(g.agents)
+    a = np.fromiter((e[0] for e in edges), dtype=np.intp, count=len(edges))
+    b = np.fromiter((e[1] for e in edges), dtype=np.intp, count=len(edges))
+    _, piece = connected_components(sp.coo_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), directed=False)
+    apart = np.flatnonzero(piece != piece[g.anchor])
+    if len(apart):
+        raise PortError(f"the graph's {kind} don't join every placed agent to the anchor: {len(apart)} of the {n} lie "
+                        f"apart from it (the first is agent {apart[0]}), so nothing fixes their frames relative to it")
+
+
 def rotations_tree(g: Graph) -> np.ndarray:
     _ratios(g.tree, "tree edge")
     r = np.ones(len(g.agents), dtype=complex)
@@ -179,6 +234,7 @@ def rotations_tree(g: Graph) -> np.ndarray:
 
 def rotations_sheaf(g: Graph) -> np.ndarray:
     _ratios(g.pairs, "pair")
+    _joined(g, g.pairs, "pairs")
     n = len(g.agents)
     M = np.zeros((n, n), dtype=complex)
     for a, b, u, _ in g.pairs:
@@ -220,9 +276,8 @@ def rotations_sheaf_sparse(g: Graph) -> np.ndarray:
         return rotations_sheaf(g)
     a = np.fromiter((i for i, _, _, _ in g.pairs), dtype=np.intp, count=m)
     b = np.fromiter((j for _, j, _, _ in g.pairs), dtype=np.intp, count=m)
-    if m == 0:  # every eigenvalue is 0, so the top one is repeated
-        return _unit_rotations(g, np.zeros(2), np.ones(n, dtype=complex))
     phase = np.exp(-1j * np.angle(_ratios(g.pairs, "pair")))
+    _joined(g, g.pairs, "pairs")  # with 4 or more agents, this refuses a graph with no pairs too
     M = sp.coo_matrix((np.concatenate([phase, phase.conj()]), (np.concatenate([a, b]), np.concatenate([b, a]))),
                       shape=(n, n)).tocsr()
     first, second_start = (np.random.default_rng(seed).standard_normal(n).astype(complex) for seed in (0, 1))
@@ -286,6 +341,7 @@ def scales_log(g: Graph) -> np.ndarray:
     for a, b, u, _ in g.pairs:
         rhs[b] += np.log(abs(u)); rhs[a] -= np.log(abs(u))
     rows, cols, vals = _laplacian_entries((a, b) for a, b, *_ in g.pairs)
+    _joined(g, g.pairs, "pairs")
     with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
         s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
     return _in_range(s, "scales_log")
@@ -295,6 +351,39 @@ def _spread(m: Mapping[int, complex], stations: Sequence[int]) -> float:
     """The stations' spread in one agent's own frame: the sum of |p - mean p|^2, as the weights runs computed it."""
     p = np.array([complex(m[s]) for s in stations])  # complex128: a huge int overflows to inf, refused, not raised
     return float(np.sum(np.abs(p - p.mean()) ** 2))
+
+
+def _weigh(name: str, sides: tuple[tuple[Any, Mapping], tuple[Any, Mapping]], stations: Sequence[Any]) -> float:
+    """One pair's w = 1 / (1/S_i + 1/S_j), `sides` its two (agent, map) in order and `stations` the ones they share,
+    refused by `name` as pair_weights says. pair_weights' arithmetic, and the capped graph's (swarm/maps/partners.py),
+    so both weigh a pair alike."""
+    if len(stations) < 2:
+        raise PortError(f"{name} shares fewer than 2 stations, so they fix no frame between them")
+    spreads = []
+    for agent, held in sides:
+        for station in stations:
+            if station not in held:
+                raise PortError(f"{name}: agent {show(agent)}'s map does not hold station {show(station)}, which "
+                                "g.shared lists for it")
+            if not _finite_number(held[station]):  # as the registered stages refuse it (_shared_fault)
+                raise PortError(f"{name}: station {show(station)} in agent {show(agent)}'s map is at "
+                                f"{show(held[station])}, not a finite position")
+        with np.errstate(all="ignore"):  # a spread that isn't finite is refused just below, not warned about
+            spread = _spread(held, stations)
+        if not np.isfinite(spread):
+            raise PortError(f"{name}: its shared stations' spread in agent {show(agent)}'s frame is "
+                            f"{show(spread)}, not finite")
+        if spread == 0:
+            raise PortError(f"{name}: its shared stations have no spread in agent {show(agent)}'s frame, so the "
+                            "pair fixes nothing there")
+        spreads.append(spread)
+    # Python floats, as the weights runs computed it. With each spread positive and finite, w can't be infinite; but
+    # 1 / 5e-311 is inf (not an error), and then w is 0, a weight that would drop the pair without a word.
+    w = 1 / (1 / spreads[0] + 1 / spreads[1])
+    if not w > 0:
+        raise PortError(f"{name}: its spreads, {spreads[0]:.3g} and {spreads[1]:.3g}, are so small that w leaves "
+                        "floating point range")
+    return w
 
 
 def pair_weights(g: Graph) -> np.ndarray:
@@ -310,33 +399,7 @@ def pair_weights(g: Graph) -> np.ndarray:
         name = f"the pair ({show(a)}, {show(b)})"
         if (a, b) not in shared:
             raise PortError(f"{name} has no entry in g.shared, so its shared stations are unknown")
-        stations = shared[a, b]
-        if len(stations) < 2:
-            raise PortError(f"{name} shares fewer than 2 stations, so they fix no frame between them")
-        spreads = []
-        for agent in (a, b):
-            for station in stations:
-                if station not in g.maps[agent]:
-                    raise PortError(f"{name}: agent {show(agent)}'s map does not hold station {show(station)}, which "
-                                    "g.shared lists for it")
-                if not _finite_number(g.maps[agent][station]):  # as the registered stages refuse it (_shared_fault)
-                    raise PortError(f"{name}: station {show(station)} in agent {show(agent)}'s map is at "
-                                    f"{show(g.maps[agent][station])}, not a finite position")
-            with np.errstate(all="ignore"):  # a spread that isn't finite is refused just below, not warned about
-                spread = _spread(g.maps[agent], stations)
-            if not np.isfinite(spread):
-                raise PortError(f"{name}: its shared stations' spread in agent {show(agent)}'s frame is "
-                                f"{show(spread)}, not finite")
-            if spread == 0:
-                raise PortError(f"{name}: its shared stations have no spread in agent {show(agent)}'s frame, so the "
-                                "pair fixes nothing there")
-            spreads.append(spread)
-        # Python floats, as the weights runs computed it. With each spread positive and finite, w can't be infinite;
-        # but 1 / 5e-311 is inf (not an error), and then w is 0, a weight that would drop the pair without a word.
-        w[k] = 1 / (1 / spreads[0] + 1 / spreads[1])
-        if not w[k] > 0:
-            raise PortError(f"{name}: its spreads, {spreads[0]:.3g} and {spreads[1]:.3g}, are so small that w leaves "
-                            "floating point range")
+        w[k] = _weigh(name, ((a, g.maps[a]), (b, g.maps[b])), shared[a, b])
     return w
 
 
@@ -348,6 +411,7 @@ def _weighted_sheaf(g: Graph, w: np.ndarray) -> np.ndarray:
     M = np.zeros((n, n), dtype=complex)
     for k, (a, b, u, _) in enumerate(g.pairs):
         M[a, b] = w[k] * np.exp(-1j * np.angle(u)); M[b, a] = np.conj(M[a, b])
+    _joined(g, g.pairs, "pairs")
     lam, vectors = np.linalg.eigh(M)
     return _unit_rotations(g, lam, vectors[:, -1])
 
@@ -363,6 +427,7 @@ def _weighted_log(g: Graph, w: np.ndarray) -> np.ndarray:
         c = w[k]
         rhs[b] += c * np.log(abs(u)); rhs[a] -= c * np.log(abs(u))
         rows += [a, b, a, b]; cols += [a, b, b, a]; vals += [c, c, -c, -c]
+    _joined(g, g.pairs, "pairs")
     with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
         s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
     return _in_range(s, "scales_log_w")
@@ -504,6 +569,7 @@ def offsets_global(g: Graph, z: Any) -> np.ndarray:
     if not np.all(np.isfinite(rhs)):
         raise PortError(_shared_fault(g))
     rows, cols, vals = _laplacian_entries(edges)
+    _joined(g, g.shared, "shared edges")
     return _anchored_solve(n, g.anchor, rows, cols, vals, rhs)
 
 
@@ -531,6 +597,7 @@ def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
     if not np.all(np.isfinite(rhs)):  # a term that isn't finite reaches rhs too, so one check holds both
         raise PortError(_shared_fault(g))
     rows, cols = np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a])
+    _joined(g, g.shared, "shared edges")
     return _anchored_solve(n, g.anchor, rows, cols, np.concatenate([k, k, -k, -k]), rhs)
 
 

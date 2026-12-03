@@ -4,6 +4,9 @@ Rotations and scales take the graph; offsets take the graph and frames, and give
 stage's declared edges for every frames in its range. offsets_tree takes only the tree's own frames and refuses
 others; the registered A4 alone runs its unchanged arithmetic, through fits.REGISTERED_EXCEPTIONS. Development seeds
 9200-9204, except one test that reruns spent grid seed 6000 to match committed rows exactly (no new claim).
+
+The same contracts hold on graph_capped's graphs (spec 2026-12-03-maps-pairs-per-agent.md, build step 4): arm E, every
+holder drawn, and arm S(4), 4 per station, both at k = 20 from the case's anchor.
 """
 from __future__ import annotations
 
@@ -17,6 +20,7 @@ import numpy as np
 import pytest
 
 from swarm.maps import drive, fits
+from swarm.maps import partners as pa
 from swarm.maps import stages as st
 from swarm.ports import PortError
 
@@ -208,3 +212,81 @@ def test_the_registered_rows_of_seed_6000_at_50_agents_reproduce():
             assert {k: v for k, v in got.items() if k != "errors"} == rest
             assert got["errors"].keys() == row["errors"].keys()
             assert all(abs(got["errors"][f] - e) <= 1e-9 * e for f, e in row["errors"].items())
+
+
+ARMS = {"E": None, "S(4)": 4}  # the capped arms' m: None for every holder, which is the exact cap
+K = 20  # the cap the confirm run measured, which the spec keeps
+
+
+@lru_cache(maxsize=None)
+def capped(case, arm):
+    """The case's world, its graph from graph_capped at k = 20 from the same anchor, and the evaluated agents."""
+    world, g, evaluated = setup(*case)
+    m = ARMS[arm] or len(world.maps)
+    return world, pa.graph_capped(world.maps, g.agents[g.anchor], K, m, case[0]), evaluated
+
+
+@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("arm", sorted(ARMS))
+def test_on_capped_graphs_every_rotations_stage_keeps_its_contract(case, arm):
+    world, h, _ = capped(case, arm)
+    for name, stage in sorted(ROTATIONS.items()):
+        z = stage(h)
+        assert z.shape == (len(h.agents),) and np.all(np.isfinite(z)), name
+        assert np.abs(np.abs(z) - 1).max() < 1e-12, name
+        assert z[h.anchor] == 1, name
+
+
+@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("arm", sorted(ARMS))
+def test_on_capped_graphs_every_scales_stage_keeps_its_contract(case, arm):
+    world, h, _ = capped(case, arm)
+    for name, stage in sorted(fits.SCALES.items()):
+        k = np.asarray(stage(h))
+        assert k.shape == (len(h.agents),) and np.all(np.isfinite(k)), name
+        assert np.all(np.imag(k) == 0) and np.all(np.real(k) > 0), name
+        assert k[h.anchor] == 1, name
+
+
+@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("arm", sorted(ARMS))
+def test_on_capped_graphs_every_offsets_stage_is_the_optimum_over_its_declared_edges(case, arm):
+    world, h, _ = capped(case, arm)
+    for name in sorted(OFFSETS):
+        for rotations, scales in in_range(name):
+            z = fits.ROTATIONS[rotations](h) * fits.SCALES[scales](h)
+            w = OFFSETS[name](h, z)
+            assert w[h.anchor] == 0, name
+            assert optimality(h, z, w, fits.OFFSET_EDGES[name]) < TOLERANCE, (name, rotations, scales)
+
+
+def _sync(g):
+    """The arms' one fit (the spec's decision 3): sync, unweighted, by its sparse stages."""
+    z = st.rotations_sheaf_sparse(g) * st.scales_log(g)
+    return z, st.offsets_global_pairs(g, z)
+
+
+def _weights_runs_cap(g, k):
+    """The weights runs' exact cap (results/2026-12-02-maps-weights-dev/weights_dev.py, capped()), rebuilt: each agent
+    keeps its k partners with the largest w, ties by index, a pair kept when either keeps it. g's agents and tree."""
+    w = dict(zip(((a, b) for a, b, *_ in g.pairs), st.pair_weights(g)))
+    near = {}
+    for a, b, *_ in g.pairs:
+        near.setdefault(a, []).append(b); near.setdefault(b, []).append(a)
+    top = {a: set(sorted(bs, key=lambda b: (-w[min(a, b), max(a, b)], b))[:k]) for a, bs in near.items()}
+    kept = {(a, b) for a, b, *_ in g.pairs if b in top[a] or a in top[b]}
+    return st.Graph(g.maps, g.agents, g.anchor, tuple(p for p in g.pairs if p[:2] in kept), g.tree,
+                    tuple(s for s in g.shared if s[:2] in kept))
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_arm_e_is_the_weights_runs_exact_cap_and_its_fit_is_theirs_bit_for_bit(case):
+    world, g, evaluated = setup(*case)
+    world, h, _ = capped(case, "E")
+    exact = _weights_runs_cap(g, K)
+    assert h.agents == exact.agents and h.anchor == exact.anchor  # every agent placed over the kept pairs
+    assert (h.maps, h.pairs, h.shared) == (exact.maps, exact.pairs, exact.shared)
+    (z, w), (z_exact, w_exact) = _sync(h), _sync(exact)
+    assert np.array_equal(z, z_exact) and np.array_equal(w, w_exact)
+    assert fits.error(world, h, z, w, evaluated) == fits.error(world, exact, z_exact, w_exact, evaluated)
+    assert _weights_runs_cap(g, K - 1).pairs != exact.pairs or len(exact.pairs) == len(g.pairs)  # control: k matters

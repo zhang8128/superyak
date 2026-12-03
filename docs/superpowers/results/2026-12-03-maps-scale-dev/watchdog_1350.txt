@@ -1,0 +1,1 @@
+swarm.watchdog: resident memory: the command's exact peak 124 MB; its group's polled peak 122 MB; 1.0 s

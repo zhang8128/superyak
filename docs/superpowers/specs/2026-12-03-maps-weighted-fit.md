@@ -122,7 +122,7 @@ test, with a known seed found by the same search as the control (done on 6c3229d
   450 agents) or 1e-5 (9400) was refused as "its top eigenvalue is repeated", though nothing is. Near the top of
   float range (40 agents on 3 stations, positions near 5e153) the weighted log's sums overflowed and the sheaf
   blamed a repeated eigenvalue. And an int position of 10**160 or 10**300, finite as a number, crashed `_spread`,
-  which squared Python floats. The fix is his, with one addition: `_unit_weights` divides the weights by their
+  which squared Python floats. The fix is Rio Grande's, with one addition: `_unit_weights` divides the weights by their
   largest before both stages, since a fit depends on its weights only up to one factor, and with the top weight 1
   the sheaf's largest eigenvalue is at least 1. The addition: weights spanning more than float range would make a
   ratio 0 or subnormal and drop a pair unsaid, so that is refused by pair. `_spread` takes complex positions, so a
