@@ -74,4 +74,35 @@ minutes of A at 12,150; and its train suite, with no thread limit, until about 0
 
 ## Results (written after the run)
 
-Not yet run.
+Written 2026-12-03 at 10:38 UTC, after the quiet rerun ended (10:35:13). Rows: `pairs_scale_mac.jsonl` (9),
+`pairs_scale_pi.jsonl` (10, the loaded run), `pairs_scale_pi-quiet.jsonl` (6). `score_scale.py` scored them (the list
+below gives its output in words); its cases (`score_scale_cases.py`) give 14 of 14 as expected. **Four of the seven
+held; 1, 5 and 6 failed, all three because S(4) at 100,000 agents didn't fit within the hour, in either run.**
+
+- **1 FAILED.** S(4) fitted at 450 to 36,450 agents on the quiet Pi; at 100,000 both runs were killed for time at
+  3,600 s, with peaks of 4,181.8 MB (loaded) and 4,176.4 MB (quiet) at the kill, already over the 4 GB estimate. The
+  loaded run's kill at 36,450 is excused by the quiet row, which fitted in 3,309.9 s.
+- **2 HELD.** S(4)/A error on the Mac: 0.739 at 450, 0.882 at 1350, 0.893 at 4050.
+- **3 HELD.** S(4)/E error on the Mac: 0.987 at 1350, 0.995 at 4050.
+- **4 HELD.** Graph at 4050 on the Mac: S(4) 5.054 s, A 11.823 s.
+- **5 FAILED,** for want of the 100,000 row. The quiet errors fell at every measured step (0.001415, 0.001377,
+  0.001343, 0.001339, 0.001337, each 0.973 to 0.998 of the one before), but the prediction needs 100,000.
+- **6 FAILED,** for want of the 100,000 row. Quiet graph time per agent: 3.106, 4.553, 5.457, 5.695, 5.859 ms from
+  450 to 36,450.
+- **7 HELD.** A at 12,150 on the Pi was killed for memory at 6,146.4 MB.
+- **CHECK HELD.** The quiet rows repeat the loaded errors and pairs at 450, 1350, 4050 and 12,150.
+
+**Where the hour went** (described, not predicted). At 36,450 agents the fit took 3,091.5 of the run's 3,309.9 s
+(0.934), and the graph 213.5 s. From 12,150 to 36,450 the pairs grew 3.07 times and the graph 3.09 times, but the fit
+grew 60.2 times (51.4 s to 3,091.5 s), and its peak reached 6,087.6 of the 6,144 MB limit. So the build is not what
+stops 100,000; the fit is. Which part of the fit is not in these rows. The fit's solves are direct sparse solves, and
+the iterative solve (`serenity/maps-solve`, development rows 6.4 to 6.9 times faster than the direct solve at 12,150
+on the Mac) is the measured candidate: its registered Pi half started at 10:37 UTC.
+
+Also described, not predicted: at 36,450 S(4)'s error is 0.971 of its error at 1350, where prediction 5 asked for at
+most 0.9 at 100,000; and its graph time per agent is 1.074 times its time at 4050, where prediction 6 allowed 1.5 at
+100,000. Neither says what 100,000 would have given.
+
+**What follows,** by the section above: 1 failed at 100,000 for time, so the largest size S(4) reaches on the Pi
+within the hour is 36,450 agents, and the cause is the fit. Andy's 100,000 waits on the solve. A Rust port of the
+candidate loop is not the next step: the build took 0.065 of the run at 36,450.
