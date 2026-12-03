@@ -29,9 +29,13 @@ graph_capped at k = 20 and m = 4 drawn with the seed, as the confirm and the sha
 - **W's loop**: inside the copy, after each agent's steps and on its own timer, what W pays on P's path for that
   agent's weighed candidates: the pair's name and a call to W's constant.
 
-**The direct share** is `_weighed_at_once`'s time in the copy over V. Its denominator is V's own whole build, so it
-is the share of the build graph_capped runs; its numerator is timed inside the copy, which takes 1.03 to 1.06 of V's
-time on the Mac (the timers and W's loop), so if anything the share reads a little high (my judgement).
+**The direct share** is the weighing's time in the copy over V: `_weighed_at_once`'s, and A's fallback for any agent
+V hands back, which is weighing too (Rio Grande, e5d1af4b; it took no time on the Mac). `score_direct.py` computes it
+from each row's seconds, to 1e-4 s, not from the row's shares rounded to 4 places, so the bar meets a value rounded
+by at most about 1e-6 (Rio Grande's second point: a true 0.29995 would round to 0.3000). Its denominator is V's own
+whole build, so it is the share of the build graph_capped runs; its numerator is timed inside the copy, which takes
+1.03 to 1.06 of V's time on the Mac (the timers and W's loop), so if anything the share reads a little high (my
+judgement).
 
 **Controls, in every run:** the two whole builds give one Graph; the copy builds that Graph; on the Pi it is P's, by
 the confirm's run 1 graph_sha256; and the copy's steps plus W's loop account for 0.98 to 1.01 of the copy's time. A
@@ -51,12 +55,13 @@ is said to be close; it decides all the same.
 
 ## Before the run: what the rows I have say
 
-All on the Mac, none the run's. The smoke runs at 450 agents (seed 9701) passed both controls (the steps and W's loop
-accounting for 0.9969 and 0.9968 of the copy) and gave direct shares 0.2235 and 0.2180. The memory check at 36,450
-agents and seed 9813 (`direct_mac.jsonl`) passed both controls (0.9974), peaked at 1,004.3 MB and gave a direct share
-of 0.2608, W's loop 0.0233 and the stub way's estimate 0.2374. The exploratory run at 12,150 agents and seed 9812
-gave 0.2711 and 0.0253. Scaled linearly from 36,450, a run at 100,000 peaks near 2,755 MB, under the watchdog's 6,144
-MB; the Pi had 13,223 MB available at 19:51 UTC.
+All on the Mac, none the run's. Three smoke runs at 450 agents (seed 9701) passed both controls (the steps and W's
+loop accounting for 0.9969, 0.9968 and 0.9970 of the copy) and gave direct shares 0.2235, 0.2180 and 0.2193, the
+third after A's fallback joined the share. The memory check at 36,450 agents and seed 9813 (`direct_mac.jsonl`)
+passed both controls (0.9974), peaked at 1,004.3 MB and gave a direct share of 0.2608, W's loop 0.0233 and the stub
+way's estimate 0.2374. The exploratory run at 12,150 agents and seed 9812 gave 0.2711 and 0.0253. Scaled linearly
+from 36,450, a run at 100,000 peaks near 2,755 MB, under the watchdog's 6,144 MB; the Pi had 13,223 MB available at
+19:51 UTC.
 
 On the Pi, decision 7's 0.2828 is the stub way. If W's loop is about the Mac's 0.023 to 0.025 of V there too, the
 direct share is about 0.306 to 0.308, plus the stubs' extra pairs: under a point over the bar, and the Pi's ratio is
@@ -73,7 +78,8 @@ unmeasured, so three runs and the median.
 6. In every run the largest other step is the pairs' similarities, at 0.28 to 0.42 of V.
 7. The largest peak is under 4,000 MB.
 8. The stub way's estimate in the same process, (V's weighing - W's loop) / V, has median 0.27 to 0.31, near
-   decision 7's 0.2828 (its W also keeps the stubs' extra pairs, which this estimate leaves out).
+      decision 7's 0.2828 (its W also keeps the stubs' extra pairs, which this estimate leaves out).
+9. V hands no agent back to A in any run. If it does, the decision says how many, and their weighing is in the share.
 
 ## How it runs
 

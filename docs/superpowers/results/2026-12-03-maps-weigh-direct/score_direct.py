@@ -1,4 +1,4 @@
-"""Scores the weighing's direct share (README.md) against its 8 predictions and its rule, in words. Written and
+"""Scores the weighing's direct share (README.md) against its 9 predictions and its rule, in words. Written and
 committed before any of the Pi's rows existed. From the repository root:
 
     python docs/superpowers/results/2026-12-03-maps-weigh-direct/score_direct.py \
@@ -42,6 +42,16 @@ def accounted(r: dict) -> bool:
     return isinstance(r.get("accounted"), (int, float)) and 0.98 <= r["accounted"] <= 1.01
 
 
+def direct(r: dict) -> float:
+    """The weighing's seconds over V's, from the row's seconds (to 1e-4 s), not its rounded shares, so the bar
+    meets a value rounded by at most about 1e-6 (Rio Grande, e5d1af4b). The weighing is V's and A's fallback."""
+    return (r["steps_s"]["weigh_v"] + r["steps_s"].get("weigh_fallback", 0.0)) / r["v_s"]
+
+
+def fallbacks(rs: list[dict]) -> int:
+    return sum(r.get("counts", {}).get("fallback_agents", 0) for r in rs)
+
+
 def other_steps(r: dict) -> dict[str, float]:
     return {k: v for k, v in r.get("share_of_v", {}).items() if k not in WEIGHING}
 
@@ -55,10 +65,11 @@ def predictions(rows: list[dict]) -> list[str]:
     if len(runs) < len(RUNS):
         return [f"PREDICTIONS: not yet, rows for runs {sorted(set(RUNS) - set(runs))} are missing"]
     rs = list(runs.values())
-    if not all("direct_share" in r for r in rs):
-        failed = "; ".join(str(r.get("failed", ""))[:80] for r in rs if "direct_share" not in r)
+    if not all("steps_s" in r and "v_s" in r for r in rs):
+        failed = "; ".join(str(r.get("failed", ""))[:80] for r in rs if "steps_s" not in r)
         return [f"PREDICTIONS: a run has no measurement (failed): {failed}"]
-    d, w, est = (median_of(runs, k) for k in ("direct_share", "w_loop_share", "stub_way_estimate"))
+    d = statistics.median(direct(r) for r in rs)
+    w, est = (median_of(runs, k) for k in ("w_loop_share", "stub_way_estimate"))
     largest = [max(other_steps(r).items(), key=lambda kv: kv[1]) for r in rs]
     held = [
         all(controls(r) for r in rs),
@@ -69,6 +80,7 @@ def predictions(rows: list[dict]) -> list[str]:
         all(k == "assemble_similarity" and 0.28 <= x <= 0.42 for k, x in largest),
         max(r.get("peak_mb", 1e9) for r in rs) < 4000,
         0.27 <= est <= 0.31,
+        fallbacks(rs) == 0,
     ]
     said = [
         "every run's two whole builds agree, its copy builds the same Graph, the Graph is P's, inside the lock, "
@@ -76,12 +88,13 @@ def predictions(rows: list[dict]) -> list[str]:
         f"the steps and W's loop account for the copy's time: {[r.get('accounted') for r in rs]}",
         f"V {[r['v_s'] for r in rs]} s, of the confirm's {CONFIRM_V_S} s: "
         f"{[round(r['v_s'] / CONFIRM_V_S, 4) for r in rs]}",
-        f"the direct share's median is {d:.4f} (each run {[r['direct_share'] for r in rs]})",
+        f"the direct share's median is {d:.5f} (each run {[round(direct(r), 5) for r in rs]})",
         f"W's loop's median share is {w:.4f} (each run {[r['w_loop_share'] for r in rs]})",
         f"the largest other step in each run: {[(k, x) for k, x in largest]}",
         f"largest peak {max(r.get('peak_mb', 0) for r in rs)} MB",
         f"the stub way's estimate, (V's weighing - W's loop) / V, has median {est:.4f}, beside decision 7's "
         f"{STUB_WAY}",
+        f"V hands {fallbacks(rs)} agents back to A across the runs",
     ]
     return [f"{k}. {'HELD' if h else 'FAILED'}: {x}" for k, (h, x) in enumerate(zip(held, said), 1)]
 
@@ -92,18 +105,20 @@ def decide(rows: list[dict]) -> list[str]:
     if len(runs) < len(RUNS):
         return [f"DIRECT SHARE: not yet, rows for runs {sorted(set(RUNS) - set(runs))} are missing"]
     rs = list(runs.values())
-    if not all("direct_share" in r for r in rs) or not all(controls(r) and accounted(r) for r in rs):
+    if not all("steps_s" in r and "v_s" in r for r in rs) or not all(controls(r) and accounted(r) for r in rs):
         return ["DIRECT SHARE: a run's controls failed (predictions 1 and 2), so the copy didn't measure the build: "
                 "these rows decide nothing"]
-    d = median_of(runs, "direct_share")
-    each = ", ".join(f"run {k} {r['direct_share']:.4f}" for k, r in sorted(runs.items()))
+    d = statistics.median(direct(r) for r in rs)
+    each = ", ".join(f"run {k} {direct(r):.5f}" for k, r in sorted(runs.items()))
     close = f", within {CLOSE} of the bar" if abs(d - BAR) <= CLOSE else ""
+    if fallbacks(rs):  # A's fallback is weighing too, and is in the share (Rio Grande, e5d1af4b)
+        close += f"; A's fallback weighed {fallbacks(rs)} agents, counted as weighing"
     if d >= BAR:
-        return [f"DIRECT SHARE: the weighing's direct share {d:.4f} by the median of runs 1 to 3 (each alone: {each}"
+        return [f"DIRECT SHARE: the weighing's direct share {d:.5f} by the median of runs 1 to 3 (each alone: {each}"
                 f"{close}) is at least {BAR}: the weighing needs a port, and a spec for it in Rust follows"]
     medians = {k: statistics.median(other_steps(r).get(k, 0.0) for r in rs) for k in other_steps(rs[0])}
     nxt = max(medians, key=lambda k: medians[k])
-    return [f"DIRECT SHARE: the weighing's direct share {d:.4f} by the median of runs 1 to 3 (each alone: {each}"
+    return [f"DIRECT SHARE: the weighing's direct share {d:.5f} by the median of runs 1 to 3 (each alone: {each}"
             f"{close}) is under {BAR}: the weighing stays in Python, written down; the next cost is the largest other "
             f"step, {nxt}, {medians[nxt]:.4f} of V's build by its median"]
 

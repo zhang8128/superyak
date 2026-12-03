@@ -8,7 +8,8 @@ First graph_capped(weighing="V") builds twice, whole; V is the faster. Then `cop
 one agent at a time, a timer around each step, and builds the same Graph, which is the first control. Inside the copy,
 after each agent's steps, W's loop runs on its own timer over the same weighed candidates: what the share run's W pays
 on P's path per weighed candidate (the pair's name and a call to W's constant), which V never pays. The second control
-is that the steps and W's loop add up to the copy's time. The direct share is `_weighed_at_once`'s time over V.
+is that the steps and W's loop add up to the copy's time. The direct share is the weighing's time over V:
+`_weighed_at_once`'s, and A's fallback for any agent V hands back.
 The copy streams the draw, as graph_capped does, so it holds no more than graph_capped holds.
 """
 from __future__ import annotations
@@ -111,13 +112,14 @@ def main(seed: int, agents: int, p_sha: str | None) -> dict:
     del g
     v = min(whole)
     steps = sum(t.values())
+    weighing = t["weigh_v"] + t["weigh_fallback"]  # V's weighing, and A's for an agent V hands back
     row = {"seed": seed, "agents": agents, "noise": NOISE, "v_s": round(v, 4), "whole_s": [round(x, 4) for x in whole],
            "placed": placed, "pairs": pairs, "graph_sha256": hashes[0], "builds_agree": hashes[0] == hashes[1],
            "copy_same": copy_sha == hashes[0], "copy_s": round(copy_s, 4), "steps_sum_s": round(steps, 4),
            "w_loop_s": round(w_loop, 4), "accounted": round((steps + w_loop) / copy_s, 4),
            "steps_s": {k: round(x, 4) for k, x in t.items()}, "share_of_v": {k: round(x / v, 4) for k, x in t.items()},
-           "direct_share": round(t["weigh_v"] / v, 4), "w_loop_share": round(w_loop / v, 4),
-           "stub_way_estimate": round((t["weigh_v"] - w_loop) / v, 4), "counts": counts}
+           "direct_share": round(weighing / v, 4), "w_loop_share": round(w_loop / v, 4),
+           "stub_way_estimate": round((weighing - w_loop) / v, 4), "counts": counts}
     if p_sha is not None:
         row["same_as_p"] = hashes[0] == p_sha
     return row
