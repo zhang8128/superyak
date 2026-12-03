@@ -5,8 +5,10 @@ noise of one size (weights-dev README; confirmed 40 of 40, weights-confirm READM
 """
 from __future__ import annotations
 
+import json
 import warnings
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -173,3 +175,26 @@ def test_the_weighted_stages_are_in_the_tables_and_weigh_each_pair_by_pair_weigh
     assert np.array_equal(quietly(lambda: fits.SCALES["log_w"](g)), st._weighted_log(g, w))
     assert not np.allclose(fits.ROTATIONS["sheaf_w"](g), fits.ROTATIONS["sheaf"](g), rtol=0, atol=1e-12)  # control
     assert not np.allclose(fits.SCALES["log_w"](g), fits.SCALES["log"](g), rtol=0, atol=1e-12)  # the weights move it
+
+
+# Build step 4: a reproduction on the confirm run's spent seeds, not a claim.
+
+CONFIRM = (Path(__file__).resolve().parents[2] / "docs" / "superpowers" / "results" / "2026-12-02-maps-weights-confirm"
+           / "weights_confirm.jsonl")
+
+
+@pytest.mark.parametrize("noise", [1e-3, 1e-2])
+def test_the_weighted_frames_reproduce_the_confirm_run_s_c_column_and_the_registered_ones_its_a(noise):
+    """C was the weighted frames' error with offsets_global_pairs; sync_w takes offsets_global, which agrees with it
+    to rounding (measured on the Mac: 1.5e-14 and 2.2e-15 from C here, and C bit for bit through global_pairs). A,
+    the registered sheaf and log, is the control that the world, the offsets and the error are the run's own."""
+    from swarm.maps import drive, fits
+    row = next(json.loads(line) for line in CONFIRM.read_text().splitlines()
+               if json.loads(line)["seed"] == 9340 and json.loads(line)["agents"] == 450
+               and json.loads(line)["noise"] == noise)
+    world, g, evaluated = drive.setup(9340, 450, noise)
+    for rotations, scales, column in (("sheaf_w", "log_w", "C"), ("sheaf", "log", "A")):
+        z = quietly(lambda: fits.ROTATIONS[rotations](g) * fits.SCALES[scales](g))
+        error = fits.error(world, g, z, quietly(lambda: st.offsets_global(g, z)), evaluated)
+        assert error == pytest.approx(row[column], rel=1e-9, abs=0), column
+    assert abs(row["C"] / row["A"] - 1) > 0.05  # control: the two columns are far apart, so neither passes for both
