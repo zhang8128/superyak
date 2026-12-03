@@ -79,6 +79,16 @@ agent to keep 20, and 17,839,535 calls of `_finite_number`. Whether 0.677 holds 
    default stays P or A. V is checked only at this spec's own seeds and sizes, not at the registered scripts' own, so
    it never runs under their rows.
 
+   **Amended 2026-12-03, written at 17:36:19 UTC, when run 3's P row was in and its A and V rows were not (Serenity,
+   all hands cdf8cd53; Rio Grande ad3df6a7):** decision 9's purpose wins over decision 8's wording, and
+   graph_capped's default stays P whatever A's number. The ceiling's `ceiling_build.py`, a registered run, replaces
+   `st._weigh` and calls graph_capped with its default, and only P's arm calls `st._weigh`: with A as the default,
+   its W stub at 450 agents kept P's 5,668 pairs, not 6,895, so the stub never ran. If A's number keeps its place,
+   the place is V's fallback, and the confirm's Results print that number with "kept by its number, not as the
+   default". Two tests hold it, landing with decision 9's commit after run 3 is scored:
+   `test_the_default_stays_p_s_arm_so_a_replaced_weigh_still_takes` (tests/swarm/test_maps_weighing.py) and
+   `test_the_graph_weighs_with_arm_v_and_builds_p_s_graph` (tests/swarm/test_maps_scale.py).
+
 ## Measured before it keeps its place
 
 1. **The ceiling at 100,000 on the Pi, first:** P, P with the weighing stubbed, and P with the similarities stubbed
