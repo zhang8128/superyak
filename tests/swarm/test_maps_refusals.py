@@ -7,6 +7,7 @@ is held only to the input it reads.
 """
 from __future__ import annotations
 
+import re
 import warnings
 from dataclasses import replace
 
@@ -24,6 +25,8 @@ READ_MAPS = sorted(set(OFFSETS) - {"tree"})  # offsets_tree reads only the tree 
 READ_SHARED = ["global", "global_pairs"]  # tree_refit finds an edge's shared stations from the maps themselves
 NOT_RATIOS = {"nan": complex("nan"), "inf": complex("inf"), "zero": 0j, "nan_imag": complex(1, float("nan"))}
 NOT_POSITIONS = {"nan": complex("nan"), "inf": complex(0, float("inf"))}
+NAMES_IT = {"global": r"station 1 in agent 0's map is at", "global_pairs": r"station 1 in agent 0's map is at",
+            "tree_refit": r"tree edge \(0, 1\)"}  # the refusal names where the bad position is, not another cause
 
 
 def path(u):
@@ -67,8 +70,9 @@ def with_position(p):
 @pytest.mark.parametrize("name", READ_MAPS)
 def test_offsets_refuse_a_position_that_is_not_a_finite_number(name, p):
     z = np.ones(5, dtype=complex)
-    with pytest.raises(PortError, match="not a finite position"):
+    with pytest.raises(PortError, match="not a finite position") as refused:
         quietly(lambda: OFFSETS[name](with_position(NOT_POSITIONS[p]), z))
+    assert re.search(NAMES_IT[name], str(refused.value)), str(refused.value)
     assert np.allclose(quietly(lambda: OFFSETS[name](path(1 + 0j), z)), 0)  # control: every offset 0
 
 
