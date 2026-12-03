@@ -102,3 +102,32 @@ shared stations a few thousandths apart give a spread about 1e-24 of that sum, s
 2. V / A at 12,150, unshifted, is within 5% of run 1's in each seed.
 3. Unshifted and at 1e6, V's build moves by at most 10% from run 1's in each cell.
 4. At 1e9, V's build is between 0% and 30% slower than its unshifted build in the same run, seed and size.
+
+## Results, run 2
+
+Run 2026-12-03 (UTC), 14:31:35 to 14:43:21, on the Mac (1-minute loads 1.61 to 4.93), 54 rows in
+`weigh_dev_mac2.jsonl`, every process exiting 0 and none killed, nothing else of mine running beside it (the mutants
+of 7644032e ended at 14:31:15). The faster build of two, in seconds:
+
+| agents | seed | P (0, 1e6, 1e9) | A (0, 1e6, 1e9) | V (0, 1e6, 1e9) | pairs |
+|---|---|---|---|---|---|
+| 1,350 | 9811 | 1.396, 1.389, 1.406 | 1.219, 1.214, 1.215 | 0.653, 0.652, 0.679 | 21,268 |
+| 1,350 | 9812 | 1.457, 1.453, 1.451 | 1.249, 1.253, 1.244 | 0.680, 0.671, 0.710 | 21,246 |
+| 4,050 | 9811 | 5.106, 5.151, 5.184 | 4.392, 4.409, 4.394 | 2.327, 2.362, 2.417 | 73,881 |
+| 4,050 | 9812 | 5.197, 5.259, 5.289 | 4.475, 4.468, 4.513 | 2.385, 2.378, 2.508 | 73,859 |
+| 12,150 | 9811 | 17.224, 17.108, 17.142 | 14.496, 14.634, 14.472 | 7.660, 7.867, 7.988 | 235,349 |
+| 12,150 | 9812 | 17.090, 17.113, 17.511 | 14.570, 14.570, 15.044 | 7.832, 7.828, 8.367 | 235,003 |
+
+Against run 2's predictions:
+
+1. Held: every A and V row has P's Graph (and every Graph's hash is run 1's in the same cell); every row's two builds
+   agree; A / P at 12,150, unshifted, is 0.842 and 0.853; the largest peak is 490.1 MB.
+2. Held: V / A at 12,150, unshifted, is 0.528 and 0.537, against run 1's 0.528 and 0.532: changes of 0.1% and 1.0%.
+3. Held: unshifted and at 1e6, V's build moves by at most 3.0% from run 1's.
+4. Held: at 1e9, V's build is 3.8% to 6.8% slower than its unshifted build. That fits some agents going to A there;
+   how many did is not counted in these rows.
+
+**For the confirm:** neither arm is ruled out. No row's Graph differs from P's, and at 12,150, unshifted, A is faster
+than P (A / P 0.84 to 0.86 over both runs) and V faster than A (V / A 0.53 to 0.54) in both seeds and both runs. Both
+go to the Pi at 36,450 and 100,000 agents, seed 9813, where decision 8's bars decide: A at least 10% faster than P, V
+at least 15% faster than A. On the Mac both clear them by a margin, A by 4 to 6 points and V by over 30.
