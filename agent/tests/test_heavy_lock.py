@@ -113,10 +113,10 @@ def test_off_runs_at_once_while_the_lock_is_held(env, holder):
 def test_a_machine_without_flock_runs_the_command(env, tmp_path):
     bin = tmp_path / 'bin'
     bin.mkdir()
-    for tool in ('bash', 'env', 'echo', 'id', 'mkdir', 'date', 'dirname', 'hostname', 'tr', 'cut', 'head'):
+    for tool in ('bash', 'env', 'echo', 'id', 'mkdir', 'date', 'dirname', 'tr', 'cut', 'head', 'touch'):
         (bin / tool).symlink_to(shutil.which(tool))
     done = heavy(env | {'PATH': str(bin)}, '--', 'echo', 'ran')
-    assert (done.returncode, done.stdout) == (0, 'ran\n')
+    assert (done.returncode, done.stdout, done.stderr) == (0, 'ran\n', '')
 
 
 @needs_flock
