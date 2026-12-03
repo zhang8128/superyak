@@ -125,23 +125,30 @@ def graph(maps: Any, anchor: Any, similarity: Any = pair_similarity) -> Graph:
 
 
 def _checked_maps(maps: Sequence[Mapping]) -> None:
-    """graph()'s refusals before any pair is made: a position that isn't a finite number, and stations of kinds that
-    don't compare. pair_similarity hands positions straight to numpy's least squares, and a pair's shared stations are
-    kept sorted: unchecked, a string, None or 10**400 gave numpy's UFuncTypeError, a NaN LinAlgError with LAPACK's
-    "illegal value" lines on stderr, and mixed kinds sorted's TypeError (step 5 of spec
-    2026-12-03-maps-pairs-per-agent.md)."""
+    """The builders' refusals before any pair is made (st.graph's and partners.graph_capped's alike): a position that
+    isn't a finite number, and stations of kinds that don't compare. pair_similarity hands positions straight to numpy's
+    least squares, and fits.error reads every evaluated agent's positions: unchecked, a string, None or 10**400 gave
+    numpy's UFuncTypeError, and a NaN LinAlgError with LAPACK's "illegal value" lines on stderr (step 5 of spec
+    2026-12-03-maps-pairs-per-agent.md, and Rio Grande's review of it, for a station only one agent holds)."""
     for agent, held in enumerate(maps):
         for station, position in held.items():
             if not _finite_number(position):
                 raise PortError(f"station {show(station)} in agent {show(agent)}'s map is at {show(position)}, not a "
                                 "finite position")
+    _stations_in_order(maps)
+
+
+def _stations_in_order(maps: Sequence[Mapping]) -> None:
+    """A pair's shared stations are kept sorted, and partners' draw walks each map's stations sorted, so stations of
+    kinds that don't compare are refused by name, not by sorted's TypeError."""
     stations = set().union(*maps)
     try:
         sorted(stations)
     except TypeError:
         kinds = " and ".join(sorted({type(s).__name__ for s in stations}))
-        raise PortError(f"the maps' stations can't be put in order ({kinds}), so a pair's shared stations have no "
-                        "fixed order") from None
+        raise PortError(f"the maps' stations can't be put in order ({kinds}), so neither a pair's shared stations nor "
+                        "a draw has a fixed order") from None
+
 
 TINY = np.finfo(float).tiny  # the smallest normal float, 2.2e-308
 

@@ -169,19 +169,21 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
   ms at 1350). tests/swarm: 1,816 passed on the Mac.
 - **Step 5, the hostile-input pass of graph_capped,** each case beside st.graph on the same maps. Every bad position
   (the string "1", None, np.str_, a list, 10**400 at both signs, NaN, 1e308(1+i)) is refused with PortError, since
-  `_weigh` checks a pair's positions before anything uses them. One gap: shared stations of kinds that don't compare
-  (a str, a lone surrogate, a tuple or None beside ints) raised sorted's TypeError. Now `_shared` refuses them by
-  name: 4 tests, written first and failing for that reason; mutants: catching ValueError instead, and naming the
-  wrong kinds, were killed; a third, the catch removed, was a SyntaxError (hollow), and the first stands for it.
-  Accepted as they are: a position True (a number, as every stage takes it); a NaN float station key, which sorts
-  without an error though floats with NaN have no total order (no world makes one; untested); and the similarity hook
-  and a Mapping whose iteration raises, which are code, not data, and fail as st.graph fails. tests/swarm: 1,820
-  passed on the Mac.
+  `_weigh` checks a pair's positions before anything uses them (wrong for a station only one agent holds, which is
+  never weighed: Rio Grande's review, below). One gap: shared stations of kinds that don't compare (a str, a lone
+  surrogate, a tuple or None beside ints) raised sorted's TypeError. Now `_shared` refuses them by name: 4 tests,
+  written first and failing for that reason; mutants: catching ValueError instead, and naming the wrong kinds, were
+  killed; a third, the catch removed, was a SyntaxError (hollow), and the first stands for it. Accepted as they are:
+  a position True (a number, as every stage takes it); a NaN float station key, which sorts without an error though
+  floats with NaN have no total order (no world makes one; untested); and the similarity hook and a Mapping whose
+  iteration raises, which are code, not data, and fail as st.graph fails. tests/swarm: 1,820 passed on the Mac.
 - **Found in step 5, in st.graph on main:** it doesn't refuse a bad position. The string "1", None and 10**400 give
   numpy's UFuncTypeError, a NaN gives LinAlgError ("SVD did not converge") with LAPACK's "illegal value" lines on
   stderr, and 1e308(1+i) returns a Graph. tests/swarm/test_maps_refusals.py's docstring says graph() refuses a NaN or
   infinite position before any pair is made; for a NaN it doesn't. Its mixed station kinds raise the same TypeError.
-  The fix is the next step, held to the registered rows: a refusal only, so no honest output changes.
+  The fix is the next step, held to the registered rows: a refusal only, so no honest output changes (true of every
+  world; not of maps whose stations can't be put in order where none is shared, which main answered: Rio Grande's
+  review, below).
 - **st.graph's refusals** (test first, then the fix): `_checked_maps`, before any pair is made, refuses a position
   that isn't a finite number (the file's own NOT_POSITIONS: NaN, inf, the string "1", None, a list, an array, a value
   whose repr raises, 10**400 at both signs) and stations of kinds that don't compare. 13 tests, failing first with
@@ -191,6 +193,21 @@ the thing that can't be built at 100k. This spec is about where an agent's partn
   5e-309(1-i), below the smallest normal float, which every stage's ratio check refuses. Cost, one run each: 0.9 ms
   of st.graph's 147 ms at 450 agents, 2.7 ms of 1,327 ms at 1350. The registered rows of seed 6000 still reproduce
   (test_maps_ports). tests/swarm: 1,833 passed on the Mac.
+- **Rio Grande's review of maps-scale at 453642ba (63a3848c): NOT YET, four fixes, all made test-first.** (1)
+  graph_capped now calls `st._checked_maps` first, so a bad position at a station only one agent holds (NaN, inf, the
+  string "1", None, 10**400 at both signs), which it never weighed and `fits.error` then crashed on, is refused by
+  name: 6 tests, failing first with DID NOT RAISE. (2) The draw walks each map's stations in sorted order, so equal
+  maps draw alike whatever their key order: world 9480 at 150 agents with its keys reversed now draws the same
+  candidates (m 2) and gives the same graph (k 5), where it drew others (agent 0's among them). In all 90 worlds the
+  development and confirm runs built, every map's keys were already ascending (55,500 maps; the same check flagged
+  450 of 450 reversed), so those runs stand (serenity/maps-pairs-dev, the confirm's README). (3) partners.py's
+  docstring cites ce4bb688, not the unpushed 8f02dc2f. (4) One rule for every builder: `_stations_in_order`, split
+  out of `_checked_maps`, refuses stations of kinds that don't compare whether or not one is shared, in st.graph,
+  graph_capped and candidates (whose draw sorts). Main answered such maps when the odd station wasn't shared; no
+  world makes one. 8 tests (4 kinds, shared or one agent's), replacing `_shared`'s 4; `_shared` no longer catches,
+  since nothing reaches it unchecked. Mutants, 5 of 5 killed: graph_capped's check removed (7 failed), candidates'
+  check removed (8), the draw unsorted (1), st.graph's order check removed (12), catching ValueError (12).
+  tests/swarm: 1,844 passed on the Mac.
 
 ## Out of scope
 
