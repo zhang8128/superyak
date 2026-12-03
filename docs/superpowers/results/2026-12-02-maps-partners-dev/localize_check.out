@@ -1,0 +1,5 @@
+k=5: top two eigenvalues 10.445616 10.428439; |x| from 1.5e-18 to 3.90e-01; 561 agents below 1e-12; partners 5 to 25, 25 at the largest entry; registered stage: PortError: the sheaf's top eigenvector vanishes at an agent, so it give
+k=10: top two eigenvalues 17.933312 16.829680; |x| from 9.6e-14 to 3.00e-01; 63 agents below 1e-12; partners 10 to 38, 38 at the largest entry; registered stage: PortError: the sheaf's top eigenvector vanishes at an agent, so it give
+k=20: top two eigenvalues 30.353712 29.581949; |x| from 6.4e-07 to 1.93e-01; 0 agents below 1e-12; partners 20 to 49, 45 at the largest entry; registered stage: ok
+450 agents: shared stations per pair at the 10th, 50th and 90th percentile: all pairs 2, 6 and 15, kept at k = 20 6, 11 and 18; sharing only 2 or 3: 24.3% of all, 1.9% of kept
+1350 agents: shared stations per pair at the 10th, 50th and 90th percentile: all pairs 2, 6 and 15, kept at k = 20 9, 14 and 21; sharing only 2 or 3: 24.2% of all, 0.2% of kept
