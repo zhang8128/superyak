@@ -3,7 +3,9 @@ written before the run: each prints the numbers it rests on and HELD or FAILED, 
 planned row that is missing, refused, killed, failed or run more than once counts against every prediction that needs
 it. Written after the Mac rows finished and before they were read; it encodes the README's predictions and thresholds
 unchanged. The rule for a row run more than once came after (Rio Grande's review, 12-03), before any Pi row existed:
-the runner appends, so a rerun after a kill would otherwise replace the kill. From the repository root:
+the runner appends, so a rerun after a kill would otherwise replace the kill. So did the NO DIRECT ANSWER line
+(Rio Grande, 40023a22), a description and not a prediction: where the Pi has no direct answer, do C's and C0's errors
+agree, to prediction 1's 1e-8? From the repository root:
 
     python docs/superpowers/results/2026-12-03-maps-solve/score_solve.py [mac.jsonl [pi.jsonl]]
 """
@@ -131,6 +133,20 @@ def main(mac_path: Path, pi_path: Path) -> None:
             ties.append(f"{where} {seed} {n}: not both fitted")
     verdict(7, ok7, f"C fewer iterations than C0 in {sum(fewer)} of {len(fewer)} rows, missing {missing7 or 'none'}; "
             + "; ".join(ties))
+
+    unfitted, differ, agree, gaps = [], [], [], []
+    for n in (36450, 100000):  # the Pi's sizes without a D row
+        c, c0 = get("pi", 9701, n, "C"), get("pi", 9701, n, "C0")
+        if fitted(c) and fitted(c0):
+            gap = abs(c0["error"] / c["error"] - 1)
+            (agree if gap <= 1e-8 else differ).append(str(n))
+            gaps.append(f"{n}: {gap:.3g}")
+        else:
+            unfitted.append(str(n))
+    parts = ([f"not both fitted at {' and '.join(unfitted)}"] if unfitted else []) + (
+        [f"C and C0 do not agree within 1e-8 at {' and '.join(differ)}"] if differ else []) + (
+        [f"C and C0 agree within 1e-8 at {' and '.join(agree)}"] if agree else [])
+    print(f"NO DIRECT ANSWER: {'; '.join(parts)} (described, not predicted; |C0/C - 1| {gaps or 'none'})")
 
     c, c0 = get("pi", 9701, 100000, "C"), get("pi", 9701, 100000, "C0")
     if fitted(c) and fitted(c0):

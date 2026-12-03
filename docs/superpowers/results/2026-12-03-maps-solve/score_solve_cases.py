@@ -129,6 +129,14 @@ CASES = [
      expect({2, 5, 6, 7}), "not decided"),
     ("a Mac C0 row run twice, both fitted", change(lambda t: run_twice(t, ("mac", 9701, 450, "C0"), {})), True,
      expect({1, 2, 7}), "jacobi=False"),
+    # Not a prediction (Rio Grande, 40023a22): where the Pi has no direct answer, do C's and C0's errors agree?
+    ("C and C0 agree with no direct answer", base(), True, ALL_HELD, "NO DIRECT ANSWER: C and C0 agree within 1e-8 "
+     "at 36450 and 100000"),
+    ("C0 2e-8 off C at 100,000", change(lambda t: t[("pi", 9701, 100000, "C0")].update(
+        error=t[("pi", 9701, 100000, "C")]["error"] * (1 + 2e-8))), True, ALL_HELD,
+     "NO DIRECT ANSWER: C and C0 do not agree within 1e-8 at 100000"),
+    ("C0 killed at 36,450", change(lambda t: t[("pi", 9701, 36450, "C0")].update(killed="memory", returncode=-9)),
+     True, expect({2, 7}), "NO DIRECT ANSWER: not both fitted at 36450"),
 ]
 
 
