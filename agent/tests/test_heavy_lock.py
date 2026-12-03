@@ -132,8 +132,10 @@ CHECKS = ('engram', 'atlas', 'research-tasks', 'swarm', 'lighthouse', 'integrati
 def test_every_check_target_goes_through_the_lock():
     makefile = (ROOT / 'Makefile').read_text(encoding='utf-8')
     assert set(re.search(r'^check: (.*)$', makefile, re.M).group(1).split()) == {f'check-{c}' for c in CHECKS}
+    plain = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL')}  # make check-agent's
     for check in CHECKS:
-        dry = subprocess.run(['make', '-n', f'check-{check}'], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        dry = subprocess.run(['make', '-n', f'check-{check}'], cwd=ROOT, env=plain, capture_output=True, text=True,
+                             timeout=60)
         assert dry.returncode == 0, dry.stderr
         for line in dry.stdout.replace('\\\n', ' ').splitlines():
             assert str(HEAVY) in line, (check, line)
