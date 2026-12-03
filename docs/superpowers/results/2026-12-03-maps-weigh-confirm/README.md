@@ -90,3 +90,36 @@ each minute in `weigh_confirm_pi-load.log` (85 samples, the wait included; insid
 of it, so the spec's rule runs the size twice more (`again 100000`, runs 2 and 3) and each arm's median over the three
 runs decides. V / A, 0.4825, is 37 points under its bar of 0.85; the same median decides it, and nothing here suggests
 it will move far. On the Mac, A / P at 12,150 was 0.84 to 0.86; on the Pi it is 0.88 at both sizes.
+
+### Runs 2 and 3
+
+The same copy on the Pi, `again 100000`, announced in all hands (3c9e023a): queued 16:22:27 UTC and inside the
+heavy-work lock at once (heavy.sh logged no wait), exit 0 at 17:59:44. 6 more rows in `weigh_confirm_pi.jsonl`,
+`locked` true in each; the Pi's `/proc/loadavg` each minute in `weigh_confirm_pi-again-load.log` (98 samples,
+one-minute load 2.03 to 2.78, mean 2.27). At 100,000 agents, the faster build of two, in seconds:
+
+| run | P | A | V | A / P | V / A | peak (MB) |
+|---|---|---|---|---|---|---|
+| 1 | 608.125 | 534.856 | 258.060 | 0.8795 | 0.4825 | 2,140.4, 2,136.8, 2,156.8 |
+| 2 | 607.684 | 527.546 | 256.916 | 0.8681 | 0.4870 | 2,142.4, 2,143.0, 2,156.0 |
+| 3 | 614.194 | 532.486 | 259.779 | 0.8670 | 0.4879 | 2,145.5, 2,144.2, 2,154.1 |
+| **median** | 608.125 | 532.486 | 258.060 | **0.8756** | **0.4846** | |
+
+`score_confirm.py` on all 12 rows prints the same six HELD lines as for run 1 (its predictions 2 to 4 read run 1),
+then, in its words:
+
+    DECISION 8: A / P 0.8756 by the median of runs 1 to 3: A keeps its place
+    DECISION 8: V / A 0.4846 by the median of runs 1 to 3: V keeps its place
+
+Each run alone says the same: A / P 0.8670 to 0.8795, under its 0.90 bar in every run, and V / A 0.4825 to 0.4879.
+Every A and V row built P's Graph. With V, the build at 100,000 takes 0.4244 of P's time (258.060 s of 608.125,
+medians).
+
+**A keeps its place by its number, not as the default.** The spec's amendment under decision 9 (2978d926, written
+when run 3's P row was in and its A and V rows were not) keeps graph_capped's default P whatever A's number: the
+ceiling's `ceiling_build.py`, a registered run, replaces `st._weigh` and calls graph_capped with its default, and
+only P calls `st._weigh`. So A's place is V's fallback, where an agent's candidates V would refuse are weighed again
+one by one, and `scale.graph` alone passes `weighing="V"`. Only tests call `scale.graph`, so no registered run's rows
+change. Two tests hold it: `test_the_default_stays_p_s_arm_so_a_replaced_weigh_still_takes`
+(tests/swarm/test_maps_weighing.py) and `test_the_graph_weighs_with_arm_v_and_builds_p_s_graph`
+(tests/swarm/test_maps_scale.py).
