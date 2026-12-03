@@ -1,13 +1,15 @@
 """Partners without counting every pair (spec docs/superpowers/specs/2026-12-03-maps-pairs-per-agent.md, build steps 1
-and 2): `holders`, each station's agents in one pass, and `candidates`, m of each held station's other holders drawn
-for each agent, one agent at a time. These tests never use world seeds 6000 to 6019 (the grid's) or 9470 to 9474
-(the spec's development run)."""
+to 3): `holders`, each station's agents in one pass; `candidates`, m of each held station's other holders drawn for
+each agent, one agent at a time; and `graph_capped`, each agent's k candidates with the largest w, placed from the
+anchor over the pairs kept. These tests never use world seeds 6000 to 6019 (the grid's) or 9470 to 9474 (the spec's
+development run)."""
 from __future__ import annotations
 
 from collections import Counter
 
 import pytest
 
+from swarm.maps import fits
 from swarm.maps import partners as pa
 from swarm.maps import stages as st
 from swarm.maps import world
@@ -120,3 +122,102 @@ def test_a_partner_sharing_more_stations_is_drawn_more_often():
 def test_an_agent_holding_no_station_or_sharing_none_has_no_candidates():
     assert _drawn(HAND, 4, 0)[3] == ()
     assert _drawn([{1: 0j}, {2: 0j}], 4, 0) == {0: (), 1: ()}
+
+
+# Step 3: graph_capped. Four agents whose every map holds its stations at the same place, so a pair's w is half its
+# shared stations' spread, and a spread of two stations is |p - q|^2 / 2: w(0, 1) = 25, w(0, 2) = 0.25, w(0, 3) = 4,
+# w(1, 3) = 9, and agents 1 and 2, 2 and 3, share nothing.
+AT = {0: 0j, 1: 10 + 0j, 2: 20 + 0j, 3: 21 + 0j, 4: 30 + 0j, 5: 34 + 0j, 6: 40 + 0j, 7: 46 + 0j}
+FOUR = [{s: AT[s] for s in held} for held in ((0, 1, 2, 3, 4, 5), (0, 1, 6, 7), (2, 3), (4, 5, 6, 7))]
+
+
+def _pairs(g):
+    return {(g.agents[a], g.agents[b]) for a, b, *_ in g.pairs}
+
+
+def test_each_agent_keeps_its_k_heaviest_and_a_pair_stays_when_either_keeps_it():
+    """k = 1: agent 0 keeps 1 (25 over 4 and 0.25), 1 keeps 0 (25 over 9), 2 keeps 0 (its only partner), and 3 keeps
+    1 (9 over 4). So (0, 3) goes; with k = 2 every pair stays."""
+    g = pa.graph_capped(FOUR, 0, 1, 10, 0)
+    assert _pairs(g) == {(0, 1), (0, 2), (1, 3)}
+    assert g.agents == (0, 1, 2, 3) and g.anchor == 0
+    assert [(g.agents[a], g.agents[b]) for a, b, *_ in g.tree] == [(0, 1), (0, 2), (1, 3)]
+    assert {(g.agents[a], g.agents[b]): st for a, b, st in g.shared} == {(0, 1): (0, 1), (0, 2): (2, 3), (1, 3): (6, 7)}
+    assert _pairs(pa.graph_capped(FOUR, 0, 2, 10, 0)) == {(0, 1), (0, 2), (0, 3), (1, 3)}
+
+
+def test_placement_runs_over_the_kept_pairs_only():
+    """From agent 2 with k = 1, the kept pairs still join everyone: 2 to 0, 0 to 1, 1 to 3."""
+    g = pa.graph_capped(FOUR, 2, 1, 10, 0)
+    assert g.agents == (0, 1, 2, 3) and g.agents[g.anchor] == 2
+    assert [(g.agents[a], g.agents[b]) for a, b, *_ in g.tree] == [(2, 0), (0, 1), (1, 3)]
+
+
+def _world_and_anchor(agents=150):
+    maps = _world(agents)
+    return maps, fits.anchor(maps)
+
+
+def test_with_every_holder_drawn_and_k_past_every_partner_it_is_st_graph():
+    """The limit case: m past every station's holders and k past every agent's partners keep every pair sharing 2 or
+    more, so the pairs, the placement and the tree are st.graph's exactly, and the shared stations are its pairs'."""
+    maps, anchor = _world_and_anchor()
+    g = pa.graph_capped(maps, anchor, len(maps), len(maps), 0, similarity=st.pair_similarity_closed)
+    full = st.graph(maps, anchor, similarity=st.pair_similarity_closed)
+    assert (g.maps, g.agents, g.anchor, g.pairs, g.tree) == (full.maps, full.agents, full.anchor, full.pairs, full.tree)
+    two = {(a, b) for a, b, *_ in full.pairs}
+    assert g.shared == tuple(x for x in full.shared if (x[0], x[1]) in two)
+
+
+def test_with_every_holder_drawn_it_keeps_the_exact_cap_s_pairs():
+    """m past every holder: each agent's candidates are all its partners, so the pairs are the weights runs' exact cap
+    (capped() in results/2026-12-02-maps-weights-dev/weights_dev.py: each agent's k highest w, ties by index, a pair
+    kept when either agent keeps the other), with w from st.pair_weights on the full graph."""
+    maps, anchor = _world_and_anchor()
+    full = st.graph(maps, anchor, similarity=st.pair_similarity_closed)
+    w = {(a, b): x for (a, b, *_), x in zip(full.pairs, st.pair_weights(full))}
+    near = {i: [] for i in range(len(full.agents))}
+    for a, b in w:
+        near[a].append(b); near[b].append(a)
+    top = {i: set(sorted(js, key=lambda j: (-w[min(i, j), max(i, j)], j))[:20]) for i, js in near.items()}
+    exact = {(full.agents[a], full.agents[b]) for a, b in w if b in top[a] or a in top[b]}
+    g = pa.graph_capped(maps, anchor, 20, len(maps), 0, similarity=st.pair_similarity_closed)
+    assert _pairs(g) == exact
+    assert len(exact) < len(full.pairs)  # the control: the cap dropped pairs
+
+
+def test_graph_capped_never_counts_every_pair(monkeypatch):
+    maps, anchor = _world_and_anchor()
+
+    def counted(_maps):
+        raise AssertionError("shared_counts was called")
+    monkeypatch.setattr(st, "shared_counts", counted)
+    assert "shared_counts" not in vars(pa)
+    g = pa.graph_capped(maps, anchor, 20, 4, 0, similarity=st.pair_similarity_closed)
+    assert len(g.pairs) > len(maps)  # the control: it built something
+
+
+def test_graph_capped_is_repeatable_for_a_seed_and_the_draw_matters():
+    maps, anchor = _world_and_anchor()
+    one = lambda seed: pa.graph_capped(maps, anchor, 5, 1, seed, similarity=st.pair_similarity_closed)
+    assert one(3) == one(3)
+    assert _pairs(one(3)) != _pairs(one(4))
+
+
+@pytest.mark.parametrize("k", [0, -1, 1.5, True, "3", None, world.MAX_AGENTS + 1])
+def test_graph_capped_refuses_a_k_that_is_not_a_whole_number_from_1(k):
+    with pytest.raises(PortError, match="k must be a whole number from 1"):
+        pa.graph_capped(FOUR, 0, k, 10, 0)
+
+
+@pytest.mark.parametrize("anchor", [-1, 4, 1.0, True, "0", None])
+def test_graph_capped_refuses_an_anchor_that_is_not_an_agent(anchor):
+    with pytest.raises(PortError, match="anchor must be a whole number from 0 to 3"):
+        pa.graph_capped(FOUR, anchor, 1, 10, 0)
+
+
+def test_graph_capped_refuses_a_candidate_it_cannot_weigh_by_name():
+    bad = [dict(m) for m in FOUR]
+    bad[3][6] = complex("nan")
+    with pytest.raises(PortError, match=r"the pair \(1, 3\): station 6 in agent 3's map is at .*not a finite position"):
+        pa.graph_capped(bad, 0, 1, 10, 0)
