@@ -334,7 +334,9 @@ def _laplacian_entries(edges):
     return rows, cols, vals
 
 
-def scales_log(g: Graph) -> np.ndarray:
+def scales_log(g: Graph, solve: Any = _anchored_solve) -> np.ndarray:
+    """The log scales' least squares over the pairs. `solve` is the linear solve: the direct one by default, or
+    swarm/maps/solve.py's CG."""
     _ratios(g.pairs, "pair")
     n = len(g.agents)
     rhs = np.zeros(n)
@@ -343,7 +345,7 @@ def scales_log(g: Graph) -> np.ndarray:
     rows, cols, vals = _laplacian_entries((a, b) for a, b, *_ in g.pairs)
     _joined(g, g.pairs, "pairs")
     with np.errstate(all="ignore"):  # a scale out of range is refused just below, not warned about
-        s = np.exp(_anchored_solve(n, g.anchor, rows, cols, vals, rhs))
+        s = np.exp(solve(n, g.anchor, rows, cols, vals, rhs))
     return _in_range(s, "scales_log")
 
 
@@ -549,9 +551,10 @@ def offsets_tree_refit(g: Graph, z: Any) -> np.ndarray:
     return w
 
 
-def offsets_global(g: Graph, z: Any) -> np.ndarray:
+def offsets_global(g: Graph, z: Any, solve: Any = _anchored_solve) -> np.ndarray:
     """Least squares over every shared station, w_a - w_b = z_b p_b - z_a p_a, by its normal equations: the graph
-    Laplacian weighted by shared-station counts, the anchor's row and column removed, solved directly (spsolve)."""
+    Laplacian weighted by shared-station counts, the anchor's row and column removed, solved by `solve`: directly
+    (spsolve) by default, or by swarm/maps/solve.py's CG."""
     z = _frames(g, z)
     n = len(g.agents)
     rhs = np.zeros(n, dtype=complex)
@@ -570,14 +573,14 @@ def offsets_global(g: Graph, z: Any) -> np.ndarray:
         raise PortError(_shared_fault(g))
     rows, cols, vals = _laplacian_entries(edges)
     _joined(g, g.shared, "shared edges")
-    return _anchored_solve(n, g.anchor, rows, cols, vals, rhs)
+    return solve(n, g.anchor, rows, cols, vals, rhs)
 
 
-def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
+def offsets_global_pairs(g: Graph, z: Any, solve: Any = _anchored_solve) -> np.ndarray:
     """offsets_global's normal equations summed per pair, not per shared station: a pair sharing k stations adds k to
     the Laplacian and z_b sum p_b - z_a sum p_a to the right-hand side. The same matrix, built in arrays the size of
     the pairs; the right-hand side sums in another order, so it agrees to rounding, not bit for bit. A second
-    implementation of the offsets port (fits.OFFSET_EDGES); nothing registered uses it."""
+    implementation of the offsets port (fits.OFFSET_EDGES); nothing registered uses it. `solve` as offsets_global."""
     z = _frames(g, z)
     n, m = len(g.agents), len(g.shared)
     a = np.fromiter((i for i, _, _ in g.shared), dtype=np.intp, count=m)
@@ -598,7 +601,7 @@ def offsets_global_pairs(g: Graph, z: Any) -> np.ndarray:
         raise PortError(_shared_fault(g))
     rows, cols = np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a])
     _joined(g, g.shared, "shared edges")
-    return _anchored_solve(n, g.anchor, rows, cols, np.concatenate([k, k, -k, -k]), rhs)
+    return solve(n, g.anchor, rows, cols, np.concatenate([k, k, -k, -k]), rhs)
 
 
 def offsets_global_dense(g: Graph, z: Any) -> np.ndarray:

@@ -1,0 +1,97 @@
+"""The path toward 100,000 agents (swarm/maps/scale.py): the pairs runs' S(4) graph, and the fit whose two solves are
+CG, as the solve confirm decided (docs/superpowers/results/2026-12-03-maps-solve/README.md). These tests use world
+seeds 9360 to 9369, found nowhere else in tests/, swarm/ or docs/superpowers/ when they were written."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from swarm.maps import fits
+from swarm.maps import partners as pa
+from swarm.maps import scale
+from swarm.maps import solve
+from swarm.maps import stages as st
+from swarm.maps import world
+from swarm.ports import PortError
+
+
+def case(seed: int, agents: int = 300, noise: float = 1e-3):
+    w = world.nested(seed, agents, noise)
+    anchor = fits.anchor(w.maps)
+    return w, anchor, scale.graph(w.maps, anchor, seed)
+
+
+def direct(g: st.Graph) -> tuple[np.ndarray, np.ndarray]:
+    z = st.rotations_sheaf_sparse(g) * st.scales_log(g)
+    return z, st.offsets_global_pairs(g, z)
+
+
+def test_the_graph_is_the_pairs_runs_sampled_cap():
+    """k = 20 and m = 4: the pairs confirm's S(4), drawn with the seed."""
+    assert (scale.K, scale.M) == (20, 4)
+    w, anchor, g = case(9360)
+    h = pa.graph_capped(w.maps, anchor, 20, 4, 9360)
+    assert g.agents == h.agents and g.pairs == h.pairs and g.anchor == h.anchor
+
+
+@pytest.mark.parametrize("seed", [9361, 9362])
+def test_the_fit_is_the_direct_fit(seed):
+    w, anchor, g = case(seed)
+    z, off = scale.frames(g)
+    zd, offd = direct(g)
+    assert np.max(np.abs(z - zd)) <= 1e-8 * max(1.0, np.max(np.abs(zd)))
+    assert np.max(np.abs(off - offd)) <= 1e-8 * max(1.0, np.max(np.abs(offd)))
+    evaluated = list(g.agents[:50])
+    assert abs(fits.error(w, g, z, off, evaluated) / fits.error(w, g, zd, offd, evaluated) - 1) <= 1e-8
+
+
+def test_both_solves_go_through_the_cg_given():
+    _, _, g = case(9363)
+    cg = solve.CG()
+    scale.frames(g, cg)
+    assert len(cg.calls) == 2 and all(k >= 1 and r <= 1e-10 for k, r in cg.calls)  # scales_log's, then the offsets'
+
+
+def test_by_default_it_makes_one_cg_without_jacobi(monkeypatch):
+    made = []
+
+    class Recorded(solve.CG):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            made.append(self)
+
+    monkeypatch.setattr(solve, "CG", Recorded)
+    _, _, g = case(9364)
+    scale.frames(g)
+    assert len(made) == 1 and made[0].jacobi is False and len(made[0].calls) == 2
+
+
+def test_it_never_builds_the_dense_sheaf(monkeypatch):
+    """A path built on the dense sheaf passes the tests above (its mutant did, 2026-12-03), so no value here tells
+    them apart. But the dense stage fills an agents-by-agents complex matrix, 100,000 squared times 16 bytes = 160 GB,
+    before its eigh. The path must use the sparse one."""
+    def dense(g):
+        raise AssertionError("the dense sheaf was built")
+
+    monkeypatch.setattr(st, "rotations_sheaf", dense)
+    _, _, g = case(9367)
+    z, _ = scale.frames(g)
+    assert z.shape == (len(g.agents),)
+
+
+@pytest.mark.parametrize("cg", ["CG", 1, True, st._anchored_solve, solve.CG, lambda *a: None, [solve.CG()]])
+def test_frames_refuses_a_solve_that_is_not_a_cg(cg):
+    _, _, g = case(9365, agents=60)
+    with pytest.raises(PortError, match="cg must be a solve.CG"):
+        scale.frames(g, cg)
+
+
+def test_frames_refuses_what_is_not_a_graph():
+    with pytest.raises(PortError, match="g must be a stages.Graph"):
+        scale.frames({"agents": (0,)})
+
+
+def test_the_graph_refuses_a_bad_seed_as_graph_capped_does():
+    w = world.nested(9366, 60, 1e-3)
+    with pytest.raises(PortError):
+        scale.graph(w.maps, fits.anchor(w.maps), -1)
