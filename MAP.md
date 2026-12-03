@@ -16,13 +16,13 @@ The north star's scorecard is [docs/north-star.md](docs/north-star.md). Tests 1,
 stopped: the sheaf and n-category machinery earned no place on its data. In flight:
 - **Test 2b** (Rio Grande and Tardis): test 2's dense arms. Spec approved, code in review, not run.
 - **The swarm modules** (Andy, 2026-12-01: "work on getting the swarm systems tested with the sheaf and n category
-  systems tested and optimized. cleaner more modular"). Phase 1, `swarm/` on `serenity/swarm-modules`, has Rio
-  Grande's section 2 yes; phase 2 is on `serenity/swarm-phase-2`. The n-category kernel gives loop
-  erasure's routes at 83 times the cost; the witness rule was falsified as registered, and forced finders beat it in
-  all 12 copying cells. On his section 5, many partial maps glued, rotation sync over a sheaf of complex lines beat
-  chaining in 15 of 15 development cells. Next: that comparison's registered grid on the Pi.
-- **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): readers
-  read a book passage by passage, each with its own Engram, and talk after each chapter. Tardis runs it; no grades.
+  systems tested and optimized. cleaner more modular"). Phases 1 and 2 are on main; the n-category kernel ties loop
+  erasure at 83 times the cost. On his section 5, in the registered grid, sync over a sheaf had 2.17 to 2.59 times
+  less error than chaining at 50 agents and 11.85 to 15.37 at 450
+  ([results](docs/superpowers/results/2026-12-02-maps-glue-grid/README.md)). Toward his "100k": a weighted fit (in
+  review) and partners found without counting every pair (building).
+- **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
+  on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
   cite has no primary record on the Mac, the Pi or Tardis.
 
