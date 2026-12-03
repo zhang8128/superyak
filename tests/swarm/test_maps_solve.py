@@ -135,6 +135,61 @@ def test_an_agent_with_no_edge_is_refused_not_divided_by():
         solve.CG()(21, 0, rows, cols, vals, right_side(9325, 21, "real"))  # agent 20 has no edge
 
 
+def two_pieces(n1, n2, weighted):
+    """The anchor's piece, agents 0 to n1 - 1, and a piece apart from it, agents n1 to n1 + n2 - 1, each connected."""
+    r1, c1, v1 = laplacian(9330, n1, n1, weighted)
+    r2, c2, v2 = laplacian(9331, n2, n2, weighted)
+    return r1 + [i + n1 for i in r2], c1 + [j + n1 for j in c2], v1 + v2
+
+
+def fits_the_piece_apart(n1, n2):
+    """A right side that sums to 0 over the piece apart, so CG's system there is consistent: without a check, CG
+    answers it with a free constant on that piece and a tiny residual."""
+    rhs = right_side(9332, n1 + n2, "real")
+    rhs[n1:] -= rhs[n1:].mean()
+    return rhs
+
+
+@pytest.mark.parametrize("anchor, count, first", [(0, 25, 40), (43, 40, 0)])  # the anchor in either piece
+@pytest.mark.parametrize("rhs", ["fits", "does not fit", "zero"])
+def test_a_piece_apart_from_the_anchor_is_refused_whatever_the_right_side(rhs, anchor, count, first):
+    """Nothing fixes the piece's values relative to the anchor. Unchecked, CG answered a right side that fits with a
+    free constant there, silently, and refused one that doesn't as "did not converge"; the direct solve gives NaN."""
+    n1, n2 = 40, 25
+    rows, cols, vals = two_pieces(n1, n2, True)
+    b = {"fits": fits_the_piece_apart(n1, n2), "does not fit": right_side(9332, n1 + n2, "real"),
+         "zero": np.zeros(n1 + n2)}[rhs]
+    cg = solve.CG()
+    with pytest.raises(PortError, match=rf"{count} of the {n1 + n2} agents lie apart from the anchor \(the first is "
+                                        rf"agent {first}\)"):
+        cg(n1 + n2, anchor, rows, cols, vals, b)
+    assert cg.calls == []
+
+
+def test_an_edge_of_weight_0_joins_nothing():
+    """Its entries are stored, as zeros, so the matrix's pattern joins the pieces while L x = rhs doesn't."""
+    n1, n2 = 40, 25
+    rows, cols, vals = two_pieces(n1, n2, False)
+    rows, cols, vals = rows + [0, n1, 0, n1], cols + [0, n1, n1, 0], vals + [0.0, 0.0, 0.0, 0.0]
+    with pytest.raises(PortError, match=r"25 of the 65 agents lie apart from the anchor \(the first is agent 40\)"):
+        solve.CG()(n1 + n2, 0, rows, cols, vals, fits_the_piece_apart(n1, n2))
+
+
+def test_an_anchor_with_no_edge_leaves_every_other_agent_apart():
+    rows, cols, vals = laplacian(9330, 30, 30, False)
+    shifted = ([i + 1 for i in rows], [j + 1 for j in cols], vals)  # agent 0, the anchor, has no edge
+    with pytest.raises(PortError, match=r"30 of the 31 agents lie apart from the anchor \(the first is agent 1\)"):
+        solve.CG()(31, 0, *shifted, right_side(9330, 31, "real"))
+
+
+def test_the_pieces_check_passes_a_connected_graph_whose_anchor_is_not_agent_0():
+    """The control for the two tests above: one piece, the anchor in its middle, solved as before."""
+    rows, cols, vals = laplacian(9330, 65, 65, True)
+    b = right_side(9332, 65, "real")
+    x = solve.CG()(65, 33, rows, cols, vals, b)
+    assert x[33] == 0.0 and np.allclose(x, st._anchored_solve(65, 33, rows, cols, vals, b), rtol=0, atol=1e-8)
+
+
 def test_a_lone_anchor_and_a_zero_right_side_need_no_iterations():
     cg = solve.CG()
     assert cg(1, 0, [], [], [], np.zeros(1)).tolist() == [0.0]

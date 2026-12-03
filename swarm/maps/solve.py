@@ -1,6 +1,7 @@
 """Linear solves for the maps' stages. A stage solves its normal equations L x = rhs, L a weighted graph Laplacian, with
 x[anchor] = 0: without the anchor's row and column, L is symmetric positive definite when the graph joins every agent to
-the anchor, which the stages check before they solve. stages._anchored_solve factors it (spsolve). CG here iterates:
+the anchor, which the stages check before they solve and CG checks again for a direct caller (a piece apart from the
+anchor otherwise gets a free constant, silently). stages._anchored_solve factors it (spsolve). CG here iterates:
 conjugate gradients with a Jacobi (diagonal) preconditioner, vouching for each answer by its true residual. The scale
 runs (docs/superpowers/results/2026-12-03-maps-pairs-scale/) found the factorization the fit's superlinear cost; CG
 keeps a place in a fit only by a measured gain over it.
@@ -11,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import cg
 
 from swarm.ports import PortError, show
@@ -42,15 +44,23 @@ class CG:
         b = rhs[keep]
         if not np.all(np.isfinite(b)):
             raise PortError("the right-hand side is not finite, so CG has nothing to solve for")
-        norm = float(np.linalg.norm(b))
-        if norm == 0.0:  # a lone anchor, or nothing to move: x = 0 holds exactly
-            self.calls.append((0, 0.0))
-            return x
-        L = sp.coo_matrix((vals, (rows, cols)), shape=(n, n)).tocsr().astype(rhs.dtype)[keep][:, keep]
+        full = sp.coo_matrix((vals, (rows, cols)), shape=(n, n)).tocsr()
+        full.eliminate_zeros()  # an entry that sums to 0 joins nothing in L x = rhs
+        L = full.astype(rhs.dtype)[keep][:, keep]
         d = L.diagonal().real
         if not np.all(d > 0):
             raise PortError("an agent other than the anchor has no edge, so L has no positive diagonal to "
                             "precondition by")
+        _, piece = connected_components(full, directed=False)
+        apart = np.flatnonzero(piece != piece[anchor])
+        if len(apart):  # whatever the right side: even x = 0 is one answer of many there
+            raise PortError(f"the graph doesn't join every agent to the anchor: {len(apart)} of the {n} agents lie "
+                            f"apart from the anchor (the first is agent {apart[0]}), so nothing fixes their values "
+                            "relative to it")
+        norm = float(np.linalg.norm(b))
+        if norm == 0.0:  # a lone anchor, or nothing to move: x = 0 holds exactly
+            self.calls.append((0, 0.0))
+            return x
         maxiter = self.maxiter if self.maxiter is not None else 10 * len(keep)
         count = 0
 
