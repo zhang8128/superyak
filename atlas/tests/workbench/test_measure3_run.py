@@ -26,6 +26,9 @@ def notices(*ids):
     return {i: held[i] for i in ids}
 
 
+RETRACTED = load("notices")["N1"]["payload"]["sentence"]["record_id"]
+
+
 def sides():
     """T is the planted Tardis store. P is the planted Pi store and its corrected record, two packages of one issuer."""
     return [load("tardis")], [load("pi"), load("pi-corrected")]
@@ -42,7 +45,7 @@ def test_the_primary_pairs_come_from_the_first_packages_and_the_copies_from_all(
 def test_a_notices_reach_is_read_on_the_other_side_and_splits_first_packages_from_later_ones():
     t, p = sides()
     out = run.stage1(t, p, {"T": {}, "P": notices("N1")}, also_held=[load("third")])
-    assert out["reach"]["N1"] == {"issued_by": "P", "direct": ["T-lean-copy-a"], "later_packages": [],
+    assert out["reach"]["N1"] == {"issued_by": "P", "retracted": RETRACTED, "direct": ["T-lean-copy-a"], "later_packages": [],
                                   "through_supports": ["T-lean-a"], "outcome": "reported"}
 
 
@@ -87,7 +90,7 @@ def test_a_reached_copy_in_a_second_package_is_listed_apart_and_its_other_record
     original = next(c for c in p[0]["claims"] if c["payload"]["sentence"]["record_id"] == "P-lean-a")
     out = run.stage1([t[0], second_package(original["digest"])], p, {"T": {}, "P": notices("N1")},
                      also_held=[load("third")])
-    assert out["reach"]["N1"] == {"issued_by": "P", "direct": ["T-lean-copy-a"], "later_packages": ["T2-copy", "T2-direct", "T2-rekeyed"],
+    assert out["reach"]["N1"] == {"issued_by": "P", "retracted": RETRACTED, "direct": ["T-lean-copy-a"], "later_packages": ["T2-copy", "T2-direct", "T2-rekeyed"],
                                   "through_supports": ["T-lean-a"], "outcome": "reported"}
     assert ["T2-copy", "P-lean-a"] in out["copies"]["declared"]
 
@@ -109,7 +112,7 @@ def test_a_notice_on_a_work_the_other_side_never_cites_has_no_impact():
                          [t["snapshot"]], t["descriptor"]["issuer"], t["snapshot"]["payload"]["context"],
                          "2026-11-22T01:00:00Z")
     got = run.stage1([t], [pi], {"T": {"T-N": notice}, "P": {}})["reach"]["T-N"]
-    assert got == {"issued_by": "T", "direct": [], "later_packages": [], "through_supports": [], "outcome": "no impact"}
+    assert got == {"issued_by": "T", "retracted": keyed["id"], "direct": [], "later_packages": [], "through_supports": [], "outcome": "no impact"}
 
 
 def test_a_notice_from_the_receiving_side_itself_is_refused():
@@ -136,8 +139,41 @@ def test_a_notice_from_t_is_read_on_ps_side_whose_second_package_keeps_ts_ids():
                          [t["snapshot"]], t["descriptor"]["issuer"], t["snapshot"]["payload"]["context"],
                          "2026-11-22T01:00:00Z")
     out = run.stage1([t], [pi, p2], {"T": {"T-N": notice}, "P": {}})
-    assert out["reach"]["T-N"] == {"issued_by": "T", "direct": ["P-lean-a"], "later_packages": ["T-lean-copy-a"],
+    assert out["reach"]["T-N"] == {"issued_by": "T", "retracted": keyed["id"], "direct": ["P-lean-a"], "later_packages": ["T-lean-copy-a"],
                                    "through_supports": [], "outcome": "reported"}
+
+
+def test_the_manifest_is_the_last_file_written(tmp_path, monkeypatch):
+    """A run stopped halfway must leave no manifest that vouches for its files."""
+    written = []
+    real = Path.write_bytes
+    monkeypatch.setattr(Path, "write_bytes", lambda self, data: (written.append(self.name), real(self, data))[1])
+    run.main(args(files(tmp_path), tmp_path / "out"))
+    assert [x for x in written if x.endswith(".json")][-1] == "MANIFEST.json"
+
+
+def test_a_notice_names_the_source_it_retracts():
+    t, p = sides()
+    assert run.stage1(t, p, {"T": {}, "P": notices("N1")}, also_held=[load("third")])["reach"]["N1"]["retracted"] == RETRACTED
+
+
+def test_a_correction_notice_names_the_record_it_replaces():
+    """The page has only retractions, but the driver before ff5adb6f took a correction, and this one must not crash on
+    one (the fresh reviewer's planted N4, 2026-12-03)."""
+    t, p = sides()
+    old = load("notices")["N4"]["payload"]["sentence"]["old"]["record_id"]
+    assert run.stage1(t, p, {"T": {}, "P": notices("N4")}, also_held=[load("third")])["reach"]["N4"]["retracted"] == old
+
+
+def test_a_sides_outcome_is_never_its_last_packages_alone(monkeypatch):
+    t, p = sides()
+    said = iter([{"direct": ["P-lean-a"], "through_supports": [], "outcome": "reported"},
+                 {"direct": [], "through_supports": [], "outcome": "no impact"}])
+    monkeypatch.setattr(run, "notice_reach", lambda *a, **kw: next(said))
+    monkeypatch.setattr(run, "Store", lambda *a, **kw: type("S", (), {"close": lambda self: None})())
+    monkeypatch.setattr(run, "_import", lambda *a: None)
+    notice = notices("N1")["N1"]
+    assert run._reach(notice, "T", p, [])["outcome"] == "reported"
 
 
 def test_one_issuer_on_both_sides_is_refused():

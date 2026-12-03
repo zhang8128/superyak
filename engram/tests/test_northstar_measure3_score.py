@@ -22,7 +22,7 @@ CLASSES = {"T:a": "doi:10.1/x", "T:b": "doi:10.1/y", "P:c": "doi:10.1/x", "P:d":
 REL = {("T1", "P1"): "same sources", ("T1", "P2"): "independent", ("T2", "P1"): "unknown", ("T2", "P2"): "independent"}
 # P retracts its source c. T's first package cites that work in T1. T's second package holds copies of P1 and of P2.
 COPIES = {"declared": [["T-copy-1", "P1"], ["T-copy-2", "P2"]], "answered_copied": [["T-copy-1", "P1"], ["T-copy-2", "P2"]]}
-REACH = {"N1": {"issued_by": "P", "direct": ["T1"], "later_packages": ["T-copy-1"], "through_supports": ["T2"],
+REACH = {"N1": {"issued_by": "P", "retracted": "c", "direct": ["T1"], "later_packages": ["T-copy-1"], "through_supports": ["T2"],
                 "outcome": "reported"}}
 
 
@@ -91,7 +91,8 @@ def test_a_copy_is_expected_when_its_originals_source_is_in_the_retracted_class(
 def test_a_copy_counts_when_any_of_its_originals_sources_is_in_the_class(tmp_path, monkeypatch):
     monkeypatch.setitem(P, "P1", [src("c", "10.1/x"), src("d", "10.1/z")])
     raw = audit_bytes({"N1": {"retracted": "P:d", "class": "doi:10.1/z", "reached_records": [], "reason": None}})
-    reach = {"N1": {**REACH["N1"], "direct": [], "later_packages": ["T-copy-1", "T-copy-2"], "through_supports": []}}
+    reach = {"N1": {**REACH["N1"], "retracted": "d", "direct": [], "later_packages": ["T-copy-1", "T-copy-2"],
+                    "through_supports": []}}
     out = score(tmp_path, raw, reach=reach)
     assert out["notices"]["N1"]["later_packages"] == {"expected": ["T-copy-1", "T-copy-2"], "missing": [], "extra": []}
 
@@ -130,6 +131,106 @@ def test_the_class_comes_from_the_identity_and_a_disagreement_is_shown(tmp_path)
     assert got["class_disagreement"] == {"notice_reach": "10.1/x", "identity_used": "doi:10.1/x"}
 
 
+def three():
+    """Three notices, as the real run has; this planted audit leaves one idle and gives one no class."""
+    idle = {"issued_by": "P", "direct": [], "later_packages": [], "through_supports": [], "outcome": "no impact"}
+    reach = {"N0": {**idle, "retracted": "d"}, "N1": REACH["N1"], "N2": {**idle, "retracted": "d"}}
+    quiet = {"retracted": "P:d", "class": None, "reached_records": [], "reason": "no record"}
+    audit = {"N0": quiet, "N1": {"retracted": "P:c", "class": "doi:10.1/x", "reached_records": ["T1"], "reason": None},
+             "N2": {**quiet, "class": "doi:10.1/z"}}
+    return reach, audit_bytes(audit)
+
+
+def test_each_of_three_notices_is_scored_after_an_unscored_one_and_before_an_idle_one(tmp_path):
+    reach, raw = three()
+    out = score(tmp_path, raw, reach=reach, copies={"declared": [["T-copy-1", "P1"]], "answered_copied": []})
+    assert list(out["notices"]) == ["N0", "N1", "N2"] and "not_scored" in out["notices"]["N0"]
+    assert out["notices"]["N1"]["first_package"]["missing"] == [] and "outcome" in out["notices"]["N2"]
+    assert out["notices_exercised"] is True
+
+
+def test_a_direct_reach_alone_exercises_the_notices_and_a_later_idle_one_doesnt_undo_it(tmp_path):
+    reach, raw = three()
+    audit = json.loads(raw)
+    audit["notice_reach"]["N1"]["reached_records"] = []
+    reach = {**reach, "N1": {**REACH["N1"], "later_packages": [], "through_supports": []}}
+    out = score(tmp_path, json.dumps(audit, sort_keys=True).encode(), reach=reach,
+                copies={"declared": [], "answered_copied": []})
+    assert out["notices_exercised"] is True
+
+
+def test_a_notice_whose_retracted_source_isnt_the_audits_is_refused(tmp_path):
+    """Two notices with their ids swapped would each be scored against the other's list."""
+    swapped = {"N1": {**REACH["N1"], "retracted": "d"}}
+    with pytest.raises(ValueError, match="N1 retracts P:d, but the audit's retracted source is P:c"):
+        score(tmp_path, reach=swapped)
+
+
+@pytest.mark.parametrize("listed, outside", [(["T1"], None), (["T1", "T-rel-1"], ["T-rel-1"]),
+                                             (["T-rel-1", "T1"], ["T-rel-1"]), (["P:T1"], ["P:T1"])])
+def test_an_audited_record_outside_the_receiving_first_package_is_listed_and_the_notice_still_scored(tmp_path, listed,
+                                                                                                     outside):
+    """The audit is sealed, so a record it lists that the receiving side's first package doesn't hold (a relation's id,
+    or an id with the issuing side's prefix) is a finding shown beside the score, never a stop. It counts as missed, as it did
+    before the list was checked (the fresh reviewer's NO on ff5adb6f, 2026-12-03)."""
+    raw = audit_bytes({"N1": {"retracted": "P:c", "class": "doi:10.1/x", "reached_records": listed, "reason": None}})
+    got = score(tmp_path, raw)["notices"]["N1"]
+    assert got.get("audited_outside_first_package") == outside
+    assert got["first_package"]["missing"] == (outside or [])
+    assert got["later_packages"] == {"expected": ["T-copy-1"], "missing": [], "extra": []}
+
+
+@pytest.mark.parametrize("listed", [["T:T1"], ["T1"], ["T:T1", "T1"]])
+def test_the_receiving_sides_prefix_is_its_bare_record_id(tmp_path, listed):
+    """The real audit writes a reached record as <receiving side>:<record id>, the form of its identity keys (Serenity,
+    the audit's owner, read its shapes on 2026-12-03 without running any method). REL's reach holds the bare id."""
+    raw = audit_bytes({"N1": {"retracted": "P:c", "class": "doi:10.1/x", "reached_records": listed, "reason": None}})
+    got = score(tmp_path, raw)["notices"]["N1"]
+    assert "audited_outside_first_package" not in got
+    assert got["first_package"] == {"missing": [], "extra": [], "through_supports": ["T2"]}
+    assert got["whole_set"] == {"expected": ["T-copy-1", "T1"], "missing": [], "extra": []}
+
+
+def test_ps_prefix_is_its_bare_record_id_for_a_notice_on_ts_side(tmp_path):
+    raw = audit_bytes({"N1": {"retracted": "T:a", "class": "doi:10.1/x", "reached_records": ["P:P1"], "reason": None}})
+    reach = {"N1": {"issued_by": "T", "retracted": "a", "direct": ["P1"], "later_packages": [], "through_supports": [],
+                    "outcome": "reported"}}
+    got = score(tmp_path, raw, reach=reach, copies={"declared": [], "answered_copied": []})["notices"]["N1"]
+    assert "audited_outside_first_package" not in got and got["first_package"]["missing"] == []
+
+
+def test_an_audited_record_outside_ps_first_package_is_listed_for_a_notice_on_ts_side(tmp_path):
+    raw = audit_bytes({"N1": {"retracted": "T:a", "class": "doi:10.1/x", "reached_records": ["P1", "P-rel-1", "T:P1"],
+                              "reason": None}})
+    reach = {"N1": {"issued_by": "T", "retracted": "a", "direct": ["P1"], "later_packages": [], "through_supports": [],
+                    "outcome": "reported"}}
+    got = score(tmp_path, raw, reach=reach, copies={"declared": [], "answered_copied": []})["notices"]["N1"]
+    assert got["audited_outside_first_package"] == ["P-rel-1", "T:P1"]
+
+
+@pytest.mark.parametrize("form", [{"reached_records": None}, {}, {"reached_records": ["no record of it was found"]}])
+def test_a_notice_whose_class_the_audit_couldnt_establish_is_not_scored_whatever_its_list_holds(tmp_path, form):
+    """The auditor is asked to write that when a class can't be established, so the list may be null, absent or hold a
+    sentence. Nothing reads it then: the old driver never did (the fresh reviewer's probe, 2026-12-03)."""
+    raw = audit_bytes({"N1": {"retracted": "P:c", "class": None, "reason": "no record", **form}})
+    assert score(tmp_path, raw)["notices"]["N1"]["not_scored"] == "no record"
+
+
+@pytest.mark.parametrize("stage1_id, audits", [("c", "P:c2"), ("c2", "P:c")])
+def test_a_retracted_source_whose_id_only_begins_like_the_audits_is_refused(tmp_path, stage1_id, audits):
+    raw = audit_bytes({"N1": {"retracted": audits, "class": "doi:10.1/x", "reached_records": ["T1"], "reason": None}})
+    with pytest.raises(ValueError, match=f"N1 retracts P:{stage1_id}, but the audit's retracted source is {audits}"):
+        score(tmp_path, raw, reach={"N1": {**REACH["N1"], "retracted": stage1_id}})
+
+
+def test_a_notice_on_ts_side_whose_retracted_source_isnt_the_audits_is_refused(tmp_path):
+    raw = audit_bytes({"N1": {"retracted": "T:a", "class": "doi:10.1/x", "reached_records": ["P1"], "reason": None}})
+    reach = {"N1": {"issued_by": "T", "retracted": "b", "direct": ["P1"], "later_packages": [], "through_supports": [],
+                    "outcome": "reported"}}
+    with pytest.raises(ValueError, match="N1 retracts T:b, but the audit's retracted source is T:a"):
+        score(tmp_path, raw, reach=reach, copies={"declared": [], "answered_copied": []})
+
+
 def test_agreeing_classes_show_no_disagreement(tmp_path):
     assert "class_disagreement" not in score(tmp_path)["notices"]["N1"]
 
@@ -143,8 +244,8 @@ def test_a_retracted_source_on_the_other_side_than_its_issuer_is_refused(tmp_pat
 def test_a_notice_on_ts_side_expects_ps_copies(tmp_path):
     raw = audit_bytes({"N1": {"retracted": "T:a", "class": "doi:10.1/x", "reached_records": ["P1"], "reason": None}})
     copies = {"declared": [["T1", "P-copy-1"], ["T2", "P-copy-2"]], "answered_copied": [["T1", "P-copy-1"], ["T2", "P-copy-2"]]}
-    reach = {"N1": {"issued_by": "T", "direct": ["P1"], "later_packages": ["P-copy-1"], "through_supports": [],
-                    "outcome": "reported"}}
+    reach = {"N1": {"issued_by": "T", "retracted": "a", "direct": ["P1"], "later_packages": ["P-copy-1"],
+                    "through_supports": [], "outcome": "reported"}}
     out = score(tmp_path, raw, reach=reach, copies=copies)
     assert out["notices"]["N1"]["later_packages"] == {"expected": ["P-copy-1"], "missing": [], "extra": []}
     assert out["notices"]["N1"]["first_package"]["missing"] == []
@@ -250,15 +351,31 @@ def test_the_recovery_pair_is_found_whichever_side_cites_which(tmp_path, monkeyp
     assert score(tmp_path / "c")["recovery_pair"] == []
 
 
+def test_the_recovery_pair_asks_each_baseline_its_own_match(tmp_path, monkeypatch):
+    """One source with the same title on both sides and the DOIs apart: each baseline gives its own answer."""
+    monkeypatch.setattr(sc.m, "match_b1", lambda *a: "same")
+    monkeypatch.setattr(sc.m, "match_b3", lambda *a: "different")
+    monkeypatch.setattr(sc.m, "match_b2", lambda *a: "unclear")
+    monkeypatch.setattr(sc.m, "baseline_answer", lambda t, p, match: match())
+    monkeypatch.setitem(T, "T1", [src("a", "10.1101/2020.07.15.20151852")])
+    monkeypatch.setitem(P, "P1", [src("c", "10.1056/nejmoa2022926")])
+    records = {"T": T, "P": P}
+    audit = json.loads(audit_bytes())
+    audit["identities"]["T:a"]["class"] = "doi:10.1056/nejmoa2022926"
+    audit["identities"]["P:c"]["class"] = "doi:10.1101/2020.07.15.20151852"
+    [got] = sc._recovery({"records": records, "pairs": [{"t": "T1", "p": "P1", "rel": "independent"}]}, audit)
+    assert (got["B1"], got["B2"], got["B3"]) == ("same", "unclear", "different") and got["audit_label"] == "DIFFERENT"
+
+
 def test_the_recovery_pair_is_empty_when_no_pair_cites_it(tmp_path):
     assert score(tmp_path)["recovery_pair"] == []
 
 
 def test_item_3_is_reported_in_both_directions_and_a_difference_shows(tmp_path):
     out = score(tmp_path)["item3"]
-    assert out["T over P"]["counts"] == {"same sources": 1, "independent": 2, "unknown": 1} == out["P over T"]["counts"]
-    assert out["T over P"]["unknown"] == [["T2", "P1", "unclear sources"]]
-    assert out["T over P"]["not_independent"] == [["T1", "P1", "same sources"]]
+    assert out["T's claims first, first packages"]["counts"] == {"same sources": 1, "independent": 2, "unknown": 1} == out["P's claims first, first packages"]["counts"]
+    assert out["T's claims first, first packages"]["unknown"] == [["T2", "P1", "unclear sources"]]
+    assert out["T's claims first, first packages"]["not_independent"] == [["T1", "P1", "same sources"]]
     assert out["differ"] == [] and out["copied_pairs"] == COPIES["answered_copied"]
 
 
@@ -267,8 +384,19 @@ def test_a_different_answer_in_the_second_direction_is_listed():
     turned = [{**r, "rel": "overlapping"} if (r["t"], r["p"]) == ("T1", "P1") else r for r in rows]
     got = sc._directions({"answers": answers(), "reverse": turned, "copies": COPIES})
     assert got["differ"] == [["T1", "P1", "same sources", "overlapping"]]
-    assert got["P over T"]["counts"] == {"overlapping": 1, "independent": 2, "unknown": 1}
-    assert got["P over T"]["not_independent"] == [["T1", "P1", "overlapping"]]
+    assert got["P's claims first, first packages"]["counts"] == {"overlapping": 1, "independent": 2, "unknown": 1}
+    assert got["P's claims first, first packages"]["not_independent"] == [["T1", "P1", "overlapping"]]
+    # and the T direction reads the first rows, not the turned ones
+    assert got["T's claims first, first packages"]["counts"] == {"same sources": 1, "independent": 2, "unknown": 1}
+    assert got["T's claims first, first packages"]["not_independent"] == [["T1", "P1", "same sources"]]
+
+
+def test_item_3_lists_a_copied_answer_and_copied_pairs_come_from_the_answers():
+    rows = [{**r, "rel": "copied"} if (r["t"], r["p"]) == ("T1", "P1") else r for r in answers()["pairs"]]
+    got = sc._directions({"answers": {**answers(), "pairs": rows}, "reverse": rows,
+                          "copies": {"declared": [["T-copy-1", "P1"]], "answered_copied": []}})
+    assert got["T's claims first, first packages"]["not_independent"] == [["T1", "P1", "copied"]]
+    assert got["copied_pairs"] == []
 
 
 def test_the_default_is_the_pages_6_copies_and_a_missing_second_package_is_refused(tmp_path):
@@ -282,6 +410,20 @@ def test_the_default_bootstrap_is_the_pages_ten_thousand():
     assert inspect.signature(sc.score).parameters["replicates"].default == m.REPLICATES == 10_000
 
 
+def test_the_command_runs_the_pages_ten_thousand_replicates(tmp_path, monkeypatch):
+    """The real run's 10,000 rests on the command passing none of its own (a mutant passing 100 survived, 2026-12-03)."""
+    seen = {}
+
+    def fake(folder, raw, seal_path, *, replicates=m.REPLICATES, copies=None):
+        seen["replicates"] = replicates
+        return {}
+    monkeypatch.setattr(sc, "score", fake)
+    (tmp_path / "audit.json").write_text("{}")
+    sc.main(["--stage1", str(tmp_path), "--audit", str(tmp_path / "audit.json"), "--seal", str(tmp_path / "SEAL"),
+             "--out", str(tmp_path / "out.json")])
+    assert seen == {"replicates": 10_000}
+
+
 def test_sides_or_packages_mixed_up_are_refused_in_words(tmp_path):
     f, raw = folder(tmp_path), audit_bytes()
     stage = json.loads((f / "answers.json").read_text())
@@ -292,6 +434,13 @@ def test_sides_or_packages_mixed_up_are_refused_in_words(tmp_path):
     (f / "MANIFEST.json").write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="T:c; are the sides or the packages mixed up"):
         sc.score(f, raw, seal(tmp_path, raw), replicates=50, copies=2)
+
+
+def test_p_side_sources_the_audit_never_saw_are_refused_in_words():
+    stage = answers()
+    stage["records"] = {"T": T, "P": {"P1": [src("a", "10.1/x")]}}
+    with pytest.raises(ValueError, match="P:a; are the sides or the packages mixed up"):
+        sc._known(stage, json.loads(audit_bytes()))
 
 
 def test_the_result_names_its_audit_and_stage_1_files_and_warns(tmp_path):
@@ -332,7 +481,7 @@ def test_what_the_page_names_and_this_doesnt_compute_is_listed(tmp_path):
     out = score(tmp_path)
     assert out["transport"] == "not run" and out["authorization"] == "no step built"
     assert {"registration rule's count (SW3)", "review against trial (VA4)", "C1's union",
-            "the spot check's disagreements applied (VA8)", "comparison with Tardis's run (V4)"} <= set(out["not_computed"])
+            "the spot check's disagreements applied (VA8)", "comparison with the other machine's run (V4)"} <= set(out["not_computed"])
 
 
 @pytest.mark.parametrize("name", ["answers.json", "copies.json", "reverse.json", "reach.json"])
