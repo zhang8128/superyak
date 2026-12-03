@@ -56,4 +56,33 @@ Graph the arms that follow must reproduce (spec, decision 5).
 
 ## Results
 
-Not yet run.
+Run 2026-12-03 (UTC). The Mac's three rows 12:56:00 to 12:56:26; the Pi's six from 12:53:51 to 13:11:39 inside the
+heavy-work lock (`locked` true in every Pi row; 1-minute loads 1.36 to 2.38), announced in all hands (9914ba1e). Every
+row exited 0 and none was killed. Rows: `ceiling_mac.jsonl` (3) and `ceiling_pi.jsonl` (6).
+
+| Machine | Agents | P | W | WS | Weighing | Similarities | Rest |
+|---|---|---|---|---|---|---|---|
+| Mac | 12,150 | 16.37 s | 5.28 s | 2.69 s | 0.6773 | 0.1583 | 0.1644 |
+| Pi | 12,150 | 72.54 s | 21.26 s | 11.04 s | 0.7069 | 0.1409 | 0.1522 |
+| Pi | 100,000 | 613.46 s | 188.67 s | 102.00 s | **0.6924** | 0.1413 | 0.1663 |
+
+All 7 predictions held:
+
+1. P at 100,000 on the Pi placed 100,000 agents and kept 1,990,564 pairs; at 12,150, 235,170.
+2. The Mac's P at 12,150 kept 235,170.
+3. The weighing's share at 100,000 on the Pi is 0.6924: at least 0.3, and inside my 0.6 to 0.75.
+4. The Pi's share at 12,150, 0.7069, is 0.0297 from the Mac's, 0.6773.
+5. The Mac's 0.6773 is 0.0003 from the scratch measurement's 0.677.
+6. P's build at 100,000, 613.46 s, is 1.0090 times the solve confirm's 607.97 s.
+7. The largest peak is 1,985.3 MB (P at 100,000); the stubs' at 100,000 were 1,258.2 and 1,130.1 MB.
+
+**What decides:** the weighing is 0.69 of the build at 100,000, over the spec's 0.3, so the spec goes on to arm A and
+then arm V.
+
+**The stubs' extra pairs shrink with size.** W and WS kept 240,508 pairs at 12,150 (2.27% more than P) and 1,996,366
+at 100,000 (0.29% more), against 22% more in the smoke run at 450. So the understatement this README warned of is
+small at the sizes that decide.
+
+**P's Graph differs between the machines.** Its sha256 at 12,150 is f03fff17... on the Mac and eeee99ef... on the Pi,
+with the same pair count. I didn't predict it either way (see above), and didn't look for where they part. So each arm
+is compared with P on the same machine. P's sha256 at 100,000 on the Pi is 90251a58... (full values in the rows).
