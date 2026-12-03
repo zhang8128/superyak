@@ -59,4 +59,37 @@ of 17 of 20 and the weights confirm's 34 of 40.
 
 ## Results (written after the run)
 
-Not yet run.
+`pairs_confirm_all.py` wrote `pairs_confirm.jsonl` (200 rows: 40 cases, 5 runs each) on one thread on the Mac, from
+05:38:17 to 05:44:03 UTC by its own clock. No row was refused, failed or killed, and in every case every arm placed
+the same agents as A. The largest peak of any arm was 194 MB; the control's rows, with the dense sheaf, 106 to 510 MB.
+
+| arm | beats A (at most 0.95 of its error) | error / A's | matches E (at most 1.05 of its error) | error / E's |
+|---|---|---|---|---|
+| E | 39 of 40 | 0.223 to 0.971 | | |
+| S(4) | 40 of 40 | 0.228 to 0.944 | 37 of 40 (17 of 20 at 450, 20 of 20 at 1350) | 0.944 to 1.081 |
+| S(8) | 39 of 40 | 0.226 to 0.962 | 39 of 40 (19 of 20 at 450, 20 of 20 at 1350) | 0.976 to 1.054 |
+
+**The predictions:**
+1. **Held.** The sparse stages' error was within 2.9e-13 of the registered sync's in 40 of 40, and their frames
+   within 1.6e-13.
+2. **Held.** E beat A in 39 of 40. Its miss is seed 9490 at 1350 agents and noise 1e-2 (0.971 of A's), where S(8)
+   missed too.
+3. **Held.** S(4) beat A in 40 of 40.
+4. **Held.** S(4) matched E in 37 of 40: 20 of 20 at 1350 agents (at least 19 predicted) and 17 of 20 at 450 (12 to
+   18 predicted). Its 3 misses are at 450 agents again, as in the development run: seed 9492 at both noises and 9496
+   at 1e-2.
+5. **Held.** S(8) beat A in 39 of 40 and matched E in 39 of 40 (its miss: seed 9493, 450 agents, 1e-3).
+6. **Held.** No arm was refused in any case.
+
+**So the sampled cap is confirmed with m = 4,** by the outcome fixed above, and the scale runs use it.
+
+**Measured, not predicted:** seed 9499 at noise 1e-3 is a world where all pairs fit badly. A's error was 0.0070 at
+450 agents, where the other nine seeds' were 0.0018 to 0.0039, and 0.0060 at 1350. E, S(4) and S(8) came to 0.0014 to
+0.0016 at both sizes, so their smallest ratios to A (0.223, 0.228 and 0.226) are that seed's. I haven't checked why A
+does badly there.
+
+**Key order (Rio Grande's review of maps-scale, 63a3848c):** the draw walks each map in its key order, so maps equal
+but for that order could give another graph. In all 90 worlds the development run and this one built (seeds 9470 to
+9474 and 9490 to 9499, at 50, 450 and 1350 agents and both noises: 55,500 maps), every map's keys were already
+ascending, and the same check flagged 450 of 450 maps with their keys reversed. So drawing in sorted order, the fix,
+gives the same draws here, and both runs stand as run.
