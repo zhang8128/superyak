@@ -16,9 +16,15 @@ Each part keeps its place by a measured gain over the plain method:
   its confirm on the Pi at 100,000 agents, by the median of three runs, V's build took 258.060 s, 0.4846 of A's
   532.486 and 0.4244 of P's 608.125, with P's Graph in every row
   (docs/superpowers/results/2026-12-03-maps-weigh-confirm).
+- Each kept pair's similarity is the closed form, pair by pair, arm C of the pair fit spec (2026-12-03-maps-pair-fit).
+  In its confirm on the Pi at 100,000 agents, by the medians of three runs, C's build took 208.475 s, 0.8231 of the
+  least squares' 253.282, and met decision 6 against the least squares' Graph in every run (worst 1.31e-13). Fitting
+  the pairs at once, arm B, took 0.8505 of C's time, over its 0.85 bar: a tie, written down, so the fit stays pair by
+  pair
+  (docs/superpowers/results/2026-12-03-maps-pair-fit-confirm).
 
-The registered fits (fits.py) keep the direct solve, and graph_capped's default weighing stays P, so their rows
-still reproduce.
+The registered fits (fits.py) keep the direct solve, and graph_capped's defaults stay weighing P, least squares and
+each pair alone, so their rows still reproduce.
 """
 from __future__ import annotations
 
@@ -35,8 +41,9 @@ K, M = 20, 4
 
 
 def graph(maps: Any, anchor: Any, seed: Any) -> st.Graph:
-    """graph_capped's Graph at k = K and m = M, drawn with the seed; it refuses what graph_capped refuses."""
-    return pa.graph_capped(maps, anchor, K, M, seed, weighing="V")
+    """graph_capped's Graph at k = K and m = M, drawn with the seed, weighed by arm V and each pair fitted by the closed
+    form; it refuses what graph_capped refuses."""
+    return pa.graph_capped(maps, anchor, K, M, seed, similarity=st.pair_similarity_closed, weighing="V")
 
 
 def frames(g: Any, cg: Any = None) -> tuple[np.ndarray, np.ndarray]:
