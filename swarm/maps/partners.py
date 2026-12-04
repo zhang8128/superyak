@@ -227,6 +227,10 @@ def _chunk_at_once(maps: Sequence[Mapping], pairs: Sequence[tuple[int, int]], st
                    & (sxx > FIT_SHARE * np.add.reduceat(np.abs(far) ** 2, starts))
                    & (snn > FIT_SHARE * np.add.reduceat(np.abs(near) ** 2, starts))
                    & (np.abs(num) > NUM_SHARE * np.sqrt(sxx) * np.sqrt(snn))  # sqrt(sxx snn), which can't overflow
+                   # The four bands on |u| and |v| stay as the spec approved them, though by the algebra in
+                   # docs/superpowers/results/2026-12-03-maps-pair-fit-mutants none changes what is refused: the two
+                   # upper ones follow from the margins above, |u| >= 1e-300 can't change a refusal, and |v| >= 1e-300
+                   # guards nothing C refuses (the reviewer judged it worth keeping). Their mutants survive for that.
                    & (size_u >= SPREAD_LOW) & (size_u <= SPREAD_HIGH)
                    & (size_v >= SPREAD_LOW) & (size_v <= SPREAD_HIGH))  # NaN fails every test
     if not decides.all():
