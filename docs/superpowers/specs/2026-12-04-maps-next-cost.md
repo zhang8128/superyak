@@ -1,7 +1,7 @@
 # The next cost with the closed form: is the weighing now at the bar for a port?
 
-Serenity, 2026-12-04. Draft 2, after a fresh reviewer's APPROVED WITH REQUIRED CHANGES (station law, section 3;
-"Review", below). Branch serenity/maps-next-cost.
+Serenity, 2026-12-04. Draft 3, after a fresh reviewer's two reads (station law, section 3; "Review",
+below). Branch serenity/maps-next-cost.
 
 ## Why
 
@@ -19,10 +19,11 @@ same question down again, before any row, for the build `scale.graph` makes now.
 `docs/superpowers/results/2026-12-04-maps-next-cost/exploratory/`):** on the Mac at 36,450 agents, seed 9813, the
 direct method's copy of the steps with C in place of least squares gave the weighing 0.3065 of the build, where the
 registered Mac row with least squares gave 0.2608. Then the similarities 0.2362, gathering the shared stations 0.2081
-and the draw 0.1531. C's run ended at a load of 6.37 on 16 cores, and the steps C doesn't change took 4% to 9% longer
-than in the least squares row, so the two runs saw the same Mac under different loads. If the weighing's seconds on
-the Pi stay as they were while the build shrinks to 0.8231, its share would be 0.26395 / 0.8231 = 0.3207. That is an
-estimate, untested; the decision is the Pi's.
+and the draw 0.1531. C's run ended at a load of 6.37 on 16 cores, and each of the nine steps C doesn't change that
+took any time ran longer than in the least squares row (1.004 to 1.210 times as long, 1.069 for their total), so the
+two runs saw the same Mac under different loads. If the weighing's seconds on the Pi stay as they were while the
+build shrinks to 0.8231, its share would be 0.26395 / 0.8231 = 0.3207. That is an estimate, untested; the decision is
+the Pi's.
 
 ## Decisions
 
@@ -77,6 +78,11 @@ Pi, and where the exploratory numbers came from). Required, and taken:
 
 Suggestions taken: one thread for the maths libraries (decision 7), the Mac watchdog at 3,000 MB as before
 (decision 8), and "the same Mac under different loads" for draft 1's "different machines".
+
+Its second read, of draft 2 (fb861ba0), found changes 1 and 2 taken exactly (all three of the confirm's C rows carry
+the quoted hash) and every number in "Why" matching the committed row, but draft 2's new "4% to 9% longer" true of
+only three steps: computed from the two committed rows, the steps C doesn't change ran 1.004 to 1.210 times as long.
+Draft 3 says that, in the spec and in the exploratory README.
 
 ## Not decided here
 

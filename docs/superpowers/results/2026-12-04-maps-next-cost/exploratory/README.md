@@ -17,7 +17,7 @@ decide nothing.
   squares (`../../2026-12-03-maps-weigh-direct/direct_mac.jsonl`, the same seed and size), printed by an inline
   script, and the estimate 0.26395 / 0.8231 = 0.3207 for the Pi.
 
-The steps neither arm changes took longer in this row than in the least squares row (draw 1.072, gather 1.093 and
-weigh_v 1.039 times as long),
-so the two rows ran on the same Mac under different loads, and their ratio is a hint, not a measurement. Three lines
-of the script and of `shares.txt` are over 120 characters; they are left as they ran.
+Each of the nine steps neither arm changes that took any time (weigh_fallback took none) ran longer in this row than
+in the least squares row, from 1.004 times as long (holders) to 1.210 (assemble_sort), and 1.069 for their total, so
+the two rows ran on the same Mac under different loads, and their ratio is a hint, not a measurement. Three lines of
+the script and of `shares.txt` are over 120 characters; they are left as they ran.
