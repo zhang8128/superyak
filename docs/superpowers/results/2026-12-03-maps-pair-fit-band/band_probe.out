@@ -1,0 +1,10 @@
+band probe, seed 9832, Python 3.13.5, numpy 2.4.3, started 2026-12-03 23:08:44 UTC
+family | pairs | C refuses | C refuses, B keeps | B refuses, C keeps | B alone | fallback not C's bits | worst B-C both fit | worst B-C, B alone | tightest margin, B alone
+honest (control) | 2000 | 0 | 0 | 0 | 2000 | 0 | 1.432e-15 | 1.432e-15 | 2.13e+08
+coinciding far | 2320 | 97 | 0 | 0 | 383 | 0 | 2.526e-15 | 2.526e-15 | 1.05
+coinciding near | 2320 | 101 | 0 | 0 | 379 | 0 | 1.016e-15 | 1.016e-15 | 1.19
+nearly orthogonal | 2320 | 8 | 0 | 0 | 930 | 0 | 3.511e-16 | 3.511e-16 | 1
+shifted | 1920 | 0 | 0 | 0 | 1384 | 0 | 8.911e-15 | 8.911e-15 | 1
+magnitudes | 2704 | 627 | 0 | 0 | 583 | 0 | 1.127e-15 | 1.127e-15 | 1.03
+finished 2026-12-03 23:08:45 UTC
+VERDICT: PASS: no refusal disagreements, fallbacks are C's bits, both-fit within 1e-12

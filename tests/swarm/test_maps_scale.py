@@ -27,11 +27,13 @@ def direct(g: st.Graph) -> tuple[np.ndarray, np.ndarray]:
 
 
 def test_the_graph_is_the_pairs_runs_sampled_cap():
-    """k = 20 and m = 4: the pairs confirm's S(4), drawn with the seed."""
+    """k = 20 and m = 4: the pairs confirm's S(4), drawn with the seed. The pairs' (a, b) are compared, as their u and
+    v come from the closed form here (the pair fit's decision 9) and from least squares in graph_capped's default."""
     assert (scale.K, scale.M) == (20, 4)
     w, anchor, g = case(9360)
     h = pa.graph_capped(w.maps, anchor, 20, 4, 9360)
-    assert g.agents == h.agents and g.pairs == h.pairs and g.anchor == h.anchor
+    assert g.agents == h.agents and g.anchor == h.anchor and g.shared == h.shared
+    assert [(a, b) for a, b, _, _ in g.pairs] == [(a, b) for a, b, _, _ in h.pairs]
 
 
 @pytest.mark.parametrize("seed", [9361, 9362])
@@ -100,8 +102,28 @@ def test_the_graph_weighs_with_arm_v_and_builds_p_s_graph(monkeypatch):
     real, calls = pa._weighed_at_once, []
     monkeypatch.setattr(pa, "_weighed_at_once", lambda *args: calls.append(args[1]) or real(*args))
     assert pa.graph_capped(w.maps, anchor, 20, 4, 9368) == plain and calls == []
-    assert scale.graph(w.maps, anchor, 9368) == plain
+    # P's Graph with the closed form, as scale.graph fits its pairs by it (the pair fit's decision 9)
+    assert scale.graph(w.maps, anchor, 9368) == pa.graph_capped(w.maps, anchor, 20, 4, 9368,
+                                                                st.pair_similarity_closed, "P")
     assert calls
+
+
+def test_the_graph_fits_each_pair_by_the_closed_form():
+    """Decision 9 of the pair fit spec: in its confirm on the Pi at 100,000 agents the closed form, fitted pair by pair,
+    kept its place (C / L 0.8231 by the medians of three runs) and the fit at once tied (B / C 0.8505, over its 0.85
+    bar), so scale.graph passes the closed form with `fitting="each"`; graph_capped's defaults stay L
+    (docs/superpowers/results/2026-12-03-maps-pair-fit-confirm). At the origin and on the maps moved by 1e6 (1 + 1j),
+    where least squares is off on every pair."""
+    w = world.nested(9369, 300, 1e-3)
+    far = [{s: p + 1e6 * (1 + 1j) for s, p in m.items()} for m in w.maps]
+    for maps in (w.maps, far):
+        anchor = fits.anchor(maps)
+        closed = pa.graph_capped(maps, anchor, 20, 4, 9369, st.pair_similarity_closed, "V")
+        assert scale.graph(maps, anchor, 9369) == closed
+        assert pa.graph_capped(maps, anchor, 20, 4, 9369, weighing="V") != closed  # control: L's Graph differs here
+    anchor = fits.anchor(w.maps)
+    at_once = pa.graph_capped(w.maps, anchor, 20, 4, 9369, st.pair_similarity_closed, "V", "at_once")
+    assert at_once != pa.graph_capped(w.maps, anchor, 20, 4, 9369, st.pair_similarity_closed, "V")  # control: B's
 
 
 def test_the_graph_refuses_a_bad_seed_as_graph_capped_does():

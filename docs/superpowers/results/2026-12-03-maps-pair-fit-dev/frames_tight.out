@@ -1,0 +1,6 @@
+C vs L, rtol 1e-10: z 3.15e-11, w 1.29e-11
+B vs L, rtol 1e-10: z 4.76e-12, w 3.48e-11
+C vs L, rtol 1e-13: z 3.61e-12, w 4.22e-12
+B vs L, rtol 1e-13: z 1.64e-12, w 1.56e-12
+L at 1e-10 vs itself at 1e-13: z 5.31e-11, w 6.17e-10
+C at 1e-10 vs itself at 1e-13: z 5.26e-11, w 6.23e-10
