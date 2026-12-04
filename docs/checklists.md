@@ -712,6 +712,13 @@ it, not only as its diff reads.
 - [ ] A test never counts or checks state after a fixed sleep (grep the diff's tests for `sleep(`): it waits for the
       condition under a generous deadline, so a loaded runner is slow, not red (Serenity, 2026-10-28: a sudo keeper
       test counted calls in a fixed 0.3 s and got 2 of 3 on macOS CI; her sweep of all 21 test sleeps found one more).
+- [ ] A test that checks something else never runs real I/O (a write, an fsync, a child process) inside a production
+      wall-clock deadline: it gives that instance a deadline it can't hit, and the deadline keeps its own tests, on a
+      work clock. Otherwise a loaded runner turns a correctness test red (Serenity and Rio Grande, 2026-12-04:
+      test_search_term_probes_and_ranking_share_a_snapshot wrote from a second connection inside the store's 50 ms
+      search deadline, and one red CI run held the pair fit's merge 31 minutes; in engram's tests, no other trace or
+      progress callback holds I/O, and the two real-socket tests under neighbors' 1 s deadline test that deadline; 26
+      asserted wall-clock upper bounds in 19 test files are a wider class, not judged here).
 - [ ] A test that writes a fixed calendar date never compares it with the real clock (a row's `created_at`, a CLI's
       `now`, a daemon's default clock, a policy's `validUntil`): it pins that clock too, or the test turns red on a day
       and holds every merge. A branch that adds such dates runs its tests with the clock moved ahead: engram's
