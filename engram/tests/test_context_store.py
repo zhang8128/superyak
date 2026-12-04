@@ -1,3 +1,4 @@
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -139,6 +140,9 @@ def test_search_recovers_old_distinctive_sources_under_bounded_query_work(tmp_pa
 
 def test_search_term_probes_and_ranking_share_a_snapshot(tmp_path):
     store = ContextStore(tmp_path / "context.db")
+    # This test checks the snapshot, not the deadline, and its own write runs inside the search: give this store a
+    # deadline it can't hit. The 50 ms default and the deadline's own tests (on a work clock) are unchanged.
+    store.SEARCH_TIMEOUT_SECONDS = 5
     other = ContextStore(tmp_path / "context.db")
     original = store.append("t", "user", "anchor unique", event_id="original")
     with store._write():
@@ -151,6 +155,8 @@ def test_search_term_probes_and_ranking_share_a_snapshot(tmp_path):
             probes.append(sql)
             if len(probes) == 2:
                 other.append("t", "user", "anchor unique", event_id="concurrent")
+                # A slow runner's fsync, held past the default 50 ms deadline: CI run 47243528110 timed out here.
+                time.sleep(0.06)
 
     store.conn.set_trace_callback(append_between_probes)
     try:
