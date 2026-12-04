@@ -30,11 +30,11 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   [results](docs/superpowers/results/2026-12-03-maps-weigh-confirm/README.md)), and the weighing stays in Python:
   timed directly, it is 0.2640 of the build by the median of three runs, under the 0.3 bar for a port (decision 7's
   stub measure read 0.2828, under too; [results](docs/superpowers/results/2026-12-03-maps-weigh-direct/README.md)).
-  The next cost is the pairs' similarities, 0.3519 of the build, one least-squares call per kept pair; fitting them
-  all at once, given the shared stations the build already finds, was 14.59 times faster than the loop on the Mac at
-  12,150 agents (one exploratory run,
-  [ceiling](docs/superpowers/results/2026-12-03-maps-pair-fit-ceiling/README.md)); the
-  [spec](docs/superpowers/specs/2026-12-03-maps-pair-fit.md) measures it.
+  The next cost was the pairs' similarities, 0.3519 of the build, one least-squares call per kept pair. On the Pi at
+  100,000, the closed form per pair builds the same graph in 0.8231 of the plain method's time (208.475 s of 253.282,
+  medians of three runs), so `scale.graph` passes it next (decision 9); fitting the kept pairs at once on top came to
+  0.8505 of the closed form's time, 0.0005 over its 0.85 bar: a tie, written down, and it stays out
+  ([results](docs/superpowers/results/2026-12-03-maps-pair-fit-confirm/README.md)).
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
   on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to

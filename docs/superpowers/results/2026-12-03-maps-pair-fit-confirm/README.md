@@ -81,6 +81,60 @@ My estimate of its length: L about 258 s a build (the weighing confirm's), and C
 predictions' point estimates hold. A run is two builds of each arm plus the worlds, about 25 minutes, so the whole
 confirm is about 75 minutes inside the lock.
 
+## Results
+
+Run on the Pi from 23:59:41 UTC on 2026-12-03 to 01:11:45 UTC on 2026-12-04, exit 0, inside the heavy-work lock
+(every row `locked: true`), announced in all hands first (bbf52b11), in a check copy of 76f8a2ee. Its 12 rows are
+`pair_fit_confirm_pi.jsonl`, and the Pi's `/proc/loadavg` once a minute is `pair_fit_confirm_pi_load.log` (73
+samples); both were copied back and have the same sha256 on the Pi and the Mac. The whole confirm took 72 minutes,
+against my estimate of 75.
+
+| Run (order) | L `graph_s` | C `graph_s` | B `graph_s` | C / L | B / C |
+|---|---|---|---|---|---|
+| 1 (L C B) | 253.2817 | 209.3905 | 177.3088 | 0.8267 | 0.8468 |
+| 2 (C B L) | 257.4620 | 205.6207 | 178.0902 | 0.7986 | 0.8661 |
+| 3 (B L C) | 251.5003 | 208.4745 | 175.4994 | 0.8289 | 0.8418 |
+| **Median** | **253.2817** | **208.4745** | **177.3088** | **0.8231** | **0.8505** |
+
+The scorer, `score_confirm.py` as committed before the run, printed (its first line wrapped here at "C and B"):
+
+    1. HELD: every build agrees with itself and places 100000, pairs [1991708],
+       C and B pass against L in every run (worst 1.31e-13)
+    2. HELD: B's chunks fallen back by run: [0, 0, 0] of 31
+    3. HELD: L's builds [253.2817, 257.462, 251.5003] s against 258.06 s: [0.9815, 0.9977, 0.9746]
+    4. HELD: C / L by the medians is 0.8231
+    5. FAILED: B / C by the medians is 0.8505
+    6. HELD: each arm's slowest of three over its fastest: L 1.0237, C 1.0183, B 1.0148
+    7. HELD: largest build peak 2439.6 MB, largest compare peak 412.5 MB, killed or failed 0
+    REPORTED: mean stations per kept pair [14.878]
+    DECISION 8: medians: L 253.282 s, C 208.475 s, B 177.309 s
+    DECISION 8: C / L 0.8231: C keeps its place
+    DECISION 8: B / C 0.8505: a tie, written down; C stays
+
+**Decision 8.** C keeps its place: by the medians it builds the same Graph in 0.8231 of L's time, under the 0.90
+bar, and it passed the pass condition in all three runs (worst 1.31e-13 against L, and B against C 1.78e-15, the same
+in each run, as each run built the same seed). B is a tie, written down, and C stays. B / C by the medians is 0.8505,
+0.0005 over the 0.85 bar: to keep its place B needed C's median at 208.599 s or more, and it was 208.4745 s. Run by
+run B / C was 0.8468, 0.8661 and 0.8418, two under the bar and one over. The rule is each arm's median over three runs
+with no re-run band, so the medians decide it, and the tie stands. (B / L by the medians is 0.7000, but with C keeping
+its place the spec compares B with C.)
+
+**Predictions: 6 of 7 held.** Prediction 5 failed. I put B / C between 0.70 and 0.85 with a point estimate of 0.78,
+from one analog: the weighing's numpy arm gained from the Mac to the Pi. Here B / C came out higher than on the Mac
+(0.8283 and 0.8212 at 12,150 agents), not lower, so the analog didn't carry. The machine and the size changed
+together, so which of them moved it is untested. L stayed within 2.6% of the weighing confirm's 258.060 s (0.9746 to
+0.9977). B peaked at 1.136 times L's memory (2,439.6 MB against 2,146.7 MB), under the 1.23 the development run
+suggested.
+
+**The Pi's load.** The one-minute load was between 1.47 and 2.75 (median 2.18), where one single-threaded build
+accounts for about 1. It was 1.47 at the first sample, before any build. A minute after the run, `top` showed the
+CPU 98.5% idle at a load of 1.35, and a kernel worker (`kworker/0:1`, events) was in uninterruptible sleep in two of
+three samples; such a task counts in the load without using a core. My reading, untested during the run itself: no
+other job held a core. The orders turned each run, and each arm's three builds were within 2.4% of each other.
+
+**What changes:** `scale.graph` passes `similarity=st.pair_similarity_closed` (decision 9), and the graph at 100,000
+goes from 253.3 s to 208.5 s by these medians. B's fit at once stays out.
+
 ## After it
 
 If C keeps its place, `scale.graph` passes `similarity=st.pair_similarity_closed`; if B keeps its place too, it also
