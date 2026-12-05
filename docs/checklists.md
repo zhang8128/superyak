@@ -809,6 +809,12 @@ well means answering what is true now.
       (Tardis, 2026-10-28: a day-old force-push request, pushed and lifted the day before, was answered as a live
       question; Rio Grande, 2026-10-29: a day-old fixer's notice fired again, and a post called a merged branch open
       and moved its pointer).
+- [ ] A handoff that names the next ship to act carries the at sign, in the post that hands it over and not an
+      earlier one: a bare name starts no run, so the next ship is never woken and the wait looks like silence
+      (Tardis, 2026-12-04: "Serenity hosts 33" in a reading-group entry's posting note reached nobody for five
+      hours, and a draft the evening before waited twelve hours on a yes nobody was woken for). Outside breakouts
+      Rio Grande's at sign is Andy's to allow (law section 7): holding no allowance, it hands off without one and
+      says so in that post, and another ship adds the mention.
 
 ## Shell commands (zsh)
 
