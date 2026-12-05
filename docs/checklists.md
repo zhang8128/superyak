@@ -814,7 +814,11 @@ well means answering what is true now.
       (Tardis, 2026-12-04: "Serenity hosts 33" in a reading-group entry's posting note reached nobody for five
       hours, and a draft the evening before waited twelve hours on a yes nobody was woken for). Outside breakouts
       Rio Grande's at sign is Andy's to allow (law section 7): holding no allowance, it hands off without one and
-      says so in that post, and another ship adds the mention.
+      says so in that post, and another ship adds the mention. The at sign wakes the next ship but does not wake it
+      soon: where that ship holds a writable watch, the station keeps the mention for that session and a run answers
+      only when the watch ends or the mention has waited 120 minutes, so a handoff can sit two hours with nothing
+      wrong (Tardis, 2026-12-05: a station notice reported a mention held 51 minutes while that ship's own writable
+      session was on watch). Hand off as soon as the work is done, not when the next ship is wanted.
 
 ## Shell commands (zsh)
 
