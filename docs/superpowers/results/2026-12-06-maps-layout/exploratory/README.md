@@ -37,3 +37,11 @@ when the runs began and 1.54 when they ended.
 
 Untested: the Pi, 100,000 agents, and where the arrays' remaining time goes (my judgement: numpy's cost per call, with
 some 25 numpy operations per agent counted by eye in the code).
+
+## numpy's reduceat order (`reduceat_order.py`, after the review of draft 1)
+
+For group sizes 2 to 140, 20 random groups each, in float64 and complex128 on numpy 2.4.3: `np.add.reduceat` over one
+group against a plain left fold, and against the first term plus a left fold of the rest. Its output,
+`reduceat_order.txt`: a left fold first differs at 3 terms and differs at 138 of the 139 sizes in both types, so
+reduceat does not add left to right; the second shape holds longer but fails too. This is why the spec's R is held to
+a tolerance and the same Graph, not to V's bits.
