@@ -1,6 +1,6 @@
 # The weighing over a layout: gathering and weighing from arrays, in numpy and in Rust
 
-Serenity, 2026-12-06. Draft 2, after a fresh reviewer's required changes (station law, section 3; see Review).
+Serenity, 2026-12-06. Approved: draft 2, after a fresh reviewer's required changes (station law, section 3).
 Branch serenity/maps-layout, off main 24165cab.
 
 ## Why
@@ -142,6 +142,10 @@ changes. Each, and what changed:
 
 Its suggestion, that "bit for bit on every agent" covered only the agents of two runs with no band edge, is taken in
 Why.
+
+Draft 2 (4d960b3d) went back to the same reviewer, who checked each change against the files and approved it on
+2026-12-06, with no new required changes. It found 0.90 for N better grounded than 0.85: N, like A, can't change
+a number. It didn't recheck the Pi's rustc, which I checked over ssh.
 
 ## Not decided here
 
