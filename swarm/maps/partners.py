@@ -22,6 +22,7 @@ from typing import Any, Iterator, Mapping, Sequence
 
 import numpy as np
 
+from swarm.maps import layout
 from swarm.maps import stages as st
 from swarm.maps.world import MAX_AGENTS, MAX_SEED
 from swarm.ports import PortError, show, whole
@@ -67,7 +68,7 @@ def _draw(maps: Sequence[Mapping], held_by: dict, m: int, seed: int) -> Iterator
         yield a, tuple(sorted(drawn))
 
 
-WEIGHINGS = ("P", "A", "V")  # spec 2026-12-03-maps-graph-weighing: graph_capped's arms for weighing a candidate
+WEIGHINGS = ("P", "A", "V", "N")  # specs 2026-12-03-maps-graph-weighing, 2026-12-06-maps-layout: weighing arms
 FITTINGS = ("each", "at_once")  # spec 2026-12-03-maps-pair-fit: graph_capped's arms for fitting the kept pairs
 CHUNK = 65_536  # kept pairs fitted at once together (decision 5): about 1M station entries at 14.87 a pair
 
@@ -93,8 +94,9 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
         raise PortError("fitting at_once fits by st.pair_similarity_closed's formula, so similarity must be "
                         "st.pair_similarity_closed")
     kept: set[tuple[int, int]] = set()
+    laid = layout.build(maps) if weighing == "N" else None  # once a call
     for a, drawn in candidates(maps, m, seed):
-        weighed = sorted((-w, b) for w, b in _weighed(maps, a, drawn, weighing))
+        weighed = sorted((-w, b) for w, b in _weighed(maps, a, drawn, weighing, laid))
         kept.update((min(a, b), max(a, b)) for _, b in weighed[:k])
     near = defaultdict(list)
     for a, b in kept:
@@ -115,14 +117,21 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
     return st.Graph(tuple(maps[a] for a in agents), agents, index[anchor], tuple(pairs), tree, tuple(shared))
 
 
-def _weighed(maps: Sequence[Mapping], a: int, drawn: Sequence[int], weighing: str) -> list[tuple[float, int]]:
+def _weighed(maps: Sequence[Mapping], a: int, drawn: Sequence[int], weighing: str,
+             laid: layout.Layout | None = None) -> list[tuple[float, int]]:
     """(w, b) for each candidate b in `drawn` sharing 2 or more stations with agent a, in drawn's order, weighed by
     the arm `weighing` names (spec 2026-12-03-maps-graph-weighing): "P" by st._weigh, as graph_capped always has; "A"
     by its arithmetic alone (st._weigh_checked), the same w bit for bit; "V" by _weighed_at_once. graph_capped has
     run st._checked_maps, which A and V rely on. A pair either arm can't weigh is refused by name as P refuses it.
     In the spec's confirm at 100,000 on the Pi (medians of three runs) A took 0.8756 of P's time and V 0.4846 of
     A's. graph_capped's default stays P, so registered runs that replace st._weigh still reach it (decision 9,
-    amended); A's place is V's fallback, and scale.graph passes V."""
+    amended); A's place is V's fallback, and scale.graph passes V. "N" weighs from `laid`, the maps' layout
+    (built here if not given), as V would (spec 2026-12-06-maps-layout), with A as its fallback too."""
+    if weighing == "N":
+        at_once = layout.weigh(laid if laid is not None else layout.build(maps), a, drawn)
+        if at_once is not None:
+            return at_once
+        weighing = "A"  # as V: an agent N hands back is weighed again one by one
     weighed = []
     for b in drawn:
         stations = _shared(maps, a, b)
