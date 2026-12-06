@@ -156,12 +156,14 @@ def not_contiguous(x):
     (lambda L: {"ptr": L.ptr.astype(np.int32)}, "ptr"),
     (lambda L: {"ptr": not_contiguous(L.ptr)}, "ptr"),
     (lambda L: {"ptr": L.ptr + 1}, "ptr"),
+    (lambda L: {"ptr": np.concatenate(([1], L.ptr[1:]))}, "ptr"),  # starts at 1, ends right, never decreases
     (lambda L: {"ptr": swapped(L.ptr, 1, 2)}, "ptr"),  # decreasing between agents 1 and 2
     (lambda L: {"ptr": np.concatenate((L.ptr[:-1], [L.ptr[-1] - 1]))}, "ptr"),
     (lambda L: {"ptr": L.ptr[:-1]}, "ptr"),
     (lambda L: {"code": L.code.astype(np.int32)}, "code"),
     (lambda L: {"code": np.where(L.code == 0, len(L.stations), L.code)}, "code"),
     (lambda L: {"code": np.where(L.code == 0, -1, L.code)}, "code"),
+    (lambda L: {"code": np.where(L.code == L.code.max(), len(L.stations), L.code)}, "code"),  # rows still rise
     (lambda L: {"code": swapped(L.code, 0, 1)}, "code"),  # agent 0's stations out of order
     (lambda L: {"code": not_contiguous(L.code)}, "code"),
     (lambda L: {"pos": L.pos.astype(np.complex64)}, "pos"),

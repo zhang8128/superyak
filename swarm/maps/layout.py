@@ -84,8 +84,6 @@ def weigh(lay: Layout, a: Any, drawn: Any) -> list[tuple[float, int]] | None:
     if isinstance(a, bool) or not isinstance(a, (int, np.integer)) or not 0 <= a < agents:
         raise PortError(f"the agent must be an index from 0 to {agents - 1}, not {show(a)}")
     d = _agents("drawn", list(drawn), agents)
-    if d.size == 0:
-        return []
     mine_lo, mine_hi = ptr[a], ptr[a + 1]
     slot[code[mine_lo:mine_hi]] = np.arange(mine_lo, mine_hi)
     try:
