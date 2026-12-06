@@ -244,3 +244,28 @@ def test_weighed_with_n_and_no_layout_lays_one_out_and_answers_as_v():
     seed, maps = 9842, world.nested(9842, 150, 1e-3).maps
     for a, drawn in list(pa.candidates(maps, M, seed))[:20]:
         assert bits(pa._weighed(maps, a, drawn, "N")) == bits(by_v(maps, a, drawn))
+
+
+def test_an_agent_with_no_stations_lays_out_as_an_empty_row_and_weighs_nothing():
+    maps = small() + [{}]
+    lay = lo.checked(lo.build(maps))
+    assert lay.ptr[-1] == lay.ptr[-2]
+    assert lo.weigh(lay, 5, [0, 1, 2, 3, 4]) == [] == by_v(maps, 5, [0, 1, 2, 3, 4])
+    assert bits(lo.weigh(lay, 0, [5, 3, 4])) == bits(by_v(maps, 0, [5, 3, 4]))
+
+
+def test_a_layout_with_no_stations_passes_its_check():
+    lay = lo.checked(lo.build([{}, {}]))
+    assert len(lay.code) == 0 and lay.stations == ()
+
+
+def test_n_refuses_an_agent_that_is_not_a_whole_number():
+    with pytest.raises(PortError, match="agent"):
+        lo.weigh(lo.build(small()), 1.5, [])
+
+
+def test_n_takes_a_draw_of_unsigned_or_numpy_integers():
+    maps = small()
+    lay = lo.build(maps)
+    for drawn in (np.array([3, 4], dtype=np.uint64), np.array([3, 4], dtype=np.int32), (np.int64(4), 3)):
+        assert bits(lo.weigh(lay, np.int64(0), drawn)) == bits(by_v(maps, 0, [int(b) for b in drawn]))
