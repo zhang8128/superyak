@@ -1,0 +1,1 @@
+{"seed": 9834, "agents": 12150, "split_s": {"index": 0.0522, "positions": 1.5212, "math": 0.3087, "out": 0.041}, "split_whole_s": 1.9364, "share_of_weigh": {"index": 0.027, "positions": 0.7856, "math": 0.1594, "out": 0.0212}, "weighed_pairs": 872004, "station_entries": 9217540, "agents_drawn": 12150, "handed_back": 0, "mismatches": 0}

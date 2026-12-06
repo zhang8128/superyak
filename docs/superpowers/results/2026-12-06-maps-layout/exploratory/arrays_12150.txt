@@ -1,0 +1,1 @@
+{"seed": 9834, "agents": 12150, "stations": 400, "entries": 229809, "v_gather_weigh_s": 3.3853, "layout_s": 0.0328, "arrays_gather_weigh_s": 0.9636, "arrays_over_v": 0.2943, "mismatches": 0, "handed_back": 0}
