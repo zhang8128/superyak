@@ -181,3 +181,66 @@ def test_a_built_layout_passes_its_own_check(a_world):
     _, maps = a_world
     lay = lo.build(maps)
     assert lo.checked(lay) is lay
+
+
+@pytest.mark.parametrize("change, name", [
+    (lambda L: {"ptr": L.ptr.reshape(-1, 1)}, "ptr"),  # two-dimensional
+    (lambda L: {"ptr": np.zeros(0, dtype=np.int64)}, "ptr"),  # empty: no agents, and no start at 0
+    (lambda L: {"code": np.concatenate(([L.code[0], L.code[0]], L.code[2:]))}, "code"),  # a station twice in a row
+])
+def test_a_layout_broken_in_shape_is_refused_by_name(change, name):
+    lay = lo.build(small())
+    with pytest.raises(PortError, match=name):
+        lo.checked(broken(lay, **change(lay)))
+
+
+def test_n_refuses_a_draw_that_is_not_a_flat_list_of_agents():
+    with pytest.raises(PortError, match="drawn"):
+        lo.weigh(lo.build(small()), 0, [[1, 2]])
+
+
+def tripped(maps, a, drawn):
+    """Which bounds of V's band each side of each weighed pair fails, by V's own formula for one pair: the control
+    that a case reaches only the bound it is here for."""
+    out = set()
+    for b in drawn:
+        stations = pa._shared(maps, a, b)
+        if len(stations) < 2:
+            continue
+        for held in (maps[a], maps[b]):
+            p = np.array([complex(held[s]) for s in stations])
+            starts, sizes = np.array([0]), np.array([len(p)])
+            with np.errstate(all="ignore"):
+                spread = np.add.reduceat(np.abs(p - np.repeat(np.add.reduceat(p, starts) / sizes, sizes)) ** 2,
+                                         starts)[0]
+                total = np.add.reduceat(np.abs(p) ** 2, starts)[0]
+            out |= {name for name, ok in [("LOW", spread >= pa.SPREAD_LOW), ("HIGH", spread <= pa.SPREAD_HIGH),
+                                          ("SHARE", spread > pa.SPREAD_SHARE * total)] if not ok}
+    return out
+
+
+# Every position the same number, on three shared stations: their mean doesn't come out exact (a group of 2 or 4
+# does), so the spread is a rounding's worth, over the band's floor but under SPREAD_SHARE of the sum of |p|^2.
+ROUNDING = [{s: 0.1 + 0.7j for s in range(3)} for _ in range(2)]
+
+
+@pytest.mark.parametrize("maps, drawn, bound", [(ROUNDING, [1], "SHARE"), (small(scale=1e151), [1, 2, 3, 4], "HIGH")],
+                         ids=["rounding", "1e151"])
+def test_n_hands_back_where_only_one_bound_of_the_band_refuses(maps, drawn, bound):
+    assert tripped(maps, 0, drawn) == {bound}  # control: only that bound refuses
+    assert by_v(maps, 0, drawn) is None
+    assert lo.weigh(lo.build(maps), 0, drawn) is None
+
+
+def test_graph_capped_lays_the_maps_out_once_a_call(monkeypatch):
+    maps = world.nested(9842, 150, 1e-3).maps
+    real, calls = lo.build, []
+    monkeypatch.setattr(lo, "build", lambda m: calls.append(1) or real(m))
+    pa.graph_capped(maps, fits.anchor(maps), K, M, 9842, weighing="N")
+    assert calls == [1]
+
+
+def test_weighed_with_n_and_no_layout_lays_one_out_and_answers_as_v():
+    seed, maps = 9842, world.nested(9842, 150, 1e-3).maps
+    for a, drawn in list(pa.candidates(maps, M, seed))[:20]:
+        assert bits(pa._weighed(maps, a, drawn, "N")) == bits(by_v(maps, a, drawn))
