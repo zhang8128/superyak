@@ -196,18 +196,24 @@ def test_a_refusal_is_the_closed_form_s_for_the_first_pair_in_order(monkeypatch)
         assert seen[-1] == (maps[2], maps[3]) and len(seen) == 2
 
 
+@pytest.mark.parametrize("how", ["reversed", "a code repeated"])
 @pytest.mark.parametrize("side", ["near", "far"])
-def test_a_layout_whose_rows_do_not_increase_is_refused_by_name(side):
+def test_a_layout_whose_rows_do_not_increase_is_refused_by_name(side, how):
     """A row out of order gives a wrong answer without an error: on the far side the search misses stations, and on
-    the near side the shared stations and the sums come out of order. D checks both sides' keys before it searches
-    (the spec names the far side's; the near side's is the same check on an array D holds)."""
+    the near side the shared stations and the sums come out of order; a code repeated counts a station twice. D
+    checks that both sides' keys strictly increase before it searches (the spec names the far side's; the near side's
+    is the same check on an array D holds). The repeated code is for mutants m15 and m16, which "reversed" left alive
+    (docs/superpowers/results/2026-12-07-maps-assemble/mutants)."""
     maps, order = chain(honest(9844, 4))
     lay = layout.build(maps)
     a, b = order[2]
     x = a if side == "near" else b
     lo, hi = int(lay.ptr[x]), int(lay.ptr[x + 1])
-    lay.code[lo:hi] = lay.code[lo:hi][::-1].copy()
-    lay.pos[lo:hi] = lay.pos[lo:hi][::-1].copy()
+    if how == "reversed":
+        lay.code[lo:hi] = lay.code[lo:hi][::-1].copy()
+        lay.pos[lo:hi] = lay.pos[lo:hi][::-1].copy()
+    else:
+        lay.code[lo + 1] = lay.code[lo]
     with pytest.raises(PortError, match=ROWS):
         layout.fitted(lay, maps, order, 3)
 
