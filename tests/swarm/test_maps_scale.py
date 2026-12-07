@@ -98,13 +98,14 @@ def test_the_graph_weighs_with_arm_n_and_builds_v_s_graph(monkeypatch):
     """Decision 7 of the layout spec (2026-12-06-maps-layout): on the Pi at 100,000 agents N kept its place (N / V
     0.6701 by the medians of three runs) and R tied (R / N 0.9573, over its 0.85 bar), so scale.graph passes N; the
     Graph is V's bit for bit, and graph_capped's default stays P (docs/superpowers/results/2026-12-06-maps-layout).
-    N's answers equal V's, so the Graph can't tell them apart: which weighing runs is what's checked."""
+    N's answers equal V's, so the Graph can't tell them apart: which weighing runs is what's checked. V's Graph here
+    is fitted at once, as scale.graph's is fitted by D (the assembly's decision 6, below)."""
     w = world.nested(9368, 300, 1e-3)
     anchor = fits.anchor(w.maps)
     real_n, real_v, n_calls, v_calls = layout.weigh, pa._weighed_at_once, [], []
     monkeypatch.setattr(layout, "weigh", lambda lay, a, drawn: n_calls.append(a) or real_n(lay, a, drawn))
     monkeypatch.setattr(pa, "_weighed_at_once", lambda *args: v_calls.append(args[1]) or real_v(*args))
-    v_graph = pa.graph_capped(w.maps, anchor, 20, 4, 9368, st.pair_similarity_closed, "V")
+    v_graph = pa.graph_capped(w.maps, anchor, 20, 4, 9368, st.pair_similarity_closed, "V", "at_once")
     assert v_calls and n_calls == []  # control: V's own build calls V, not N
     v_calls.clear()
     assert scale.graph(w.maps, anchor, 9368) == v_graph
@@ -114,22 +115,38 @@ def test_the_graph_weighs_with_arm_n_and_builds_v_s_graph(monkeypatch):
     assert n_calls == [] and v_calls == []  # the default stays P: registered runs never run N or V
 
 
-def test_the_graph_fits_each_pair_by_the_closed_form():
-    """Decision 9 of the pair fit spec: in its confirm on the Pi at 100,000 agents the closed form, fitted pair by pair,
-    kept its place (C / L 0.8231 by the medians of three runs) and the fit at once tied (B / C 0.8505, over its 0.85
-    bar), so scale.graph passes the closed form with `fitting="each"`; graph_capped's defaults stay L
-    (docs/superpowers/results/2026-12-03-maps-pair-fit-confirm). At the origin and on the maps moved by 1e6 (1 + 1j),
-    where least squares is off on every pair."""
+def test_the_graph_fits_the_kept_pairs_by_arm_d():
+    """Decision 6 of the assembly spec (2026-12-07-maps-assemble): on the Pi at 100,000 agents D, the fit at once over
+    the layout, kept its place (D / C 0.7170 by the medians of three runs), so scale.graph passes fitting "layout";
+    its Graph is B's, the fit at once's, bit for bit (docs/superpowers/results/2026-12-07-maps-assemble). It replaced
+    the pair fit spec's decision 9, the closed form pair by pair (C), which still fits the tree; graph_capped's
+    defaults stay L. At the origin and on the maps moved by 1e6 (1 + 1j), where least squares is off on every pair."""
     w = world.nested(9369, 300, 1e-3)
     far = [{s: p + 1e6 * (1 + 1j) for s, p in m.items()} for m in w.maps]
     for maps in (w.maps, far):
         anchor = fits.anchor(maps)
-        closed = pa.graph_capped(maps, anchor, 20, 4, 9369, st.pair_similarity_closed, "V")
-        assert scale.graph(maps, anchor, 9369) == closed
-        assert pa.graph_capped(maps, anchor, 20, 4, 9369, weighing="V") != closed  # control: L's Graph differs here
+        at_once = pa.graph_capped(maps, anchor, 20, 4, 9369, st.pair_similarity_closed, "V", "at_once")
+        assert scale.graph(maps, anchor, 9369) == at_once
+        assert pa.graph_capped(maps, anchor, 20, 4, 9369, weighing="V") != at_once  # control: L's Graph differs here
     anchor = fits.anchor(w.maps)
-    at_once = pa.graph_capped(w.maps, anchor, 20, 4, 9369, st.pair_similarity_closed, "V", "at_once")
-    assert at_once != pa.graph_capped(w.maps, anchor, 20, 4, 9369, st.pair_similarity_closed, "V")  # control: B's
+    closed = pa.graph_capped(w.maps, anchor, 20, 4, 9369, st.pair_similarity_closed, "V")
+    assert closed != scale.graph(w.maps, anchor, 9369)  # control: C's Graph, pair by pair, differs at the origin
+
+
+def test_the_graph_fits_by_layout_fitted_not_by_b_s_gather(monkeypatch):
+    """D's Graph is B's bit for bit, so no Graph tells them apart: which fitting runs is what's checked. One call of
+    layout.fitted, from N's layout; B's gather never runs."""
+    w = world.nested(9368, 300, 1e-3)
+    anchor = fits.anchor(w.maps)
+    real, calls = layout.fitted, []
+    monkeypatch.setattr(layout, "fitted", lambda *args: calls.append(len(args[2])) or real(*args))
+
+    def broken(*_):
+        raise AssertionError("B's gather ran")
+
+    monkeypatch.setattr(pa, "_chunk_at_once", broken)
+    g = scale.graph(w.maps, anchor, 9368)
+    assert calls == [len(g.pairs)] and len(g.pairs) > 1000
 
 
 def test_the_graph_refuses_a_bad_seed_as_graph_capped_does():

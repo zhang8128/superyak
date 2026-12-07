@@ -133,7 +133,7 @@ def _weighed(maps: Sequence[Mapping], a: int, drawn: Sequence[int], weighing: st
     run st._checked_maps, which A and V rely on. A pair either arm can't weigh is refused by name as P refuses it.
     In the spec's confirm at 100,000 on the Pi (medians of three runs) A took 0.8756 of P's time and V 0.4846 of
     A's. graph_capped's default stays P, so registered runs that replace st._weigh still reach it (decision 9,
-    amended); A's place is V's fallback, and scale.graph passes V. "N" weighs from `laid`, the maps' layout
+    amended); A's place is V's fallback. "N" weighs from `laid`, the maps' layout
     (built here if not given), as V would, and "R" from `laid` checked, in Rust (spec 2026-12-06-maps-layout), each
     with A as its fallback too."""
     if weighing in ("N", "R"):

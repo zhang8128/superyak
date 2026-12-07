@@ -23,9 +23,13 @@ Each part keeps its place by a measured gain over the plain method:
 - Each kept pair's similarity is the closed form, pair by pair, arm C of the pair fit spec (2026-12-03-maps-pair-fit).
   In its confirm on the Pi at 100,000 agents, by the medians of three runs, C's build took 208.475 s, 0.8231 of the
   least squares' 253.282, and met decision 6 against the least squares' Graph in every run (worst 1.31e-13). Fitting
-  the pairs at once, arm B, took 0.8505 of C's time, over its 0.85 bar: a tie, written down, so the fit stays pair by
-  pair
-  (docs/superpowers/results/2026-12-03-maps-pair-fit-confirm).
+  the pairs at once, arm B, took 0.8505 of C's time, over its 0.85 bar: a tie, written down, so the fit stayed pair by
+  pair (docs/superpowers/results/2026-12-03-maps-pair-fit-confirm).
+- With N in place, the kept pairs are fitted at once from the layout, arm D of the assembly spec
+  (2026-12-07-maps-assemble): it finds their shared stations in the layout's arrays and fits them by B's arithmetic,
+  so its Graph is B's bit for bit. On the Pi at 100,000 agents, by the medians of three runs, D's build took 101.6505 s,
+  0.7170 of C's 141.7644, with B's known Graph in every build (docs/superpowers/results/2026-12-07-maps-assemble).
+  The spanning tree is still fitted by the closed form, pair by pair.
 
 The registered fits (fits.py) keep the direct solve, and graph_capped's defaults stay weighing P, least squares and
 each pair alone, so their rows still reproduce.
@@ -46,8 +50,11 @@ K, M = 20, 4
 
 def graph(maps: Any, anchor: Any, seed: Any) -> st.Graph:
     """graph_capped's Graph at k = K and m = M, drawn with the seed, weighed by arm N (V's answers, over the maps'
-    layout) and each pair fitted by the closed form; it refuses what graph_capped refuses."""
-    return pa.graph_capped(maps, anchor, K, M, seed, similarity=st.pair_similarity_closed, weighing="N")
+    layout) and the kept pairs fitted by arm D (layout.fitted: the fit at once's arithmetic over the same layout, B's
+    Graph bit for bit), the tree by the closed form; it refuses what graph_capped refuses. N kept its place in the
+    layout spec's confirm (2026-12-06-maps-layout) and D in the assembly's (2026-12-07-maps-assemble)."""
+    return pa.graph_capped(maps, anchor, K, M, seed, similarity=st.pair_similarity_closed, weighing="N",
+                           fitting="layout")
 
 
 def frames(g: Any, cg: Any = None) -> tuple[np.ndarray, np.ndarray]:
