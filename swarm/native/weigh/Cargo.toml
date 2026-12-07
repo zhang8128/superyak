@@ -1,0 +1,15 @@
+[package]
+name = "weigh"
+version = "0.1.0"
+edition = "2021"
+description = "Arm R of the maps layout spec: one agent's candidates weighed over the layout, called by ctypes."
+
+[lib]
+name = "weigh"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+# Deliberately no [dependencies]: std only, so it builds with `cargo build --offline` (spec decision 2).
+
+[profile.release]
+opt-level = 3

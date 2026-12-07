@@ -67,6 +67,11 @@ def checked(lay: Layout) -> Layout:
     return lay
 
 
+def _agent(a: Any, agents: int) -> None:
+    if isinstance(a, bool) or not isinstance(a, (int, np.integer)) or not 0 <= a < agents:
+        raise PortError(f"the agent must be an index from 0 to {agents - 1}, not {show(a)}")
+
+
 def _agents(name: str, x: Any, agents: int) -> np.ndarray:
     d = np.asarray(x)
     if d.ndim != 1 or (d.size and d.dtype.kind not in "iu") or (d.size and (d.min() < 0 or d.max() >= agents)):
@@ -81,8 +86,7 @@ def weigh(lay: Layout, a: Any, drawn: Any) -> list[tuple[float, int]] | None:
     V's order (drawn's, then each pair's stations sorted). Then V's arithmetic, line for line."""
     ptr, code, pos, slot = lay.ptr, lay.code, lay.pos, lay.slot
     agents = len(ptr) - 1
-    if isinstance(a, bool) or not isinstance(a, (int, np.integer)) or not 0 <= a < agents:
-        raise PortError(f"the agent must be an index from 0 to {agents - 1}, not {show(a)}")
+    _agent(a, agents)
     d = _agents("drawn", list(drawn), agents)
     mine_lo, mine_hi = ptr[a], ptr[a + 1]
     slot[code[mine_lo:mine_hi]] = np.arange(mine_lo, mine_hi)

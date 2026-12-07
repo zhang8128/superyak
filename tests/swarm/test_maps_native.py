@@ -117,13 +117,28 @@ def test_the_repository_names_the_library_s_path():
     assert native.library() is native.library()  # loaded once
 
 
+def test_a_library_speaking_another_abi_is_refused(monkeypatch):
+    monkeypatch.setattr(native, "ABI", native.ABI + 1)
+    with pytest.raises(PortError, match="ABI"):
+        native._load(native.LIBRARY)
+
+
+def test_a_scratch_row_that_isn_t_one_entry_a_station_is_refused_by_name():
+    lay = lo.build(small())
+    lay.slot = np.full(len(lay.stations) - 1, -1, dtype=np.int64)
+    with pytest.raises(PortError, match="slot"):
+        native.weigh(lay, 0, [1, 2])
+
+
 # The Rust function checks every bound again (decision 4): called directly with a bad argument, it returns a
-# negative code and reads and writes nothing out of range; the scratch row is clean after.
+# negative code and reads and writes nothing out of range; the scratch row is clean after. Its outputs are Python's:
+# w and b, their count and a hand-back flag (decision 2).
 def raw(lay, a, drawn, out_len=None, **bad):
     lib = native.library()
     d = np.asarray(drawn, dtype=np.int64)
     n = len(d) if out_len is None else out_len
-    w, b, count = np.zeros(max(n, 1)), np.zeros(max(n, 1), dtype=np.int64), ctypes.c_int64(-7)
+    w, b = np.zeros(max(n, 1)), np.zeros(max(n, 1), dtype=np.int64)
+    count, handed_back = ctypes.c_int64(-7), ctypes.c_int32(-7)
     args = dict(ptr=lay.ptr, agents=len(lay.ptr) - 1, code=lay.code, pos=lay.pos, entries=len(lay.code),
                 stations=len(lay.stations), slot=lay.slot, a=a, drawn=d, n_drawn=len(d), out_len=n)
     args.update(bad)
@@ -132,14 +147,20 @@ def raw(lay, a, drawn, out_len=None, **bad):
                            p(args["pos"], ctypes.c_double), args["entries"], args["stations"],
                            p(args["slot"], ctypes.c_int64), args["a"], p(args["drawn"], ctypes.c_int64),
                            args["n_drawn"], pa.SPREAD_LOW, pa.SPREAD_HIGH, pa.SPREAD_SHARE, p(w, ctypes.c_double),
-                           p(b, ctypes.c_int64), args["out_len"], ctypes.byref(count))
-    return code, count.value
+                           p(b, ctypes.c_int64), args["out_len"], ctypes.byref(count), ctypes.byref(handed_back))
+    return code, count.value, handed_back.value
 
 
 def test_the_rust_function_weighs_a_good_call():
     lay = lo.build(small())
-    code, count = raw(lay, 0, [1, 2, 3, 4])
-    assert (code, count) == (0, 2) and (lay.slot == -1).all()
+    assert raw(lay, 0, [1, 2, 3, 4]) == (0, 2, 0)
+    assert (lay.slot == -1).all()
+
+
+def test_the_rust_function_hands_back_with_its_flag_and_no_answers():
+    lay = lo.build(small(scale=1e-160))
+    assert raw(lay, 0, [1, 2, 3, 4]) == (0, 0, 1)
+    assert (lay.slot == -1).all()
 
 
 @pytest.mark.parametrize("a, drawn, bad", [
@@ -150,7 +171,7 @@ def test_the_rust_function_weighs_a_good_call():
         "drawn-negative", "stations-too-few", "entries-too-few"])
 def test_the_rust_function_refuses_a_bad_call_with_a_negative_code(a, drawn, bad):
     lay = lo.build(small())
-    code, _ = raw(lay, a, drawn, **bad)
+    code, _, _ = raw(lay, a, drawn, **bad)
     assert code < 0
     assert (lay.slot == -1).all()
 
@@ -163,6 +184,6 @@ def test_the_rust_function_refuses_a_bad_call_with_a_negative_code(a, drawn, bad
 def test_the_rust_function_refuses_a_broken_layout_it_reads(change):
     lay = lo.build(small())
     bad = lo.Layout(lay.stations, **{"ptr": lay.ptr, "code": lay.code, "pos": lay.pos, **change(lay)})
-    code, _ = raw(bad, 0, [1, 2, 3, 4])
+    code, _, _ = raw(bad, 0, [1, 2, 3, 4])
     assert code < 0
     assert (bad.slot == -1).all()

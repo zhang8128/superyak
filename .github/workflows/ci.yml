@@ -96,6 +96,8 @@ jobs:
       - run: make setup-engram
       - run: make check-engram
       - run: make check-research-tasks
+      # arm R's crate (spec 2026-12-06-maps-layout, decision 9): the toolchain named, then built before the suite
+      - run: cargo --version && make build-weigh
       - run: make check-swarm
 
   lighthouse:
