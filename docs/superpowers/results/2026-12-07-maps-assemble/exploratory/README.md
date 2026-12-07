@@ -12,6 +12,10 @@ during the `steps_n` runs at 12,150 and 36,450.
   from the layout at once, 65,536 pairs a chunk, with no margins; best of three each. Rows: `ceiling_450.json` (seed
   9741), `ceiling_12150.json` and `ceiling_36450.json` (seed 9834). A first version with no chunks was killed by the
   watchdog at 3,000 MB at 36,450 agents and isn't kept.
+- `names_timing.py <seed> <agents>`: on the same kept pairs, the shared stations' tuples made from `np.asarray` of
+  the names and from an object array, timed apart (best of three), both checked against `scale.graph`'s `shared`;
+  and whether each way gives back the very name objects, on four small sets of names. Row: `names_12150.json`
+  (seed 9834), added for draft 2 of the spec after the reviewer's required change 1.
 - `watchdog.txt`: each run's peak as the watchdog printed it.
 
 Run from the repository root: `PYTHONPATH=. python -m swarm.watchdog --limit-mb 3000 --timeout 900 -- python -W error

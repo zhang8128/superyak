@@ -4,3 +4,4 @@ steps_n_36450: swarm.watchdog: resident memory: the command's exact peak 1436 MB
 ceiling_450: swarm.watchdog: resident memory: the command's exact peak 84 MB; its group's polled peak 80 MB; 0.4 s
 ceiling_12150: swarm.watchdog: resident memory: the command's exact peak 799 MB; its group's polled peak 786 MB; 11.3 s
 ceiling_36450: swarm.watchdog: resident memory: the command's exact peak 1718 MB; its group's polled peak 1685 MB; 35.9 s
+names_12150: swarm.watchdog: resident memory: the command's exact peak 622 MB; its group's polled peak 598 MB; 5.2 s
