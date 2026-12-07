@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from swarm.maps import fits
+from swarm.maps import layout
 from swarm.maps import partners as pa
 from swarm.maps import scale
 from swarm.maps import solve
@@ -93,19 +94,24 @@ def test_frames_refuses_what_is_not_a_graph():
         scale.frames({"agents": (0,)})
 
 
-def test_the_graph_weighs_with_arm_v_and_builds_p_s_graph(monkeypatch):
-    """Decision 9 of the weighing spec: V kept its place, and scale.graph alone passes it; graph_capped's default
-    doesn't use it, so the registered runs never run V."""
+def test_the_graph_weighs_with_arm_n_and_builds_v_s_graph(monkeypatch):
+    """Decision 7 of the layout spec (2026-12-06-maps-layout): on the Pi at 100,000 agents N kept its place (N / V
+    0.6701 by the medians of three runs) and R tied (R / N 0.9573, over its 0.85 bar), so scale.graph passes N; the
+    Graph is V's bit for bit, and graph_capped's default stays P (docs/superpowers/results/2026-12-06-maps-layout).
+    N's answers equal V's, so the Graph can't tell them apart: which weighing runs is what's checked."""
     w = world.nested(9368, 300, 1e-3)
     anchor = fits.anchor(w.maps)
-    plain = pa.graph_capped(w.maps, anchor, 20, 4, 9368, weighing="P")
-    real, calls = pa._weighed_at_once, []
-    monkeypatch.setattr(pa, "_weighed_at_once", lambda *args: calls.append(args[1]) or real(*args))
-    assert pa.graph_capped(w.maps, anchor, 20, 4, 9368) == plain and calls == []
-    # P's Graph with the closed form, as scale.graph fits its pairs by it (the pair fit's decision 9)
-    assert scale.graph(w.maps, anchor, 9368) == pa.graph_capped(w.maps, anchor, 20, 4, 9368,
-                                                                st.pair_similarity_closed, "P")
-    assert calls
+    real_n, real_v, n_calls, v_calls = layout.weigh, pa._weighed_at_once, [], []
+    monkeypatch.setattr(layout, "weigh", lambda lay, a, drawn: n_calls.append(a) or real_n(lay, a, drawn))
+    monkeypatch.setattr(pa, "_weighed_at_once", lambda *args: v_calls.append(args[1]) or real_v(*args))
+    v_graph = pa.graph_capped(w.maps, anchor, 20, 4, 9368, st.pair_similarity_closed, "V")
+    assert v_calls and n_calls == []  # control: V's own build calls V, not N
+    v_calls.clear()
+    assert scale.graph(w.maps, anchor, 9368) == v_graph
+    assert n_calls and v_calls == []
+    n_calls.clear()
+    assert pa.graph_capped(w.maps, anchor, 20, 4, 9368) == pa.graph_capped(w.maps, anchor, 20, 4, 9368, weighing="P")
+    assert n_calls == [] and v_calls == []  # the default stays P: registered runs never run N or V
 
 
 def test_the_graph_fits_each_pair_by_the_closed_form():

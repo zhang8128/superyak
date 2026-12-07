@@ -15,7 +15,11 @@ Each part keeps its place by a measured gain over the plain method:
 - The graph weighs each agent's candidates at once, arm V of the weighing spec (2026-12-03-maps-graph-weighing). In
   its confirm on the Pi at 100,000 agents, by the median of three runs, V's build took 258.060 s, 0.4846 of A's
   532.486 and 0.4244 of P's 608.125, with P's Graph in every row
-  (docs/superpowers/results/2026-12-03-maps-weigh-confirm).
+  (docs/superpowers/results/2026-12-03-maps-weigh-confirm). It does so over the maps' layout, arm N of the layout
+  spec (2026-12-06-maps-layout), V's answers bit for bit: on the Pi at 100,000 agents, by the medians of three runs,
+  N's build took 141.9455 s, 0.6701 of V's 211.8122, with the known Graph in every build. R, the same calls in Rust,
+  took 0.9573 of N's time, over its 0.85 bar: a tie, written down, so the weighing stays in numpy
+  (docs/superpowers/results/2026-12-06-maps-layout).
 - Each kept pair's similarity is the closed form, pair by pair, arm C of the pair fit spec (2026-12-03-maps-pair-fit).
   In its confirm on the Pi at 100,000 agents, by the medians of three runs, C's build took 208.475 s, 0.8231 of the
   least squares' 253.282, and met decision 6 against the least squares' Graph in every run (worst 1.31e-13). Fitting
@@ -41,9 +45,9 @@ K, M = 20, 4
 
 
 def graph(maps: Any, anchor: Any, seed: Any) -> st.Graph:
-    """graph_capped's Graph at k = K and m = M, drawn with the seed, weighed by arm V and each pair fitted by the closed
-    form; it refuses what graph_capped refuses."""
-    return pa.graph_capped(maps, anchor, K, M, seed, similarity=st.pair_similarity_closed, weighing="V")
+    """graph_capped's Graph at k = K and m = M, drawn with the seed, weighed by arm N (V's answers, over the maps'
+    layout) and each pair fitted by the closed form; it refuses what graph_capped refuses."""
+    return pa.graph_capped(maps, anchor, K, M, seed, similarity=st.pair_similarity_closed, weighing="N")
 
 
 def frames(g: Any, cg: Any = None) -> tuple[np.ndarray, np.ndarray]:
