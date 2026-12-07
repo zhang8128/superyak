@@ -74,3 +74,53 @@ estimate: the Pi's processor and numpy may gain less or more than the Mac's).
 4. R / N, by the medians, is from 0.93 to 1.07: R doesn't keep its place, a tie written down.
 5. `scale.graph` passes N.
 6. Every run's peak is below 3,000 MB.
+
+## The Pi's runs (`layout_pi.jsonl`)
+
+Three runs on 7 December, 14:20:24 to 15:14:04 UTC by the launcher's log, announced in all hands first (270ecf3c), each
+inside the heavy-work lock. The Pi ran a copy of d1b21f98: `git archive` unpacked in `~/swarm-check-layout-d1b21f98` and
+committed there as ec69e260, whose tree is d1b21f98's (1e6a15d2). The copy's own `.gitignore` had left out one tracked
+file (`engram/.superpowers/sdd/2026-08-07-evolving-category-memory/task-1-report.md`), added back by force before the
+trees matched. `layout_pi_start.sh` is the launcher as it ran, byte for byte, and `layout_pi_load.log` the Pi's
+`/proc/loadavg` once a minute beside it: 53 samples, 1-minute load 1.96 to 2.55, mean 2.18.
+
+Every run held every control: inside the lock, exit 0, not killed, each arm's two builds the known Graph
+(`3cf55af2…`), the library unchanged during the run and the same file in all three runs (`54db910b…`, built afresh in
+each run's archive), and `swarm/native/weigh`'s tree 0f788dd2. Each arm's two builds in a run were within 1% of each
+other.
+
+| run | order | V s | N s | R s | N / V | R / N | peak MB | load at start |
+|---|---|---|---|---|---|---|---|---|
+| 1 | VNR | 211.9843 | 143.7573 | 137.2576 | 0.6782 | 0.9548 | 2,111.0 | 1.05 |
+| 2 | NRV | 211.5516 | 141.9455 | 135.8787 | 0.6710 | 0.9573 | 2,108.3 | 2.27 |
+| 3 | RVN | 211.8122 | 141.8989 | 135.7861 | 0.6699 | 0.9569 | 2,117.4 | 2.09 |
+| median | | 211.8122 | 141.9455 | 135.8787 | 0.6701 | 0.9573 | | |
+
+The median row's ratios are of the medians, as decision 7 reads them.
+
+## Decision 7, scored (`score_layout.py`, unchanged since d1b21f98)
+
+- N / V 0.6701 against 0.90: **N keeps its place**, 23 points inside its bar.
+- R / N 0.9573 against 0.85: **a tie, written down**; R doesn't keep its place. R took 6.07 s off N's median build,
+  0.029 of V's, and is 10.7 points outside its bar.
+- **`scale.graph` passes N.** All six predictions held.
+
+What the numbers say beyond the decision:
+
+- N took 69.87 s off V's median build, 0.330 of it. By the next cost's step shares (the gather and the weighing were
+  0.466 of this build there), that is 0.708 of their time, where the Mac's runs gave 0.783: the Pi gained less, and my
+  estimate of 0.635 for N / V was low by 0.035.
+- R's tie: once the gather and the weighing are out of Python's loop over pairs, what is left of them is mostly the
+  call made for each agent and the arrays it hands over, the same in N and R, and the arithmetic Rust speeds up is
+  small beside it (my judgement; the steps weren't timed here). The spec's named next question for both arms, one call
+  for all the agents, is where R could still earn a place.
+- The largest peak, 2,117.4 MB, is 104.4 MB over the next cost's largest at the same seed and size (2,013.0 MB);
+  decision 8 estimated the layout at 47 MB, and the rest isn't measured here.
+
+## What follows
+
+- `scale.graph` passes N (decision 5), its test written first and seen failing (the next commit). `graph_capped`'s
+  default stays P, so every registered run still reproduces.
+- R stays an arm of `partners.WEIGHINGS` that `scale.graph` doesn't pass, as the tied fit at once stayed in
+  `partners.py` (results/2026-12-03-maps-pair-fit-confirm). Its crate, `make build-weigh` and the CI step stay while
+  one call for all the agents is open; if that question closes without R keeping a place, they go.

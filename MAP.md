@@ -37,7 +37,10 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   ([results](docs/superpowers/results/2026-12-03-maps-pair-fit-confirm/README.md)). With the closed form in place the
   weighing is the next cost again: timed directly at 100,000 on the Pi it is 0.3182 of the build by the median of three
   runs, 0.0182 over the 0.3 bar (close, and it decides all the same), so a spec for the weighing in Rust is next
-  ([results](docs/superpowers/results/2026-12-04-maps-next-cost/README.md)).
+  ([results](docs/superpowers/results/2026-12-04-maps-next-cost/README.md)). The spec weighed over a layout of the maps
+  three ways: on the Pi at 100,000 the numpy arm builds the same graph in 0.6701 of V's time (141.9 s instead of
+  211.8 s, medians of three runs), so `scale.graph` passes it; the Rust arm took 0.9573 of numpy's, a tie written down,
+  and `scale.graph` doesn't pass it ([results](docs/superpowers/results/2026-12-06-maps-layout/README.md)).
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
   on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
