@@ -16,6 +16,9 @@ during the `steps_n` runs at 12,150 and 36,450.
   the names and from an object array, timed apart (best of three), both checked against `scale.graph`'s `shared`;
   and whether each way gives back the very name objects, on four small sets of names. Row: `names_12150.json`
   (seed 9834), added for draft 2 of the spec after the reviewer's required change 1.
+- `peak_by_arm.py <seed> <agents> <arm>`: one build of C, D or B alone in its own process, so the watchdog's peak
+  is that arm's (the development run's process builds all three). Rows: `peaks_by_arm.txt`, seed 9834 at 12,150
+  and 36,450, each line the row, its exit code and the watchdog's line; read by `../predict.py` for the peak.
 - `watchdog.txt`: each run's peak as the watchdog printed it.
 
 Run from the repository root: `PYTHONPATH=. python -m swarm.watchdog --limit-mb 3000 --timeout 900 -- python -W error

@@ -1,0 +1,6 @@
+{"seed": 9834, "agents": 12150, "arm": "C", "build_s": 3.778, "pairs": 234823} exit 0 | swarm.watchdog: resident memory: the command's exact peak 234 MB; its group's polled peak 229 MB; 4.3 s
+{"seed": 9834, "agents": 12150, "arm": "D", "build_s": 2.5954, "pairs": 234823} exit 0 | swarm.watchdog: resident memory: the command's exact peak 635 MB; its group's polled peak 598 MB; 3.1 s
+{"seed": 9834, "agents": 12150, "arm": "B", "build_s": 2.833, "pairs": 234823} exit 0 | swarm.watchdog: resident memory: the command's exact peak 505 MB; its group's polled peak 494 MB; 3.3 s
+{"seed": 9834, "agents": 36450, "arm": "C", "build_s": 12.7336, "pairs": 720358} exit 0 | swarm.watchdog: resident memory: the command's exact peak 597 MB; its group's polled peak 591 MB; 13.8 s
+{"seed": 9834, "agents": 36450, "arm": "D", "build_s": 8.5799, "pairs": 720358} exit 0 | swarm.watchdog: resident memory: the command's exact peak 1105 MB; its group's polled peak 1105 MB; 9.7 s
+{"seed": 9834, "agents": 36450, "arm": "B", "build_s": 8.9512, "pairs": 720358} exit 0 | swarm.watchdog: resident memory: the command's exact peak 949 MB; its group's polled peak 907 MB; 10.1 s
