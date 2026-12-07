@@ -84,10 +84,10 @@ file (`engram/.superpowers/sdd/2026-08-07-evolving-category-memory/task-1-report
 trees matched. `layout_pi_start.sh` is the launcher as it ran, byte for byte, and `layout_pi_load.log` the Pi's
 `/proc/loadavg` once a minute beside it: 53 samples, 1-minute load 1.96 to 2.55, mean 2.18.
 
-Every run held every control: inside the lock, exit 0, not killed, each arm's two builds the known Graph
-(`3cf55af2…`), the library unchanged during the run and the same file in all three runs (`54db910b…`, built afresh in
-each run's archive), and `swarm/native/weigh`'s tree 0f788dd2. Each arm's two builds in a run were within 1% of each
-other.
+Every run held every control: inside the lock, exit 0, not killed, each arm's two builds the known Graph (`3cf55af2…`),
+the library unchanged during the run and the same file in all three runs (`54db910b…`, built afresh in each run's
+archive), and `swarm/native/weigh`'s tree 0f788dd2. The slower of an arm's two builds in a run was at most 1.01004 times
+the faster (N in run 3).
 
 | run | order | V s | N s | R s | N / V | R / N | peak MB | load at start |
 |---|---|---|---|---|---|---|---|---|
@@ -115,7 +115,7 @@ What the numbers say beyond the decision:
   small beside it (my judgement; the steps weren't timed here). The spec's named next question for both arms, one call
   for all the agents, is where R could still earn a place.
 - The largest peak, 2,117.4 MB, is 104.4 MB over the next cost's largest at the same seed and size (2,013.0 MB);
-  decision 8 estimated the layout at 47 MB, and the rest isn't measured here.
+  decision 8 estimated the layout at "about 46 MB, plus 0.8 MB of `ptr`", and the rest isn't measured here.
 
 ## What follows
 
