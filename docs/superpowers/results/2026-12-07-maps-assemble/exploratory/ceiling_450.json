@@ -1,0 +1,1 @@
+{"seed": 9741, "agents": 450, "pairs": 5770, "current_s": 0.0339, "current_times": [0.035, 0.0349, 0.0339], "layout_s": 0.0103, "layout_times": [0.0109, 0.0104, 0.0103], "layout_build_s": 0.0012, "speedup": 3.31, "current_is_graph": true, "mean_split_s": {"numeric": 0.0083, "tuples": 0.0021}, "shared_exact": true, "worst_relative_gap": 1.1055998017537395e-15, "entries": 61809}
