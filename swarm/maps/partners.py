@@ -70,7 +70,8 @@ def _draw(maps: Sequence[Mapping], held_by: dict, m: int, seed: int) -> Iterator
 
 
 WEIGHINGS = ("P", "A", "V", "N", "R")  # specs 2026-12-03-maps-graph-weighing, 2026-12-06-maps-layout: weighing arms
-FITTINGS = ("each", "at_once")  # spec 2026-12-03-maps-pair-fit: graph_capped's arms for fitting the kept pairs
+FITTINGS = ("each", "at_once", "layout")  # graph_capped's arms for fitting the kept pairs: specs
+# 2026-12-03-maps-pair-fit (each, at_once) and 2026-12-07-maps-assemble (layout)
 CHUNK = 65_536  # kept pairs fitted at once together (decision 5): about 1M station entries at 14.87 a pair
 
 
@@ -82,7 +83,8 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
     exact cap). The agents are placed breadth-first from the anchor over the kept pairs, as st.graph places them, and
     `pairs` and `shared` hold the kept pairs among them. With m and k past everything, it is st.graph's pairs, placement
     and tree. `fitting` "each" fits each kept pair by `similarity`; "at_once" fits them by _fitted_at_once, the closed
-    form's formula, so it needs `similarity` to be st.pair_similarity_closed, which still fits the tree."""
+    form's formula, so it needs `similarity` to be st.pair_similarity_closed, which still fits the tree; "layout" is
+    the same arithmetic on positions found in the maps' layout (layout.fitted), and builds "at_once"'s Graph."""
     maps = _maps(maps)
     st._checked_maps(maps)  # every position, and the stations' order, by st.graph's rule
     anchor = whole("anchor", anchor, 0, len(maps) - 1)
@@ -91,8 +93,8 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
         raise PortError(f"weighing must be one of {', '.join(WEIGHINGS)}, not {show(weighing)}")
     if not isinstance(fitting, str) or fitting not in FITTINGS:
         raise PortError(f"fitting must be one of {', '.join(FITTINGS)}, not {show(fitting)}")
-    if fitting == "at_once" and similarity is not st.pair_similarity_closed:
-        raise PortError("fitting at_once fits by st.pair_similarity_closed's formula, so similarity must be "
+    if fitting != "each" and similarity is not st.pair_similarity_closed:
+        raise PortError(f"fitting {fitting} fits by st.pair_similarity_closed's formula, so similarity must be "
                         "st.pair_similarity_closed")
     kept: set[tuple[int, int]] = set()
     laid = layout.build(maps) if weighing in ("N", "R") else None  # once a call
@@ -113,8 +115,11 @@ def graph_capped(maps: Any, anchor: Any, k: Any, m: Any, seed: Any, similarity: 
                 shared.append((index[a], index[b], _shared(maps, a, b)))
     else:
         placed = [(a, b) for a, b in sorted(kept) if a in index]
-        stations = [_shared(maps, a, b) for a, b in placed]
-        fitted, _ = _fitted_at_once(maps, placed, stations, CHUNK)
+        if fitting == "at_once":
+            stations = [_shared(maps, a, b) for a, b in placed]
+            fitted, _ = _fitted_at_once(maps, placed, stations, CHUNK)
+        else:  # from the weighing's layout when it built one, as N and R do; otherwise one built for the fit
+            fitted, stations, _ = layout.fitted(laid if laid is not None else layout.build(maps), maps, placed, CHUNK)
         pairs = [(index[a], index[b], u, v) for (a, b), (u, v) in zip(placed, fitted)]
         shared = [(index[a], index[b], held) for (a, b), held in zip(placed, stations)]
     return st.Graph(tuple(maps[a] for a in agents), agents, index[anchor], tuple(pairs), tree, tuple(shared))
@@ -215,21 +220,31 @@ def _fitted_at_once(maps: Sequence[Mapping], pairs: Sequence[tuple[int, int]], s
 
 def _chunk_at_once(maps: Sequence[Mapping], pairs: Sequence[tuple[int, int]], stations: Sequence[tuple]
                    ) -> list[tuple[complex, complex]] | None:
-    """The closed form's formula for every pair at once in numpy (decision 3): each side's mean, the far spread sxx,
-    the near spread snn and num = sum conj(f - mean f)(n - mean n) by np.add.reduceat, each position minus its own
-    pair's mean, then u = num / sxx and v = mean n - u mean f. Its sums add in another order than the closed form's,
-    so u and v may differ in the last bits. None, and the caller fits the chunk by the closed form, unless every pair
-    shares 2 or more stations and passes decision 4's margins (below), where the two can't disagree about a refusal."""
+    """B's gather: each pair's near and far positions at its shared stations, read from the dicts in `stations`'
+    order, then _sums_at_once on them. None if a pair shares fewer than 2 stations."""
     sizes = np.fromiter(map(len, stations), dtype=np.intp, count=len(stations))
     if sizes.min() < 2:  # one station fixes no frame; itemgetter of one key gives no tuple
         return None
-    starts = np.zeros(len(sizes), dtype=np.intp)
-    np.cumsum(sizes[:-1], out=starts[1:])
     total = int(sizes.sum())
     near = np.fromiter(chain.from_iterable(itemgetter(*held)(maps[a]) for (a, _), held in zip(pairs, stations)),
                        complex, total)
     far = np.fromiter(chain.from_iterable(itemgetter(*held)(maps[b]) for (_, b), held in zip(pairs, stations)),
                       complex, total)
+    return _sums_at_once(near, far, sizes)
+
+
+def _sums_at_once(near: np.ndarray, far: np.ndarray, sizes: np.ndarray) -> list[tuple[complex, complex]] | None:
+    """The closed form's formula for every pair at once in numpy (decision 3), on the pairs' near and far positions
+    laid one pair after another, sizes[i] of them for pair i in its shared stations' order: each side's mean, the far
+    spread sxx, the near spread snn and num = sum conj(f - mean f)(n - mean n) by np.add.reduceat, each position minus
+    its own pair's mean, then u = num / sxx and v = mean n - u mean f. Its sums add in another order than the closed
+    form's, so u and v may differ in the last bits. None, and the caller fits the chunk by the closed form, unless
+    every pair shares 2 or more stations and passes decision 4's margins (below), where the two can't disagree about a
+    refusal. B (_chunk_at_once) and D (layout.fitted) both fit by it (spec 2026-12-07-maps-assemble, decision 1)."""
+    if sizes.min() < 2:  # one station fixes no frame
+        return None
+    starts = np.zeros(len(sizes), dtype=np.intp)
+    np.cumsum(sizes[:-1], out=starts[1:])
     with np.errstate(all="ignore"):  # a value out of range fails a margin below, and the chunk goes to the closed form
         fm, nm = np.add.reduceat(far, starts) / sizes, np.add.reduceat(near, starts) / sizes
         df, dn = far - np.repeat(fm, sizes), near - np.repeat(nm, sizes)
