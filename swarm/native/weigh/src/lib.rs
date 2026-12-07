@@ -53,7 +53,8 @@ fn row(lay: &Layout, agent: usize, stations: usize) -> Result<(usize, usize), i3
     let (lo, hi) = (lo as usize, hi as usize);
     let mut last = -1i64;
     for &c in &lay.code[lo..hi] {
-        if c < 0 || c as usize >= stations {
+        if c as usize >= stations {
+            // a negative number becomes larger than any number of stations here
             return Err(BAD_STATION);
         }
         if c <= last {
@@ -91,8 +92,8 @@ fn in_band(s: f64, total: f64, band: Band) -> bool {
 /// agent goes back to A; Err(code) for a bad call, with the scratch row as it was.
 pub fn weigh(lay: &Layout, slot: &mut [i64], a: i64, drawn: &[i64], band: Band, w: &mut [f64], b: &mut [i64])
     -> Result<Option<usize>, i32> {
-    let agents = lay.ptr.len() as i64 - 1;
-    if agents < 0 || lay.pos.len() != 2 * lay.code.len() {
+    let agents = lay.ptr.len() as i64 - 1; // an empty ptr gives -1, so no agent is in range
+    if lay.pos.len() != 2 * lay.code.len() {
         return Err(BAD_LENGTH);
     }
     if !(0..agents).contains(&a) {
@@ -345,6 +346,67 @@ mod tests {
             assert_eq!(run(&mut s, 0, &[1, 2, 3, 4]).0, Err(expected), "case {k}");
             assert!(s.slot.iter().all(|&x| x == -1), "case {k}");
         }
+    }
+
+    #[test]
+    fn w_or_b_shorter_than_the_draw_is_refused() {
+        let mut s = small(1.0);
+        let lay = Layout { ptr: &s.ptr, code: &s.code, pos: &s.pos };
+        for (nw, nb) in [(1, 2), (2, 1)] {
+            let (mut w, mut b) = (vec![0.0; nw], vec![0; nb]);
+            assert_eq!(weigh(&lay, &mut s.slot, 0, &[3, 4], BAND, &mut w, &mut b), Err(SHORT_OUTPUT), "{nw} {nb}");
+        }
+    }
+
+    #[test]
+    fn marks_pointing_outside_the_agent_s_row_are_refused() {
+        // station 0 isn't agent 3's; its mark points below agent 3's row, at agent 0's entry for station 0
+        let mut s = small(1.0);
+        s.slot[0] = 0;
+        assert_eq!(run(&mut s, 3, &[4]).0, Err(DIRTY_SLOT));
+        // station 6 isn't agent 0's; its mark points past agent 0's row, at agent 3's entry for station 6
+        let mut s = small(1.0);
+        s.slot[6] = 12;
+        assert_eq!(run(&mut s, 0, &[3]).0, Err(DIRTY_SLOT));
+    }
+
+    #[test]
+    fn a_candidate_s_side_out_of_the_band_alone_hands_the_agent_back() {
+        let mut s = small(1.0);
+        for j in s.ptr[4] as usize..s.ptr[5] as usize {
+            s.pos[2 * j] = 3.0;
+            s.pos[2 * j + 1] = -1.0;
+        }
+        assert_eq!(run(&mut s, 0, &[4]).0, Ok(None));
+        assert_eq!(run(&mut s, 4, &[0]).0, Ok(None)); // and as the agent's own side
+    }
+
+    #[test]
+    fn a_missing_array_with_entries_is_refused() {
+        let mut s = small(1.0);
+        let drawn = [1i64, 2, 3, 4];
+        let (mut w, mut b, mut count, mut back) = ([0.0; 4], [0i64; 4], -7i64, -7i32);
+        let (e, st) = (s.code.len() as i64, s.slot.len() as i64);
+        let (ptr, code, pos, slot) = (s.ptr.as_ptr(), s.code.as_ptr(), s.pos.as_ptr(), s.slot.as_mut_ptr());
+        let (dp, wp, bp) = (drawn.as_ptr(), w.as_mut_ptr(), b.as_mut_ptr());
+        let null_i = std::ptr::null::<i64>();
+        let cases: [(*const i64, *const i64, *const f64, *mut i64, *const i64, *mut f64, *mut i64); 7] = [
+            (null_i, code, pos, slot, dp, wp, bp),
+            (ptr, null_i, pos, slot, dp, wp, bp),
+            (ptr, code, std::ptr::null(), slot, dp, wp, bp),
+            (ptr, code, pos, std::ptr::null_mut(), dp, wp, bp),
+            (ptr, code, pos, slot, null_i, wp, bp),
+            (ptr, code, pos, slot, dp, std::ptr::null_mut(), bp),
+            (ptr, code, pos, slot, dp, wp, std::ptr::null_mut()),
+        ];
+        for (k, (p, c, q, sl, d, wv, bv)) in cases.into_iter().enumerate() {
+            let code = unsafe {
+                weigh_agent(p, 5, c, q, e, st, sl, 0, d, 4, BAND.low, BAND.high, BAND.share, wv, bv, 4, &mut count,
+                            &mut back)
+            };
+            assert_eq!((code, count, back), (BAD_LENGTH, 0, 0), "case {k}");
+        }
+        assert!(s.slot.iter().all(|&x| x == -1));
     }
 
     #[test]

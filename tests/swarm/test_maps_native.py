@@ -74,9 +74,16 @@ def test_station_names_that_are_not_integers_weigh_as_v_does():
         close(native.weigh(lay, a, drawn), by_v(maps, a, drawn))
 
 
+def one_side_flat():
+    """small()'s maps with candidate 4's positions all one point: its side's spread is 0, agent 0's is not."""
+    maps = small()
+    maps[4] = {s: 3 - 1j for s in maps[4]}
+    return maps
+
+
 @pytest.mark.parametrize("maps, drawn", [(small(scale=1e-160), [1, 2, 3, 4]), (small(scale=1e160), [1, 2, 3, 4]),
-                                         (small(scale=1e151), [1, 2, 3, 4]), (ROUNDING, [1])],
-                         ids=["under-band", "over-band", "1e151", "rounding"])
+                                         (small(scale=1e151), [1, 2, 3, 4]), (ROUNDING, [1]), (one_side_flat(), [4])],
+                         ids=["under-band", "over-band", "1e151", "rounding", "one-side"])
 def test_r_hands_back_where_v_does_away_from_the_band_s_edges(maps, drawn):
     assert by_v(maps, 0, drawn) is None  # control: V hands these back, each far past a bound
     assert native.weigh(lo.build(maps), 0, drawn) is None
@@ -123,11 +130,44 @@ def test_a_library_speaking_another_abi_is_refused(monkeypatch):
         native._load(native.LIBRARY)
 
 
-def test_a_scratch_row_that_isn_t_one_entry_a_station_is_refused_by_name():
+def read_only(x):
+    x.flags.writeable = False
+    return x
+
+
+@pytest.mark.parametrize("slot", [
+    lambda n: [-1] * n, lambda n: np.full(n, -1.0), lambda n: np.full((n, 1), -1, dtype=np.int64),
+    lambda n: np.full(2 * n, -1, dtype=np.int64)[::2], lambda n: read_only(np.full(n, -1, dtype=np.int64)),
+    lambda n: np.full(n - 1, -1, dtype=np.int64)], ids=["list", "float", "2-D", "strided", "read-only", "short"])
+def test_a_scratch_row_that_isn_t_one_writable_int64_entry_a_station_is_refused_by_name(slot):
     lay = lo.build(small())
-    lay.slot = np.full(len(lay.stations) - 1, -1, dtype=np.int64)
+    lay.slot = slot(len(lay.stations))
     with pytest.raises(PortError, match="slot"):
         native.weigh(lay, 0, [1, 2])
+
+
+def decreasing(lay):
+    """The layout with agent 1's row ending before it starts."""
+    ptr = lay.ptr.copy()
+    ptr[1], ptr[2] = lay.ptr[2], lay.ptr[1]
+    return lo.Layout(lay.stations, ptr, lay.code, lay.pos)
+
+
+def test_weigh_refuses_a_broken_layout_by_its_own_name_before_the_library():
+    with pytest.raises(PortError, match="ptr must"):
+        native.weigh(decreasing(lo.build(small())), 0, [1, 2, 3, 4])
+
+
+def test_a_refusal_from_the_library_is_raised_never_answered():
+    with pytest.raises(PortError, match="refused agent 0's call with code -4"):
+        native._weigh(decreasing(lo.build(small())), 0, [1, 2, 3, 4])
+
+
+def test_weighed_with_r_and_no_layout_lays_one_out_and_answers_as_r():
+    maps = small()
+    for a in range(len(maps)):
+        drawn = [b for b in range(len(maps)) if b != a]
+        assert pa._weighed(maps, a, drawn, "R") == native.weigh(lo.build(maps), a, drawn)
 
 
 # The Rust function checks every bound again (decision 4): called directly with a bad argument, it returns a
