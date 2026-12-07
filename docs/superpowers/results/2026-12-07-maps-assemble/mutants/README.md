@@ -20,3 +20,11 @@ same refusal: under m06 the test of a pair sharing one station passed, refused b
 algebra is my reading; the test is the check). The guard stays: it keeps a pair with no stations out of
 `np.add.reduceat` (m07, removing it, is killed) and it states the rule. B's own check in `_chunk_at_once` is
 unchanged and was mutated in the pair fit spec's run.
+
+## scale.graph's call, after decision 6 (`mutants_scale.py`, `mutants_scale.out`)
+
+When D kept its place, `scale.graph` was made to pass fitting "layout" (bc5be27f, tests first: red on the old call,
+3 failed). Five mutants of the arguments it passes, run at cf462a1d after a control (18 passed): fitting "each",
+"at_once" and not passed; weighing V; least squares. All five killed. "at_once" builds D's Graph bit for bit, so no
+Graph comparison can kill it; only the test that `layout.fitted` runs and B's gather doesn't did (16 passed, then 1
+failed).

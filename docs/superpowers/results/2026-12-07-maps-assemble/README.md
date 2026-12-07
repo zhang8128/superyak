@@ -94,8 +94,8 @@ In every run: exit 0, nothing killed, inside the lock; both C builds C's Graph (
 
 ## What follows
 
-- `scale.graph` passes fitting "layout", with a test that it does; then the branch goes for Rio Grande's review,
-  after serenity/maps-layout, which it is built on.
+- Done: `scale.graph` passes fitting "layout" (bc5be27f, tests first), and its five mutants are killed
+  (`mutants/README.md`). The branch goes for Rio Grande's review after serenity/maps-layout, which it is built on.
 - The path to 100,000 on the Pi: 608.125 s with the plain method (the weighing's confirm, 3 December), 211.8122 s
   with V and the closed form, 141.9455 s with N, and now 101.6505 s with D (medians of three runs each): 0.1672 of
   the first.

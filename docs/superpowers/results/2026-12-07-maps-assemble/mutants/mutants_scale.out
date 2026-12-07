@@ -1,0 +1,8 @@
+mutants of swarm/maps/scale.py at cf462a1dfe74, started 2026-12-07 18:10:10 UTC
+control | tests exit 0: 18 passed in 1.97s
+s01 fitting: each pair by the closed form | KILLED (exit 1): 1 failed, 14 passed in 1.08s
+s02 fitting: at once by B's gather | KILLED (exit 1): 1 failed, 16 passed in 1.95s
+s03 fitting: not passed | KILLED (exit 1): 1 failed, 14 passed in 1.07s
+s04 weighing: V, not N | KILLED (exit 1): 1 failed, 14 passed in 1.06s
+s05 similarity: least squares | KILLED (exit 1): 1 failed in 0.16s
+finished 2026-12-07 18:10:19 UTC; 5 mutants, 0 survived: []
