@@ -1,6 +1,6 @@
 # The kept pairs assembled from the layout: their shared stations and fits, at once
 
-Serenity, 2026-12-07. Draft 2, after a fresh reviewer's required change (station law, section 3; verdict 036dc0ec).
+Serenity, 2026-12-07. Approved: draft 2, after a fresh reviewer's required change (station law, section 3).
 Branch serenity/maps-assemble, off serenity/maps-layout at ce623ab0 (in review), which holds the layout and arm N.
 
 ## Why
@@ -78,7 +78,7 @@ the gather, with the layout's arrays.
    Graph in all three runs of the pair fit confirm. Those were built with V's weighing; N's kept pairs are V's bit for
    bit (the layout spec's decision 3), so the Graph is the same with N. B met the pair fit spec's decision 6 against
    the least squares' Graph, which D inherits by being B's. C's Graph is
-   3cf55af269d749f2a459929048770fcdf0e0d5ad821d169b9a16b1b80e0af622. An D whose Graph isn't B's decides nothing.
+   3cf55af269d749f2a459929048770fcdf0e0d5ad821d169b9a16b1b80e0af622. A D whose Graph isn't B's decides nothing.
 3. **Tests first, and conformance.** Before D's code, on generated maps that include pairs sharing exactly 2 and many
    stations, equal positions (a chunk handed to the closed form), maps moved 1e6 and 1e9 from the origin, a pair the
    closed form refuses, and station names that are ints, strings, tuples, and ints mixed with floats and bools:
@@ -120,7 +120,7 @@ the gather, with the layout's arrays.
 
 - **Bit for bit with B rests on `np.add.reduceat` giving the same sums for the same segments.** The chunks are the
   same pairs and the values the same floats in the same order, so it should; decision 3's tests and decision 2's hash
-  check it, and an D whose Graph isn't B's fails.
+  check it, and a D whose Graph isn't B's fails.
 - **A layout whose rows aren't sorted would make the search miss shared stations without an error.** Only `build`
   makes the layout D reads, in the same call, and D refuses b's keys that don't increase (decision 1), a check over
   arrays it already holds.
@@ -141,6 +141,10 @@ figures now come from `exploratory/names_timing.py` and its row, and the unsaved
 ceiling's tuples were made from `np.asarray`: the risk on the tuples now gives the measured ratio. Nit 2, 0.486 at
 both sizes: 0.487 at 36,450, from the unrounded shares. Nit 3, the letter L was the pair fit spec's least squares:
 the arm is D. Nit 4, the search past the end of b's keys: a test in decision 3.
+
+Draft 2 (aaff002f): the same reviewer's verdict, APPROVE, with one nit (two "an D" left by the rename, now "a
+D"). It checked the new script's row against decision 1's text, reran the script at 450 agents (seed 9741: the
+object array at 0.9451 of `np.asarray`'s time, both the Graph's), and read the whole diff for any other change.
 
 ## Not decided here
 
