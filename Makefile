@@ -189,10 +189,10 @@ check-research-tasks:
 # own tests run in check-swarm, and R's Python tests fail without it, never skip.
 CARGO ?= $(shell command -v cargo 2>/dev/null || echo $(HOME)/.cargo/bin/cargo)
 build-weigh:
-	cd swarm/native/weigh && "$(CARGO)" build --offline --release
+	cd swarm/native/weigh && $(HEAVY) "$(CARGO)" build --offline --release
 
 check-swarm: build-weigh
-	cd swarm/native/weigh && "$(CARGO)" test --offline --release
+	cd swarm/native/weigh && $(HEAVY) "$(CARGO)" test --offline --release
 	PYTHONDONTWRITEBYTECODE=1 $(HEAVY) "$(SWARM_PYTHON)" -m pytest tests/swarm -q -ra --tb=short -p no:cacheprovider
 	out=$$(mktemp -d) && $(HEAVY) "$(SWARM_PYTHON)" -m swarm.watchdog --limit-mb 2048 --timeout 60 -- \
 		"$(SWARM_PYTHON)" -m swarm.run swarm/pipelines/tiny.json "$$out/run"
