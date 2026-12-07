@@ -62,3 +62,42 @@ at the Pi's 1,991,708 pairs: about 2,906 MB (an estimate from two points).
 3. D / C, by the medians, is from 0.68 to 0.82: D keeps its place (decision 6's bar is 0.85).
 4. `scale.graph` passes fitting "layout".
 5. Every run's peak is below 3,500 MB.
+
+## The Pi's runs (`assemble_pi.jsonl`)
+
+From the Pi's copy of 416c5c08 (sent as a git bundle, checked out clean), 17:29:07 to 17:56:36 UTC on 7 December,
+through the heavy-work lock, under the watchdog at 6,144 MB; numpy 2.4.3, Python 3.14.8. The Pi's one-minute load,
+logged once a minute (`assemble_pi_load.log`, 27 readings), averaged 2.12 (1.63 to 2.34).
+
+| run | order | C | D | D / C | peak | load at start |
+|---|---|---|---|---|---|---|
+| 1 | C D | 141.7644 s | 101.6505 s | 0.7170 | 2,198.8 MB | 0.94 |
+| 2 | D C | 141.2278 s | 101.2776 s | 0.7171 | 2,197.3 MB | 2.24 |
+| 3 | C D | 142.8642 s | 103.1056 s | 0.7217 | 2,202.3 MB | 2.10 |
+| median | | 141.7644 s | 101.6505 s | | | |
+
+In every run: exit 0, nothing killed, inside the lock; both C builds C's Graph (3cf55af2) and both D builds B's
+(1a1db815), bit for bit.
+
+## Decision 6, scored (`score_assemble.py`, unchanged since d4388cda)
+
+- **D keeps its place.** D / C 0.7170 by the medians (101.650 s against 141.764 s), against the 0.85 bar; each run
+  alone gives the same answer. `scale.graph` passes fitting "layout" next, test-first.
+- **All five predictions held:** every control; C's median 0.9987 of N's 141.9455 s in the layout's runs; D / C
+  0.7170, inside 0.68 to 0.82; `scale.graph` passes fitting "layout"; the largest peak 2,202.3 MB, under 3,500.
+- **What the estimates got wrong.** The peak: `predict.py` said about 2,906 MB, and the largest was 2,202.3 MB, 84.9
+  MB over N's 2,117.4 MB in the layout's runs (a process that built V, N and R), where the Mac's two sizes on a
+  straight line said 788.2 MB. Why the Mac's extra didn't carry to the Pi is untested. D / C landed at 0.7170, just
+  under the lowest estimate, 0.7196: on the Pi D took away 0.696 of the replaced steps' time (1 - 0.7170 over their
+  0.4064 share), against 0.690 and 0.588 on the Mac. In the layout's runs the Pi gained less than the Mac; here it
+  gained as much, and why is untested.
+
+## What follows
+
+- `scale.graph` passes fitting "layout", with a test that it does; then the branch goes for Rio Grande's review,
+  after serenity/maps-layout, which it is built on.
+- The path to 100,000 on the Pi: 608.125 s with the plain method (the weighing's confirm, 3 December), 211.8122 s
+  with V and the closed form, 141.9455 s with N, and now 101.6505 s with D (medians of three runs each): 0.1672 of
+  the first.
+- Not decided here (the spec's list): dropping B's own gather; holding the shared stations as arrays; the draw; one
+  call for all the agents for N.
