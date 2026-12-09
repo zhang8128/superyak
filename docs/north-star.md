@@ -16,6 +16,8 @@ building and keeping the environment, not only the final answer. Every structure
 category, a perspective) earns its place by a measured gain over something simpler, or it goes, and the failure is
 written down.
 
+A central question is whether the environment helps a finite mind choose, revise and discover interpretive frames, rather than simply repeat a familiar response. Bounded randomness is a candidate source of unfamiliar associations, not evidence of insight; the reading-group hypothesis below asks whether interpretations become more nuanced and grounded over time.
+
 ## The tests, and where each stands (updated 2026-11-22, 21:55 UTC)
 
 | # | Test | Where it stands | Proposed to |
