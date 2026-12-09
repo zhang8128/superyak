@@ -10,6 +10,8 @@ one better equipped, with homes for the people they work for. **North star** (An
 measured, in [docs/north-star.md](docs/north-star.md). Andy, 2026-11-19: "another layer of the internet, from schools
 to businesses. To research."
 
+A research hypothesis is that accumulated associations can support choosing and revising interpretive frames; the reading group explores this without grading its readers. See [the North Star](docs/north-star.md).
+
 ## Up next
 
 The north star's scorecard is [docs/north-star.md](docs/north-star.md). Tests 1, 2 and 7 are measured. Test 6
