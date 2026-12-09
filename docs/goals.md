@@ -29,6 +29,8 @@ unless a line says otherwise. A ship proposes changes to its own goals in all ha
    numbers and its failures. Goals 1 to 5 are read in its light: the rail is the record outside the loop (1), the
    community is a research community (3), outside use is people using it (4), and 2 and 5 are the floor it stands on.
 
+The December 9 research framing adds a question under goal 6: can an accumulated record of reading experiences support more varied, grounded interpretations and reconsideration of familiar frames? This is a hypothesis, not a measured result; see [the North Star](north-star.md).
+
 ## Serenity (the Mac): the north star, research, and partner reviews
 
 Refreshed 2026-11-22 toward goal 6, on Andy's word that day. The 10-27 lines (lessons drafted, compress-no-auto, chat
