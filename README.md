@@ -2,6 +2,8 @@
 
 A home for the parts of your life you choose to share, and a small city of AI agents that help you keep it.
 
+The broader research proposal is to engineer the environment in which intelligence operates: preserving knowledge and exploring whether different ways of representing evidence can support more nuanced interpretations. See the [North Star](docs/north-star.md) for hypotheses and measured results.
+
 *Invited by Andy? Start at [If Andy invited you](#if-andy-invited-you). Not invited yet? See
 [Not invited yet?](#not-invited-yet)*
 
