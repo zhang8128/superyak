@@ -1,0 +1,136 @@
+{
+ "check-freezable": {
+  "walks": 5,
+  "goals_per_walk": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "shown_per_walk": [
+   2,
+   2,
+   3,
+   3,
+   3
+  ],
+  "taken_per_walk": [
+   3,
+   3,
+   4,
+   4,
+   4
+  ],
+  "shown_not_taken": 0,
+  "pairs": 20,
+  "shown_rare_files_per_pair": [
+   [
+    0,
+    20
+   ]
+  ],
+  "shown_rare_files_per_pair_median": 0.0,
+  "triples": 0,
+  "taken_by_chance": 0,
+  "sham_uptake": null
+ },
+ "title": {
+  "walks": 6,
+  "goals_per_walk": [
+   1,
+   1,
+   2,
+   2,
+   2,
+   2
+  ],
+  "shown_per_walk": [
+   2,
+   2,
+   4,
+   5,
+   5,
+   6
+  ],
+  "taken_per_walk": [
+   6,
+   7,
+   7,
+   7,
+   7,
+   9
+  ],
+  "shown_not_taken": 0,
+  "pairs": 30,
+  "shown_rare_files_per_pair": [
+   [
+    0,
+    25
+   ],
+   [
+    1,
+    5
+   ]
+  ],
+  "shown_rare_files_per_pair_median": 0.0,
+  "triples": 5,
+  "taken_by_chance": 0,
+  "sham_uptake": 0.0
+ },
+ "wrong-commit": {
+  "walks": 10,
+  "goals_per_walk": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   2,
+   2,
+   2
+  ],
+  "shown_per_walk": [
+   1,
+   1,
+   1,
+   2,
+   2,
+   2,
+   2,
+   2,
+   3,
+   3
+  ],
+  "taken_per_walk": [
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   3,
+   3,
+   3,
+   3
+  ],
+  "shown_not_taken": 0,
+  "pairs": 90,
+  "shown_rare_files_per_pair": [
+   [
+    0,
+    63
+   ],
+   [
+    1,
+    27
+   ]
+  ],
+  "shown_rare_files_per_pair_median": 0.0,
+  "triples": 27,
+  "taken_by_chance": 6,
+  "sham_uptake": 0.2222
+ }
+}

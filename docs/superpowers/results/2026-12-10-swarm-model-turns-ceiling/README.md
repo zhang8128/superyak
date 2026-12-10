@@ -56,4 +56,23 @@ drawn from those with one. With three walks to judge by, check-freezable's "rare
 An offer's paths (`named()` in `v2/crates/room/src/offer.rs` on `v2`) are its goals, the files its chosen turns
 changed, and the stations on the roads to them: not every file a walk named. So an offer made from one walk shows
 that walk's changed files and its route to them. The sham uptake above counts every file; the one a pre-registration
-uses counts only what the arm would show, which needs the store's route for each pilot walk.
+uses counts only what the arm would show.
+
+## What the arm would show, and the sham over it
+
+`shown.py walks > shown.json` runs v2's own route store (`engram/ncat_routes.py` at `048df32b`, its pure layer; the
+kernel modules stubbed, never called) on an offer made from each pilot walk alone. Here a walk takes a file if it
+names it or changes it. Summed over the walks, 11 changed files were never named (4 in check-freezable, 7 in
+wrong-commit; changed by a shell command), and counting only named files made them look rare.
+
+| Task | Files shown per walk | Pairs with a rare shown file | Taken by chance |
+| --- | --- | --- | --- |
+| wrong-commit | 1 to 3 | 27 of 90 | 6 of 27 (0.2222) |
+| title | 2 to 6 | 5 of 30 | 0 of 5 |
+| check-freezable | 2 to 3 | 0 of 20 | none to count |
+
+**What it shows (my judgement).** On these tasks, what the arm shows of one walk is almost all files its twins take
+anyway: a rare shown file in 32 of 140 pairs, none in check-freezable. So (b) with model turns, run here, would be
+mostly decided by the twins, as (a) and (c) were decided by construction: counting walks near the truth, `forced`
+undercounting by the exposed share. Copying can be seen only in the 32 pairs, about one file a turn. Where it could
+matter more are tasks whose tests don't name their places (v2's design C), which don't exist yet.

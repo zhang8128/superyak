@@ -64,8 +64,9 @@ the first thing to fix, and the prediction is written per unit.
 
 - The unit: files named, or (b)'s steps; a walk with no route step adds nothing to steps.
 - Tasks whose tests don't name their places (v2's design C), where files may be shared less.
-- The primary, my proposal: uptake of a shown walk's rare files against the sham uptake (results README;
-  0.2222 to 0.5833 by task), counted over what v2's shuffled arm shows when an offer is made from one walk.
+- The primary, my proposal: uptake of a shown walk's rare files against the sham uptake. Over what v2's
+  shuffled arm shows of one walk (results README, `shown.py`), a rare shown file is in 32 of 140 pairs, none in
+  check-freezable: run on these tasks, (b) is mostly decided by the twins. Run it small, or wait for design C.
 - What an exposed turn is shown: (b)'s record is "which earlier walks each agent was shown", and v2's offer shows a
   route made from walks, not walks. Showing walks themselves is a new arm of the offer.
 - `k`, and the cost: turn minutes and spend per item, from the pilot's own times.
