@@ -4,12 +4,12 @@ Serenity, 2026-12-10. Draft 0: notes toward a pre-registration, not yet for a re
 
 ## Why this, now
 
-The swarm modules spec (`2026-12-01-swarm-modules-design.md`), phase 4: "Model turns, through v2's room or the
-Stampede launcher, only if (a) or (b) gains with stand-ins." Its pre-registration (`2026-12-02-swarm-preregistration.md`)
-decided (a) and (c) by construction and left model turns to "follow the (b) result" with "its own pre-registration".
-(b)'s results (`docs/superpowers/results/2026-12-02-swarm-b/README.md`, "What follows"): "(b) gains in part, so that
-decision gets its own pre-registration." This is that pre-registration. The count module's answer since the
-2026-12-02 amendment is `forced`, with step 5's rule kept as the `witnesses` counter.
+The swarm modules spec (`2026-12-01-swarm-modules-design.md`), phase 4: "Model turns, through v2's room or the Stampede
+launcher, only if (a) or (b) gains with stand-ins." Its pre-registration (`2026-12-02-swarm-preregistration.md`) decided
+(a) and (c) by construction and left model turns to "follow the (b) result" with "its own pre-registration". (b)'s
+results (`docs/superpowers/results/2026-12-02-swarm-b/README.md`, "What follows"): "(b) gains in part, so that decision
+gets its own pre-registration." This is that pre-registration. The count module's answer since the 2026-12-02 amendment
+is `forced`, with step 5's rule kept as the `witnesses` counter.
 
 ## What changes from stand-ins
 
