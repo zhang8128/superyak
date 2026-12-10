@@ -36,3 +36,24 @@ mechanism held only at the file level, which it did not say.
 **Limits.** 21 walks over three tasks; each task is one model family, so task and family are confounded. The tasks
 point at their places through their tests (v2's own finding). Tasks that don't, as v2's design C would need, could
 give other shares.
+
+## The sham uptake: the baseline an exposed arm must beat
+
+`sham.py walks > sham.json`, from the same 21 unexposed walks. For each ordered pair of a task's walks (i, j), j is
+taken as if i had been shown it. j's rare files are those it names that fewer than half of the task's other walks
+(neither i nor j) name. The sham uptake is the share of those files that i names, though i was shown nothing: chance.
+
+| Task | Walks used for each p | Shown walks with 0 / 1 / 2 / 3 rare files | Rare files named by chance | Sham uptake |
+| --- | --- | --- | --- | --- |
+| wrong-commit | 8 | 36 / 45 / 9 / 0 of 90 | 14 of 63 | 0.2222 |
+| title | 4 | 10 / 13 / 2 / 5 of 30 | 12 of 32 | 0.375 |
+| check-freezable | 3 | 8 / 6 / 0 / 6 of 20 | 14 of 24 | 0.5833 |
+
+A shown walk has a median of one rare file, so an exposed turn gives about one observation, and the shown walk must be
+drawn from those with one. With three walks to judge by, check-freezable's "rare" includes a file one of three name.
+
+**What v2's room can show, unchanged.** Its shuffled arm lists the paths an offer names, each once, in a drawn order.
+An offer's paths (`named()` in `v2/crates/room/src/offer.rs` on `v2`) are its goals, the files its chosen turns
+changed, and the stations on the roads to them: not every file a walk named. So an offer made from one walk shows
+that walk's changed files and its route to them. The sham uptake above counts every file; the one a pre-registration
+uses counts only what the arm would show, which needs the store's route for each pilot walk.

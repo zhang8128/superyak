@@ -1,0 +1,75 @@
+{
+ "check-freezable": {
+  "walks": 5,
+  "others_per_p": 3,
+  "pairs": 20,
+  "rare_files_per_shown_walk": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    3,
+    6
+   ]
+  ],
+  "rare_files_per_shown_walk_median": 1.0,
+  "triples": 24,
+  "named_by_chance": 14,
+  "sham_uptake": 0.5833
+ },
+ "title": {
+  "walks": 6,
+  "others_per_p": 4,
+  "pairs": 30,
+  "rare_files_per_shown_walk": [
+   [
+    0,
+    10
+   ],
+   [
+    1,
+    13
+   ],
+   [
+    2,
+    2
+   ],
+   [
+    3,
+    5
+   ]
+  ],
+  "rare_files_per_shown_walk_median": 1.0,
+  "triples": 32,
+  "named_by_chance": 12,
+  "sham_uptake": 0.375
+ },
+ "wrong-commit": {
+  "walks": 10,
+  "others_per_p": 8,
+  "pairs": 90,
+  "rare_files_per_shown_walk": [
+   [
+    0,
+    36
+   ],
+   [
+    1,
+    45
+   ],
+   [
+    2,
+    9
+   ]
+  ],
+  "rare_files_per_shown_walk_median": 1.0,
+  "triples": 63,
+  "named_by_chance": 14,
+  "sham_uptake": 0.2222
+ }
+}
