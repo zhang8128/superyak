@@ -1,0 +1,47 @@
+head dcc6aae6b35e08f7c280f9589d2754aaed2c8e66 dirty 0
+start 2026-12-10T20:39:30Z
+N=10,100,1000 load 1.06 0.99 1.00 at 20:39:30Z
+module             N    CPU s  peak MB  records
+baseline           0    0.072     20.4        0
+world             10    0.104     22.4        1
+swarm             10    0.101     22.4       30
+count             10    0.099     21.9       19
+cells             10    0.116     23.9        4
+route             10    0.100     21.9        1
+route-cells       10    0.101     21.9        1
+score             10    0.103     21.9       20
+later             10    0.104     22.4       20
+score-routes      10    0.099     21.9        2
+world            100    0.103     22.4        1
+swarm            100    0.113     22.4      300
+count            100    0.102     22.4      101
+cells            100    0.129     23.9       42
+route            100    0.100     21.9        1
+route-cells      100    0.102     21.9        1
+score            100    0.105     22.4      102
+later            100    0.112     22.4      200
+score-routes     100    0.100     22.4        2
+world           1000    0.107     21.9        1
+swarm           1000    0.226     23.9     3000
+count           1000    0.149     25.4      199
+cells           1000    0.197     26.4      478
+route           1000    0.120     22.9        1
+route-cells     1000    0.107     22.9        1
+score           1000    0.155     24.9      200
+later           1000    0.188     23.4     2000
+score-routes    1000    0.130     23.4        2
+exit 0 for N=10,100,1000 at 20:39:34Z
+N=10000 load 1.14 1.01 1.01 at 20:39:34Z
+module             N    CPU s  peak MB  records
+baseline           0    0.071     20.4        0
+world          10000    0.107     22.4        1
+swarm          10000    1.325     42.2    30000
+count          10000    0.584     53.9      207
+cells          10000    0.854     50.5     4681
+route          10000    0.266     33.9        1
+route-cells    10000    0.187     28.9        1
+score          10000    0.638     50.9      208
+later          10000    0.905     36.5    20000
+score-routes   10000    0.323     37.9        2
+exit 0 for N=10000 at 20:39:40Z
+done 2026-12-10T20:39:40Z

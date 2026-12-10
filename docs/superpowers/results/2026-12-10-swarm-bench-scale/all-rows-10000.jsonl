@@ -1,0 +1,10 @@
+{"module": "baseline", "agents": 0, "cpu_seconds": 0.071206, "peak_bytes": 21348352, "records": 0}
+{"module": "world", "agents": 10000, "cpu_seconds": 0.10685399999999999, "peak_bytes": 23445504, "records": 1}
+{"module": "swarm", "agents": 10000, "cpu_seconds": 1.324949, "peak_bytes": 44302336, "records": 30000}
+{"module": "count", "agents": 10000, "cpu_seconds": 0.583697, "peak_bytes": 56475648, "records": 207}
+{"module": "cells", "agents": 10000, "cpu_seconds": 0.854282, "peak_bytes": 52903936, "records": 4681}
+{"module": "route", "agents": 10000, "cpu_seconds": 0.265664, "peak_bytes": 35504128, "records": 1}
+{"module": "route-cells", "agents": 10000, "cpu_seconds": 0.18662299999999998, "peak_bytes": 30261248, "records": 1}
+{"module": "score", "agents": 10000, "cpu_seconds": 0.6377069999999999, "peak_bytes": 53329920, "records": 208}
+{"module": "later", "agents": 10000, "cpu_seconds": 0.90501, "peak_bytes": 38223872, "records": 20000}
+{"module": "score-routes", "agents": 10000, "cpu_seconds": 0.32257, "peak_bytes": 39698432, "records": 2}

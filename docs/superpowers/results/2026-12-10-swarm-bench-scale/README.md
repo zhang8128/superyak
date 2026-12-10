@@ -46,3 +46,39 @@ By the spec's rule, the profile names the swarm stage. My judgement: no module o
 these sizes. The whole walk side is 2.6 CPU seconds and 54 MB at its cap, where the sheaf side's graph took 7.1 s and
 its fit 12.5 s at 100,000 agents on the same Pi (a different N and a different world, so this is a judgement, not a
 ratio). Untested: N past 10,000, which the swarm refuses; the growth above is not a measurement of it.
+
+## Every module the runner can run (9b8edea4)
+
+The run above timed four of the nine modules in `swarm.run.MODULES`. Rule 3 says every module, so the bench now runs
+all nine, tests first (9b8edea4: a test fails if a module in the runner's table has no row). The same runner, given
+its clone (dcc6aae6), ran it on the Pi from a clean clone of that head sent as a bundle, announced first (all hands
+8f231cb5): 20:39:30 to 20:39:40 UTC, both calls exit 0, the one-minute load 1.06 and 1.14 before them. Files:
+`all-rows-10-100-1000.jsonl`, `all-rows-10000.jsonl` and `all-run.txt`, each equal by sha256 to the Pi's copy, which
+was then removed with the clone and the bundle.
+
+| Stage | own CPU s, N 1,000 | own CPU s, N 10,000 | growth | share at 10,000 | peak MB, N 10,000 |
+| --- | --- | --- | --- | --- | --- |
+| world | 0.035 | 0.036 | 1.01 | 0.008 | 22.4 |
+| swarm | 0.154 | 1.254 | 8.13 | 0.276 | 42.2 |
+| count | 0.078 | 0.512 | 6.60 | 0.113 | 53.9 |
+| cells | 0.125 | 0.783 | 6.25 | 0.172 | 50.5 |
+| route | 0.048 | 0.194 | 4.02 | 0.043 | 33.9 |
+| route-cells | 0.035 | 0.115 | 3.29 | 0.025 | 28.9 |
+| score | 0.084 | 0.567 | 6.76 | 0.125 | 50.9 |
+| later | 0.117 | 0.834 | 7.13 | 0.183 | 36.5 |
+| score-routes | 0.058 | 0.251 | 4.33 | 0.055 | 37.9 |
+
+- All nine at 10,000 agents: 4.547 CPU s of their own, no peak over 54 MB, no stage growing faster than N. Of the
+  stages both runs measured, the three that grow agree within 2% (swarm 1.246 and 1.254 s, count 0.504 and 0.512 s,
+  cells 0.797 and 0.783 s); world, near the baseline, read 0.031 and 0.036 s, 16% apart.
+- The profile still names the swarm stage (0.276 of the sum); later (0.183) and cells (0.172) come next.
+- The plain route from "S" takes 0.194 s of its own at 10,000 agents. The route over cells needs the cells stage
+  first: 0.783 + 0.115 = 0.898 s, 4.62 times the plain route's (3.32 times at 1,000). This run measures their cost
+  only, not their answers. The spec's notes on prediction (a) ("Found by the author") say why the answers can't
+  differ here: the bench's world has `back_steps` 0, so every round trip goes straight back, loop erasure removes
+  only dead ends, and the two routes were the same in 100 of 100 such worlds; and the cells route is never cheaper,
+  by construction.
+
+What this adds to the decision above, my judgement: still no module of the walk side earns a spec. On the n-category
+side, in the bench's world the route over cells gives the plain route's answer at 4.62 times its CPU; the spec's step
+3 keeps the plain graph when cells tie it, and this is that tie with its cost measured, not a new decision.
