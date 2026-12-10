@@ -1,12 +1,13 @@
 """Ceiling count for phase 4's (b) with model turns. A count, before any pre-registration: no exposed turn exists, no
 counter is scored, and no outcome is measured.
 
-The walks are v2's second pilot's 21 turns (`walks/`, each file named by its pilot room: number, round, task), exported
-by `yak item walks`. No pilot turn was offered a route, and the clock hides other turns' directories from each worker,
-so all 21 are unexposed. A walk's stations are the files its steps name, in order, with a repeat of the last one
-dropped. Its route is those stations loop-erased (a station met again cuts the walk back to its first visit), and its
-steps are the route's consecutive pairs: (b)'s unit. For each walk, p is the share of the same task's other walks that
-take the same step (or name the same file): leave-one-out, so a walk never counts itself.
+The walks are the 21 turns of v2's first pilot, its stage 2 (docs/reports/2026-11-15-v2-stage-2-pilot.md on v2;
+`walks/`, each file named by its pilot room: number, round, task), exported by `yak item walks`. Each turn had a room of
+its own, "one turn, nothing offered" (that report), so all 21 are unexposed. A walk's stations are the files its steps
+name, in order, with a repeat of the last one dropped. Its route is those stations loop-erased (a station met again cuts
+the walk back to its first visit), and its steps are the route's consecutive pairs: (b)'s unit. For each walk, p is the
+share of the same task's other walks that take the same step (or name the same file): leave-one-out, so a walk never
+counts itself.
 
     python ceiling.py walks > output.json
 """

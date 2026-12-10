@@ -1,7 +1,8 @@
 # Phase 4, model turns: (b) on v2's present items is decided by its unexposed walks, before any run
 
-Serenity, 2026-12-10. Draft 1, for a fresh reader. Draft 0 (`73e2b301`) was notes toward a pre-registration; counting
-its ceiling changed what this is. No turn is run from it. An amendment to the swarm modules spec's phase 4.
+Serenity, 2026-12-10. Draft 2: draft 1 approved with changes by a fresh reader, all taken ("Review", below).
+Draft 0 (`73e2b301`) was notes toward a pre-registration; counting its ceiling changed what this is. No turn is
+run from it. An amendment to the swarm modules spec's phase 4.
 
 ## Why this
 
@@ -31,10 +32,10 @@ is not this draft's runner.
 
 ## What was counted, with no turn
 
-`docs/superpowers/results/2026-12-10-swarm-model-turns-ceiling/`: v2's second pilot's 21 walks, all unexposed (no pilot
-turn was offered a route, and the clock hides other turns' directories from each worker). Three tasks share one base:
-`wrong-commit` (10 walks, Claude), `title` (6, Codex), `check-freezable` (5, Claude). A walk takes a file if it names
-it or changes it.
+`docs/superpowers/results/2026-12-10-swarm-model-turns-ceiling/`: the 21 walks of v2's first pilot, its stage 2
+(`docs/reports/2026-11-15-v2-stage-2-pilot.md` on `v2`, 2026-11-15 from 10:58:02 to 12:14:46 UTC). All are unexposed:
+each turn had a room of its own, "one turn, nothing offered" (that report). Three tasks share one base: `wrong-commit`
+(10 walks, Claude), `title` (6, Codex), `check-freezable` (5, Claude). A walk takes a file if it names it or changes it.
 - **(b)'s step unit is mostly missing.** 11 of Claude's 15 walks have no step on their loop-erased route: they read
   the check, edit, and run the check again. Codex's routes have 2 to 5 files, and 9 of their 11 steps are one walk's.
   So the unit is files (`ceiling.py`).
@@ -46,16 +47,20 @@ it or changes it.
 
 ## The decision
 
-**(b) with model turns, on v2's present items, is decided by the twins, and no turn is run for it.**
-- For a shown file with p(f) of at least one half, the estimated finders are close to the walks that took it, whether
-  or not the walk was exposed. `forced` counts no exposed taker of a shown file, so it undercounts by the exposed
-  share, and counting walks is closer. That follows from the twins' p(f), with no exposed turn.
+**(b) with model turns, on v2's present items, is decided by the twins' counts, and no turn is run for it.** My
+judgement, from 21 walks: a count, not a construction like (a)'s and (c)'s.
+- For a shown file with p(f) of at least one half, the estimated finders are close to the walks that took it, whether or
+  not the walk was exposed. `forced` counts no exposed taker of a shown file, so it undercounts by the exposed share,
+  and counting walks is closer. That follows from the twins' p(f), with no exposed turn, if an exposed turn finds a file
+  itself with probability about p(f): my reading, unmeasured, and the one assumption the decision rests on. A model's
+  choices with and without exposure aren't independent draws.
 - The only place an exposed turn could show copying is a shown file the twins seldom take: one file at each of two
   tasks, each a test file. Whether listing one in a block makes a model put its test there is a question about
-  following a suggestion, not about how many walks found a place independently. It is not run.
-- This is the same shape as (a) and (c): decided by what the world gives. Here the world is the task: its tests say
-  where its work is (v2's own finding, `2026-11-16-v2-a-route-offered.md` section 9), so walks converge, and there is
-  nothing for a swarm's record to tell apart.
+  following a suggestion, not about how many walks found a place independently. It is not run. So this draft can't
+  show that copying is absent; it shows only that, on these items, copying would have almost nowhere to show.
+- Like (a) and (c), it is decided by what the world gives, though on weaker evidence. Here the world is the task: its
+  tests say where its work is (v2's own finding, `2026-11-16-v2-a-route-offered.md` section 9), so walks converge, and
+  there is nothing for a swarm's record to tell apart.
 
 ## Where (b) with model turns could gain
 
@@ -68,10 +73,20 @@ seldom take. That is its own pre-registration, after design C exists.
 
 ## Limits
 
-21 walks over three tasks, all from 2026-11-16 (Claude Code 2.1.325, Codex 0.163.0). Each task is one model family, so
+21 walks over three tasks, all from 2026-11-15 (Claude Code 2.1.325, Codex 0.163.0). Each task is one model family, so
 task and family are confounded. p(f) from 5 to 10 twins is coarse; `check-freezable`'s 5 can't call a file rare.
 Another item list could show other shares; the decision covers v2's present items only.
 
 ## Not in this
 
 No change to v2's room, the store, the kernels or the swarm modules' code; no turn.
+
+## Review
+
+Draft 1 (`36f074db`): a fresh reviewer, APPROVE WITH CHANGES. It reran `ceiling.py`, `sham.py` and `shown.py` (with v2's
+`engram/ncat_routes.py` at `048df32b`) and got each committed output byte for byte; recomputed the 11 changed files
+never named from the walks themselves; traced `goals`, `named()` and the shuffled arm against `shown.py` and found them
+to match; and checked the loop erasure by hand. Its three required changes are made here: the walks are the first
+pilot's (`2026-11-15-v2-stage-2-pilot.md`), not the second's, as drafts 0 and 1 said; they are from 2026-11-15; and the
+p(f) assumption now travels into the decision. Its two further notes are taken too: the decision is a count, weaker than
+(a)'s and (c)'s construction, and it can't show that copying is absent.

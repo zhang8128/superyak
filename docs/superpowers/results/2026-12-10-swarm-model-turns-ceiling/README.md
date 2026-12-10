@@ -3,11 +3,12 @@
 A count, before any pre-registration (draft 0, `docs/superpowers/specs/2026-12-10-swarm-model-turns.md`). No exposed
 turn exists, no counter is scored, and no outcome is measured. `ceiling.py walks > output.json` makes `output.json`.
 
-**The walks.** v2's second pilot (`docs/reports/2026-11-16-v2-second-pilot.md` on `v2`): 21 turns, each exported by
+**The walks.** v2's first pilot, its stage 2 (`docs/reports/2026-11-15-v2-stage-2-pilot.md` on `v2`, 2026-11-15):
+21 turns, each exported by
 `yak item walks` and kept in a rehearsal folder on the Mac. They are copied here, byte for byte, as `walks/`, each named
 by its pilot room. Three tasks share one base commit: `wrong-commit` (10 walks, all Claude), `title` (6, all Codex) and
-`check-freezable` (5, all Claude). All passed. No pilot turn was offered a route, and the clock hides other turns'
-directories from each worker, so all 21 are unexposed.
+`check-freezable` (5, all Claude). All passed. Each turn had a room of its own, "one turn, nothing offered" (that
+report), so all 21 are unexposed.
 
 **The unit.** (b)'s unit is a step on the loop-erased route of a walk that arrived. Here a walk's stations are the files
 its steps name, in order; its route is them loop-erased; its steps are the route's pairs. For each walk, p is the share
