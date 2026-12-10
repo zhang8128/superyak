@@ -1,0 +1,13 @@
+{"module": "baseline", "agents": 0, "cpu_seconds": 0.07137299999999999, "peak_bytes": 21348352, "records": 0}
+{"module": "world", "agents": 10, "cpu_seconds": 0.10416299999999999, "peak_bytes": 23445504, "records": 1}
+{"module": "swarm", "agents": 10, "cpu_seconds": 0.10083999999999999, "peak_bytes": 23445504, "records": 30}
+{"module": "count", "agents": 10, "cpu_seconds": 0.101712, "peak_bytes": 22921216, "records": 19}
+{"module": "cells", "agents": 10, "cpu_seconds": 0.11477499999999999, "peak_bytes": 25018368, "records": 4}
+{"module": "world", "agents": 100, "cpu_seconds": 0.103419, "peak_bytes": 23445504, "records": 1}
+{"module": "swarm", "agents": 100, "cpu_seconds": 0.12475499999999999, "peak_bytes": 23445504, "records": 300}
+{"module": "count", "agents": 100, "cpu_seconds": 0.11763599999999999, "peak_bytes": 23445504, "records": 101}
+{"module": "cells", "agents": 100, "cpu_seconds": 0.12900699999999998, "peak_bytes": 25018368, "records": 42}
+{"module": "world", "agents": 1000, "cpu_seconds": 0.10353599999999999, "peak_bytes": 23445504, "records": 1}
+{"module": "swarm", "agents": 1000, "cpu_seconds": 0.222075, "peak_bytes": 25018368, "records": 3000}
+{"module": "count", "agents": 1000, "cpu_seconds": 0.144694, "peak_bytes": 26591232, "records": 199}
+{"module": "cells", "agents": 1000, "cpu_seconds": 0.198466, "peak_bytes": 27639808, "records": 478}

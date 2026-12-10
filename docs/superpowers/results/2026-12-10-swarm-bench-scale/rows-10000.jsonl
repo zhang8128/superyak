@@ -1,0 +1,5 @@
+{"module": "baseline", "agents": 0, "cpu_seconds": 0.073561, "peak_bytes": 21348352, "records": 0}
+{"module": "world", "agents": 10000, "cpu_seconds": 0.10408299999999998, "peak_bytes": 23445504, "records": 1}
+{"module": "swarm", "agents": 10000, "cpu_seconds": 1.319957, "peak_bytes": 44285952, "records": 30000}
+{"module": "count", "agents": 10000, "cpu_seconds": 0.57791, "peak_bytes": 56475648, "records": 207}
+{"module": "cells", "agents": 10000, "cpu_seconds": 0.871037, "peak_bytes": 52887552, "records": 4681}
