@@ -71,6 +71,13 @@ visible. This is the city-map case of the swarm spec's claim: many partial maps 
 Before any turn there, the same ceiling is counted first on its unexposed walks: how many shown files the twins
 seldom take. That is its own pre-registration, after design C exists.
 
+C was never written. v2's later work went another way, on Tardis's branch `tardis/v2-places`: "places, not routes"
+(store "4", `2026-11-17-v2-places-not-routes.md`), where on 49 of the team's own workers' first readings a reading list
+ordered by earlier workers' routes found no more of what a later worker read than one ordered by how many went to each
+file (a route added a median of 2 files), and what moved recall was which history was used, not the order; then a plan
+line's pilot and the interface control (11-19). MAP lists the store's roads as "Parked". Its routes result is the swarm
+spec's (a) seen in real workers: a tie with the plain count.
+
 ## Limits
 
 21 walks over three tasks, all from 2026-11-15 (Claude Code 2.1.325, Codex 0.163.0). Each task is one model family, so
