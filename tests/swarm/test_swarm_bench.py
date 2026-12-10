@@ -19,10 +19,19 @@ def rows():
     return bench.run_bench([3, 6])
 
 
+STAGES = ("world", "swarm", "count", "cells", "route", "route-cells", "score", "later", "score-routes")
+
+
 def test_each_stage_is_measured_at_each_n_beside_a_baseline(rows):
     measured = [(row["module"], row["agents"]) for row in rows]
-    assert measured == [("baseline", 0), ("world", 3), ("swarm", 3), ("count", 3), ("cells", 3),
-                        ("world", 6), ("swarm", 6), ("count", 6), ("cells", 6)]
+    assert measured == [("baseline", 0)] + [(module, n) for n in (3, 6) for module in STAGES]
+
+
+def test_every_module_the_runner_can_run_has_a_row_at_each_n(rows):
+    """Rule 3 says every module: a module added to the runner's table and not to the bench fails here."""
+    from swarm import run
+    for n in (3, 6):
+        assert {row["module"] for row in rows if row["agents"] == n} == set(run.MODULES)
 
 
 def test_every_row_holds_a_time_and_an_exact_peak(rows):
@@ -42,6 +51,10 @@ def test_the_records_column_counts_what_each_stage_wrote(rows):
     assert by[("world", 3)] == 1 and by[("swarm", 3)] == 9 and by[("swarm", 6)] == 18
     assert by[("count", 6)] > 0 and by[("baseline", 0)] == 0
     assert 0 < by[("cells", 6)] <= 6  # one route per arrived walk
+    assert by[("route", 6)] == 1 and by[("route-cells", 6)] == 1  # one route record each, a route or "unsure"
+    assert by[("score", 6)] > 0
+    assert by[("later", 3)] == 6 and by[("later", 6)] == 12  # a walk and a group a later agent
+    assert by[("score-routes", 6)] == 2  # routed, then holdout
 
 
 def test_more_than_100_agents_is_refused_on_the_mac_and_points_to_the_pi(monkeypatch):
@@ -74,7 +87,7 @@ def test_the_command_line_writes_json_lines_and_prints_a_table(tmp_path):
     done = subprocess.run([sys.executable, "-m", "swarm.bench", "--agents", "3", "--out", str(out)], cwd=ROOT,
                           capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
-    assert len(list(ports.read_jsonl(out))) == 5
+    assert len(list(ports.read_jsonl(out))) == 1 + len(STAGES)
     assert "swarm" in done.stdout and "MB" in done.stdout
 
 

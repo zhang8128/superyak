@@ -35,8 +35,12 @@ WORLD = {"form": "graph", "seed": 1, "depth": 8, "width": 10, "branching": 3, "a
          "back_steps": 0}
 PLAN = {"kinds": {"own": 1, "ignores": 1, "whole": 1, "partial": 1}, "shown": 3, "segment": 3}
 SEED = 1
+LATER_SEED = 11
+# Every module in swarm.run.MODULES, once, in the pipeline's order (stage I is the I-th): its out-files, for `records`.
 OUT_PORTS = {"world": ("world.jsonl",), "swarm": ("walks.jsonl", "exposure.jsonl", "labels.jsonl"),
-             "count": ("steps.jsonl",), "cells": ("routes.jsonl",)}
+             "count": ("steps.jsonl",), "cells": ("routes.jsonl",), "route": ("route.jsonl",),
+             "route-cells": ("route-cells.jsonl",), "score": ("errors.jsonl", "summary.jsonl"),
+             "later": ("later.jsonl", "groups.jsonl"), "score-routes": ("outcomes.jsonl",)}
 
 
 def check_agents(agents: Any) -> list[int]:
@@ -63,6 +67,16 @@ def _pipeline(agents: int) -> dict:
         {"module": "count", "in": {"walks": "walks.jsonl", "exposure": "exposure.jsonl"},
          "out": {"steps": "steps.jsonl"}},
         {"module": "cells", "in": {"walks": "walks.jsonl"}, "out": {"routes": "routes.jsonl"}},
+        {"module": "route", "in": {"walks": "walks.jsonl"}, "params": {"start": "S"}, "out": {"route": "route.jsonl"}},
+        {"module": "route-cells", "in": {"routes": "routes.jsonl"}, "params": {"start": "S"},
+         "out": {"route": "route-cells.jsonl"}},
+        {"module": "score", "in": {"walks": "walks.jsonl", "labels": "labels.jsonl", "steps": "steps.jsonl"},
+         "out": {"errors": "errors.jsonl", "summary": "summary.jsonl"}},
+        {"module": "later", "in": {"world": "world.jsonl", "route": "route.jsonl"},
+         "params": {"plan": {"agents": agents, "holdout": agents // 2}, "seed": LATER_SEED},
+         "out": {"later": "later.jsonl", "groups": "groups.jsonl"}},
+        {"module": "score-routes", "in": {"later": "later.jsonl", "groups": "groups.jsonl"},
+         "out": {"outcomes": "outcomes.jsonl"}},
     ]}
 
 
@@ -116,9 +130,9 @@ def main(argv: list[str]) -> int:
         parser.error(str(error))
     if args.out:
         write_jsonl(args.out, rows)
-    print(f"{'module':<9}{'N':>7}{'CPU s':>9}{'peak MB':>9}{'records':>9}")
+    print(f"{'module':<13}{'N':>7}{'CPU s':>9}{'peak MB':>9}{'records':>9}")
     for row in rows:
-        print(f"{row['module']:<9}{row['agents']:>7}{row['cpu_seconds']:>9.3f}{row['peak_bytes'] / MB:>9.1f}"
+        print(f"{row['module']:<13}{row['agents']:>7}{row['cpu_seconds']:>9.3f}{row['peak_bytes'] / MB:>9.1f}"
               f"{row['records']:>9}")
     return 0
 
