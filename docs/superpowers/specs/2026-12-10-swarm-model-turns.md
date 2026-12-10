@@ -49,17 +49,21 @@ that take step `s`. An exposed walk that takes a step it was shown found it itse
 see). Each step's estimated finders: its unexposed takers, plus `p(s)` for each exposed taker. The counters are scored
 by their error against that estimate, with an interval from `k`. This needs no label written by anyone.
 
-## Ceiling first, with no turn
+## Ceiling first, with no turn: counted
 
-Before any turn: from walks already made, count each item's steps (one named file to the next) taken by every walk,
-by some, by one. The 16 pilot walks are not in git; a search of `~/.superyak` and the worktrees (depth 6, files named
-`walk-attempt-*.jsonl`, with a fixture found by the same search as the control) found none. The Pi is next to look.
+`docs/superpowers/results/2026-12-10-swarm-model-turns-ceiling/`: the second pilot's 21 walks (all unexposed; three
+tasks, each one model family), found as `yak item walks` exports named `<attempt>.jsonl` in a rehearsal folder.
+- 11 of Claude's 15 walks have no step on their loop-erased route: they read the check, edit, and run the check again.
+- Codex's 6 walks have routes of 2 to 5 files, and 9 of their 11 distinct steps are taken by one walk.
+- The median walk's files are named by at least half its twins for 50% to 77% of its files.
+
+So step 4 above holds for files, not steps: with steps, twins seldom agree, and `forced` may be close. The unit is
+the first thing to fix, and the prediction is written per unit.
 
 ## Open
 
-- Where the pilot's walks are, and whether 16 walks over 3 items can count a ceiling.
-- The step: a named file to the next named file, or the set of files named; (b)'s unit is a step on the
-  loop-erased route of a walk that arrived.
+- The unit: files named, or (b)'s steps; a walk with no route step adds nothing to steps.
+- Tasks whose tests don't name their places (v2's design C), where files may be shared less.
 - What an exposed turn is shown: (b)'s record is "which earlier walks each agent was shown", and v2's offer shows a
   route made from walks, not walks. Showing walks themselves is a new arm of the offer.
 - `k`, and the cost: turn minutes and spend per item, from the pilot's own times.

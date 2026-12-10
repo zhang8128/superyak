@@ -1,0 +1,110 @@
+{
+ "check-freezable": {
+  "walks": 5,
+  "families": {
+   "claude": 5
+  },
+  "verdicts": {
+   "passed": 5
+  },
+  "stations_per_walk": [
+   1,
+   1,
+   5,
+   7,
+   7
+  ],
+  "walks_naming_one_file": 2,
+  "walks_ending_where_they_began": 3,
+  "route_lengths": [
+   1,
+   1,
+   1,
+   3,
+   3
+  ],
+  "walks_with_no_route_step": 3,
+  "distinct_route_steps": 2,
+  "route_steps_taken_by_one_walk": 0,
+  "route_step_p_median": 0.25,
+  "walk_share_of_route_steps_p_at_least_half_median": 0.0,
+  "walk_share_of_files_p_at_least_half_median": 0.75,
+  "distinct_files": 5
+ },
+ "title": {
+  "walks": 6,
+  "families": {
+   "codex": 6
+  },
+  "verdicts": {
+   "passed": 6
+  },
+  "stations_per_walk": [
+   9,
+   11,
+   11,
+   12,
+   13,
+   19
+  ],
+  "walks_naming_one_file": 0,
+  "walks_ending_where_they_began": 0,
+  "route_lengths": [
+   2,
+   2,
+   3,
+   4,
+   5,
+   5
+  ],
+  "walks_with_no_route_step": 0,
+  "distinct_route_steps": 11,
+  "route_steps_taken_by_one_walk": 9,
+  "route_step_p_median": 0.0,
+  "walk_share_of_route_steps_p_at_least_half_median": 0.0,
+  "walk_share_of_files_p_at_least_half_median": 0.7738,
+  "distinct_files": 12
+ },
+ "wrong-commit": {
+  "walks": 10,
+  "families": {
+   "claude": 10
+  },
+  "verdicts": {
+   "passed": 10
+  },
+  "stations_per_walk": [
+   1,
+   1,
+   1,
+   1,
+   2,
+   3,
+   3,
+   3,
+   3,
+   5
+  ],
+  "walks_naming_one_file": 4,
+  "walks_ending_where_they_began": 8,
+  "route_lengths": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   2,
+   2
+  ],
+  "walks_with_no_route_step": 8,
+  "distinct_route_steps": 1,
+  "route_steps_taken_by_one_walk": 0,
+  "route_step_p_median": 0.1111,
+  "walk_share_of_route_steps_p_at_least_half_median": 0.0,
+  "walk_share_of_files_p_at_least_half_median": 0.5,
+  "distinct_files": 4
+ }
+}
