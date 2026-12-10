@@ -21,22 +21,14 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   systems tested and optimized. cleaner more modular"). The n-category kernel gives loop erasure's routes at 83 times
   the cost; the witness rule was falsified as registered, and forced finders beat it in all 12 copying cells. On his
   section 5, in the registered grid, sync over a sheaf had 2.17 to 2.59 times less error than chaining at 50 agents and
-  11.85 to 15.37 at 450 ([results](docs/superpowers/results/2026-12-02-maps-glue-grid/README.md)). Toward his "100k":
-  with the direct solve, pairs per agent fits 36,450 agents on the Pi within the hour and not 100,000, and at 36,450 the
-  time is in the fit ([results](docs/superpowers/results/2026-12-03-maps-pairs-scale/README.md)). With CG, an iterative
-  solve, run without Jacobi as `swarm/maps/scale.py` runs it, the fit took 48.07 s of a 669.0 s run at 100,000; where
-  the direct solve ran too, up to 12,150 agents, the two fits agreed within 2.34e-10
-  ([results](docs/superpowers/results/2026-12-03-maps-solve/README.md)). The graph is now 0.909 of the run, so it is
-  the next cost. Weighing each agent's candidates at once builds the same graph at 100,000 in 0.4244 of the plain
-  method's time on the Pi (258.060 s of 608.125, medians of three runs;
-  [results](docs/superpowers/results/2026-12-03-maps-weigh-confirm/README.md)), and the weighing stays in Python:
-  timed directly, it is 0.2640 of the build by the median of three runs, under the 0.3 bar for a port (decision 7's
-  stub measure read 0.2828, under too; [results](docs/superpowers/results/2026-12-03-maps-weigh-direct/README.md)).
-  The next cost was the pairs' similarities, 0.3519 of the build, one least-squares call per kept pair. On the Pi at
-  100,000, the closed form per pair builds the same graph in 0.8231 of the plain method's time (208.475 s of 253.282,
-  medians of three runs), so `scale.graph` passes it next (decision 9); fitting the kept pairs at once on top came to
-  0.8505 of the closed form's time, 0.0005 over its 0.85 bar: a tie, written down, and it stays out
-  ([results](docs/superpowers/results/2026-12-03-maps-pair-fit-confirm/README.md)).
+  11.85 to 15.37 at 450 ([results](docs/superpowers/results/2026-12-02-maps-glue-grid/README.md)). Toward his "100k": on
+  the Pi at 100,000 agents the path on its branches builds the graph in 7.1 s and fits the sheaf over it in 12.5 s,
+  where on 12-03 the plain method built the graph alone in 608 s (another seed's world of the same size). Each of its 18
+  changes kept its place by a measured gain under a bar written before its runs, with its predecessor's graph bit for
+  bit or within the reference check; the ties stayed out. On main through the closed form for each pair
+  ([results](docs/superpowers/results/2026-12-03-maps-pair-fit-confirm/README.md)); the rest waits on Rio Grande's
+  review in order: `serenity/maps-layout`, `serenity/maps-assemble`, then `serenity/maps-after-d` (on the Mac), whose
+  `docs/superpowers/results/maps-100k.md` gives the path arm by arm.
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
   on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
