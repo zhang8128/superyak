@@ -16,21 +16,16 @@ import importlib.util
 from pathlib import Path
 from typing import Any, Iterator
 
-from swarm.ports import WORLD_KIND, WORLD_VERSION, PortError, check_params, show, whole
+from swarm.ports import MAX_SEED, WORLD_KIND, WORLD_VERSION, PortError, check_params, show, whole
+from swarm.ports import draw as _draw
 
 PORTS = {"in": (), "out": ("world",)}
 GRAPH_PARAMS = ("seed", "depth", "width", "branching", "arrivals", "round_trips", "back_steps")
 
-MAX_SEED = 2**63 - 1
 MAX_DEPTH = 1_000
 MAX_WIDTH = 1_000
 MAX_LAYER_STATIONS = 50_000
 COSTS = range(1, 10)
-
-
-def _draw(seed: int, *key: object) -> int:
-    text = ":".join(str(part) for part in (seed, *key))
-    return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big")
 
 
 def _station(layer: int, index: int) -> str:

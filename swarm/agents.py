@@ -23,21 +23,15 @@ only the score module reads the labels.
 from __future__ import annotations
 
 import collections
-import hashlib
 from types import SimpleNamespace
 from typing import Any
 
-from swarm.ports import KINDS, PortError, _is_text, check_params, check_world, show, whole
+from swarm.ports import KINDS, MAX_SEED, PortError, _is_text, check_params, check_world, show, whole
+from swarm.ports import draw as _draw
 
 PORTS = {"in": ("world",), "out": ("walks", "exposure", "labels")}
-MAX_SEED = 2**63 - 1
 MAX_AGENTS = 10_000
 MAX_SEGMENT = 1_000
-
-
-def _draw(seed: int, *key: object) -> int:
-    text = ":".join(str(part) for part in (seed, *key))
-    return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big")
 
 
 def _check_plan(plan: Any) -> tuple[int, dict, int, int]:

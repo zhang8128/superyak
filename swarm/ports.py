@@ -8,6 +8,7 @@ Every check refuses with a PortError that names what was wrong, never a crash (s
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Iterable, Iterator, TypeGuard
@@ -19,6 +20,7 @@ MAX_COST = 1_000_000_000
 MAX_STATIONS = 100_000
 MAX_OPTIONS = 1_000
 MAX_TEXT = 256
+MAX_SEED = 2**63 - 1  # a stage's seed: a whole number from 0 to this
 
 
 class PortError(ValueError):
@@ -295,6 +297,13 @@ def check_exposure(exposure: Any, walks: list) -> list:
         if len(set(shown)) != len(shown):
             raise PortError(f"{where}: shown must be a list of distinct agents")
     return exposure
+
+
+def draw(seed: int, *key: object) -> int:
+    """The swarm's one random draw: eight bytes of the sha256 of the seed and a key. The world and the swarm both
+    draw with it, so a run is the same on any machine and any Python version."""
+    text = ":".join(str(part) for part in (seed, *key))
+    return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big")
 
 
 def _refuse_constant(name: str) -> None:

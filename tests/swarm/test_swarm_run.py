@@ -229,8 +229,8 @@ def test_too_many_stages_are_refused(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("text, reason", [
-    ('{"kind": NaN}', "the pipeline file"),
-    ('{"kind": Infinity}', "the pipeline file"),
+    ('{"kind": NaN}', "the pipeline file .*: NaN is not a finite number"),
+    ('{"kind": Infinity}', "the pipeline file .*: Infinity is not a finite number"),
     ("{", "the pipeline file"),
     ("", "the pipeline file"),
 ])

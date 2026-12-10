@@ -176,3 +176,36 @@ def test_a_station_over_the_option_cap_is_refused(monkeypatch):
     monkeypatch.setattr(ports, "MAX_OPTIONS", 1)
     with pytest.raises(ports.PortError, match="at most 1 options"):
         ports.check_world(small_world())
+
+
+# The swarm's shared rules have one home here (2026-12-10). The world and the swarm each held their own copy of the
+# draw and of the seed cap, and the runner its own NaN refusal with another wording.
+
+@pytest.mark.parametrize("key, value", [((1, "a", 2), 13335118564629491481), ((0,), 6912158355717386040),
+                                        ((2**63 - 1, "shown", 3, "x", 0), 1499954723684844872)])
+def test_the_one_draw_is_pinned_since_every_committed_world_and_swarm_came_from_it(key, value):
+    """Values from the two copies before they were joined (equal in both): a change to the draw changes every
+    world and swarm, so it fails here first."""
+    assert ports.draw(*key) == value
+
+
+def test_the_world_and_the_swarm_draw_with_the_one_draw_and_cap_seeds_with_the_one_cap():
+    from swarm import agents, world
+    assert agents._draw is ports.draw and world._draw is ports.draw
+    assert agents.MAX_SEED is ports.MAX_SEED and world.MAX_SEED is ports.MAX_SEED and ports.MAX_SEED == 2**63 - 1
+
+
+def test_the_shared_rules_are_defined_only_in_ports():
+    """In swarm/'s own modules (swarm/maps keeps its own world, whose numpy seeds stop at 2**32 - 1)."""
+    import ast
+    from pathlib import Path
+    package = Path(ports.__file__).resolve().parent
+    homes: dict[str, list[str]] = {"draw": [], "_draw": [], "_refuse_constant": [], "MAX_SEED": []}
+    for path in sorted(package.glob("*.py")):
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            names = [node.name] if isinstance(node, ast.FunctionDef) else \
+                [t.id for t in node.targets if isinstance(t, ast.Name)] if isinstance(node, ast.Assign) else []
+            for name in names:
+                if name in homes:
+                    homes[name].append(path.name)
+    assert homes == {"draw": ["ports.py"], "_draw": [], "_refuse_constant": ["ports.py"], "MAX_SEED": ["ports.py"]}

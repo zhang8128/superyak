@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from swarm import agents, cells, count, route, score, world
-from swarm.ports import PortError, _is_text, _is_whole, read_jsonl, show, write_jsonl
+from swarm.ports import PortError, _is_text, _is_whole, _refuse_constant, read_jsonl, show, write_jsonl
 
 PIPELINE_KIND = "swarm.pipeline"
 PIPELINE_VERSION = 1
@@ -29,10 +29,6 @@ MAX_STAGES = 100
 PIPELINE_KEYS = {"kind", "version", "name", "stages"}
 STAGE_KEYS = {"module", "in", "out", "params"}
 FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.jsonl")
-
-
-def _refuse_constant(name: str) -> None:
-    raise ValueError(f"{name} is not a JSON number")
 
 
 def load_pipeline(path: str | Path) -> dict:
