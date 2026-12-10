@@ -1,77 +1,77 @@
-# Pre-registration, draft 0: the swarm's (b) with model turns
+# Phase 4, model turns: (b) on v2's present items is decided by its unexposed walks, before any run
 
-Serenity, 2026-12-10. Draft 0: notes toward a pre-registration, not yet for a reader. No turn is run from it.
+Serenity, 2026-12-10. Draft 1, for a fresh reader. Draft 0 (`73e2b301`) was notes toward a pre-registration; counting
+its ceiling changed what this is. No turn is run from it. An amendment to the swarm modules spec's phase 4.
 
-## Why this, now
+## Why this
 
 The swarm modules spec (`2026-12-01-swarm-modules-design.md`), phase 4: "Model turns, through v2's room or the Stampede
-launcher, only if (a) or (b) gains with stand-ins." Its pre-registration (`2026-12-02-swarm-preregistration.md`) decided
-(a) and (c) by construction and left model turns to "follow the (b) result" with "its own pre-registration". (b)'s
-results (`docs/superpowers/results/2026-12-02-swarm-b/README.md`, "What follows"): "(b) gains in part, so that decision
-gets its own pre-registration." This is that pre-registration. The count module's answer since the 2026-12-02 amendment
-is `forced`, with step 5's rule kept as the `witnesses` counter.
+launcher, only if (a) or (b) gains with stand-ins." Its pre-registration (`2026-12-02-swarm-preregistration.md`)
+decided (a) and (c) by construction. (b)'s results (`docs/superpowers/results/2026-12-02-swarm-b/README.md`): "(b)
+gains in part, so that decision gets its own pre-registration." The count module's answer is `forced`, with step 5's
+rule kept as the `witnesses` counter (amendment of 2026-12-02).
 
-## What changes from stand-ins
+## What a model turn changes
 
-With stand-ins, the world plants which steps each agent took by copying, and the counters are scored against that
-label. A model turn has no planted label: whether it copied a step it was shown, or found the step itself, is not
-written anywhere. So the first question of this pre-registration is what stands in for the truth.
+With stand-ins, the world plants which steps each agent copied, and the counters are scored against it. A model turn
+has no planted label. The stand-in for the truth this draft uses: unexposed twins. For a task, turns shown nothing
+estimate how often a file is taken with no exposure, p(f). An exposed turn that takes a file it was shown found it
+itself with probability about p(f) (my reading: a model's choices with and without exposure aren't independent draws,
+which twins can't see). Each file's estimated finders: its unexposed takers, plus p(f) for each exposed taker.
 
 ## The runner
 
-v2's room (branch `v2`, crates `room`, `turn` and `yak`): a turn that forgets, judged by a frozen check, on items made
-from merged commits; each turn's walk is exported by `yak item walks`; turns can be offered a route, a shuffled route
-or nothing (`docs/superpowers/specs/2026-11-16-v2-a-route-offered.md` on `v2`, revision 10). Stampede3
-(`2026-09-12-stampede-launch.md`) runs populations of 32 to 128 open-model agents on Intel PVC nodes and needs SSH and
-an allocation; it is not this pre-registration's runner.
+v2's room (branch `v2`): a turn that forgets, judged by a frozen check, on items made from merged commits. Each turn's
+walk is exported by `yak item walks`. A turn can be shown an offer: in the shuffled arm, the paths the offer names,
+each once, in a drawn order. An offer made from a history list holding one walk j names j's changed files and the
+stations on the store's route to each (`goals` in `v2/crates/yak/src/history.rs`, `Network.route` in
+`engram/ncat_routes.py`, `named()` in `v2/crates/room/src/offer.rs`). So (b)'s record, "which earlier walks each
+agent was shown", is made by v2 unchanged: each exposed turn is shown one walk. Stampede3 needs an allocation, and it
+is not this draft's runner.
 
-## The mechanism, step by step (my reasoning, untested)
+## What was counted, with no turn
 
-1. In v2's items a turn is told where its work is by its tests, and first names that file within seconds (the
-   route-offered spec, section 9, "What follows now").
-2. Unexposed turns converge: the second pilot's 16 walks named 22 different files between them, and 4 were named by
-   every walk (the README, the notes for agents, the one source file all three items change, and the item's own
-   check; `docs/reports/2026-11-16-v2-second-pilot.md` on `v2`, "What the walks hold").
-3. So on these items many steps are taken by walks that were shown no taker: found from the task's own pointers.
-4. `forced` counts, in each component, the arrived walks shown no walk taking the step. An exposed walk that takes a
-   step it was shown is never counted as a finder, though on these items it likely found the step itself. So where
-   the task points at its places, `forced` undercounts, and more so the more turns are exposed; `witnesses` is never
-   above `forced`, so it undercounts at least as much. Counting walks overcounts only true copies.
-5. So the prediction to register, before any turn: on v2's items, counting walks is closer to the truth than
-   `forced`, and `forced` closer than `witnesses`. It can fail: a model shown a route may follow it where it would
-   not have gone, and then `forced` gains.
+`docs/superpowers/results/2026-12-10-swarm-model-turns-ceiling/`: v2's second pilot's 21 walks, all unexposed (no pilot
+turn was offered a route, and the clock hides other turns' directories from each worker). Three tasks share one base:
+`wrong-commit` (10 walks, Claude), `title` (6, Codex), `check-freezable` (5, Claude). A walk takes a file if it names
+it or changes it.
+- **(b)'s step unit is mostly missing.** 11 of Claude's 15 walks have no step on their loop-erased route: they read
+  the check, edit, and run the check again. Codex's routes have 2 to 5 files, and 9 of their 11 steps are one walk's.
+  So the unit is files (`ceiling.py`).
+- **Twins converge on files.** The median walk's files are named by at least half its twins for 50% to 77% of them.
+- **What a one-walk offer shows, they take anyway.** Over v2's own route store run on each walk's one-walk offer
+  (`shown.py`), a shown file taken by fewer than half the task's other walks exists for 4 of the 21 walks: 3 at
+  `wrong-commit`, all the same test file (`v2/crates/yak/tests/cli.rs`), and 1 at `title`
+  (`v2/crates/room/tests/common/mod.rs`). None at `check-freezable`. Each is where one walk chose to add a test.
 
-## A stand-in for the truth: unexposed twins
+## The decision
 
-For each item, `k` turns shown nothing estimate how often a step is taken with no exposure: `p(s)`, the share of them
-that take step `s`. An exposed walk that takes a step it was shown found it itself with probability about `p(s)`
-(my reading: a model's choice with exposure and without are not independent draws, which is what the twins can't
-see). Each step's estimated finders: its unexposed takers, plus `p(s)` for each exposed taker. The counters are scored
-by their error against that estimate, with an interval from `k`. This needs no label written by anyone.
+**(b) with model turns, on v2's present items, is decided by the twins, and no turn is run for it.**
+- For a shown file with p(f) of at least one half, the estimated finders are close to the walks that took it, whether
+  or not the walk was exposed. `forced` counts no exposed taker of a shown file, so it undercounts by the exposed
+  share, and counting walks is closer. That follows from the twins' p(f), with no exposed turn.
+- The only place an exposed turn could show copying is a shown file the twins seldom take: one file at each of two
+  tasks, each a test file. Whether listing one in a block makes a model put its test there is a question about
+  following a suggestion, not about how many walks found a place independently. It is not run.
+- This is the same shape as (a) and (c): decided by what the world gives. Here the world is the task: its tests say
+  where its work is (v2's own finding, `2026-11-16-v2-a-route-offered.md` section 9), so walks converge, and there is
+  nothing for a swarm's record to tell apart.
 
-## Ceiling first, with no turn: counted
+## Where (b) with model turns could gain
 
-`docs/superpowers/results/2026-12-10-swarm-model-turns-ceiling/`: the second pilot's 21 walks (all unexposed; three
-tasks, each one model family), found as `yak item walks` exports named `<attempt>.jsonl` in a rehearsal folder.
-- 11 of Claude's 15 walks have no step on their loop-erased route: they read the check, edit, and run the check again.
-- Codex's 6 walks have routes of 2 to 5 files, and 9 of their 11 distinct steps are taken by one walk.
-- The median walk's files are named by at least half its twins for 50% to 77% of its files.
+Tasks whose tests don't name their places: v2's design C, "not yet written" (route-offered spec, section 9, "What
+follows now"), which "still needs descriptions that say enough, a boundary for its tests that is read on its own, and a
+rule for its history." There, twins could diverge, a shown file could carry what the task doesn't, and copying would be
+visible. This is the city-map case of the swarm spec's claim: many partial maps matter where no one map is given.
+Before any turn there, the same ceiling is counted first on its unexposed walks: how many shown files the twins
+seldom take. That is its own pre-registration, after design C exists.
 
-So step 4 above holds for files, not steps: with steps, twins seldom agree, and `forced` may be close. The unit is
-the first thing to fix, and the prediction is written per unit.
+## Limits
 
-## Open
-
-- The unit: files named, or (b)'s steps; a walk with no route step adds nothing to steps.
-- Tasks whose tests don't name their places (v2's design C), where files may be shared less.
-- The primary, my proposal: uptake of a shown walk's rare files against the sham uptake. Over what v2's
-  shuffled arm shows of one walk (results README, `shown.py`), a rare shown file is in 32 of 140 pairs, none in
-  check-freezable: run on these tasks, (b) is mostly decided by the twins. Run it small, or wait for design C.
-- What an exposed turn is shown: (b)'s record is "which earlier walks each agent was shown", and v2's offer shows a
-  route made from walks, not walks. Showing walks themselves is a new arm of the offer.
-- `k`, and the cost: turn minutes and spend per item, from the pilot's own times.
-- Which items: v2's scored list (`n` = 20) or the history items.
+21 walks over three tasks, all from 2026-11-16 (Claude Code 2.1.325, Codex 0.163.0). Each task is one model family, so
+task and family are confounded. p(f) from 5 to 10 twins is coarse; `check-freezable`'s 5 can't call a file rare.
+Another item list could show other shares; the decision covers v2's present items only.
 
 ## Not in this
 
-No change to v2's room, the store or the kernels; no turn before a reader approves the full pre-registration.
+No change to v2's room, the store, the kernels or the swarm modules' code; no turn.

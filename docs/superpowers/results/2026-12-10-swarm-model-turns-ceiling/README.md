@@ -76,3 +76,8 @@ anyway: a rare shown file in 32 of 140 pairs, none in check-freezable. So (b) wi
 mostly decided by the twins, as (a) and (c) were decided by construction: counting walks near the truth, `forced`
 undercounting by the exposed share. Copying can be seen only in the 32 pairs, about one file a turn. Where it could
 matter more are tasks whose tests don't name their places (v2's design C), which don't exist yet.
+
+**For a new turn shown one walk** (`walks_with_a_rare_shown_file` in `shown.json`: j's shown files that fewer than half
+of all the task's other walks take): 4 of the 21 walks have one. Three at wrong-commit share one file,
+`v2/crates/yak/tests/cli.rs`; one at title has `v2/crates/room/tests/common/mod.rs`. Each is a test file one walk
+chose to add to. The 32 pairs above count those few files again and again.

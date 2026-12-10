@@ -11,6 +11,7 @@ A walk takes a file if it names it or changes it (a file changed by a shell comm
 but over shown(j) in place of every file j named: for each ordered pair (i, j) of a task's walks, j's shown rare files
 are those in shown(j) that fewer than half of the task's other walks (neither i nor j) take; the sham uptake is the
 share of them that i takes, though i was shown nothing.
+Also, for a new turn shown j: j's shown files that fewer than half of all the task's other walks take.
 
     git show <v2 commit>:engram/ncat_routes.py > ncat_routes.py   # beside this script; v2 at 048df32b here
     python shown.py walks > shown.json
@@ -75,6 +76,11 @@ def main(folder: Path) -> dict:
             "shown_rare_files_per_pair_median": statistics.median(rare_counts),
             "triples": triples, "taken_by_chance": named,
             "sham_uptake": round(named / triples, 4) if triples else None,
+            "walks_with_a_rare_shown_file": {
+                j: sorted(f for f in by[j][1]
+                          if sum(f in by[o][0] for o in by if o != j) / (len(by) - 1) < 0.5)
+                for j in by
+                if any(sum(f in by[o][0] for o in by if o != j) / (len(by) - 1) < 0.5 for f in by[j][1])},
         }
     return rows
 

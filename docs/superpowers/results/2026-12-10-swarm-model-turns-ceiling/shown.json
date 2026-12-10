@@ -33,7 +33,8 @@
   "shown_rare_files_per_pair_median": 0.0,
   "triples": 0,
   "taken_by_chance": 0,
-  "sham_uptake": null
+  "sham_uptake": null,
+  "walks_with_a_rare_shown_file": {}
  },
  "title": {
   "walks": 6,
@@ -76,7 +77,12 @@
   "shown_rare_files_per_pair_median": 0.0,
   "triples": 5,
   "taken_by_chance": 0,
-  "sham_uptake": 0.0
+  "sham_uptake": 0.0,
+  "walks_with_a_rare_shown_file": {
+   "17-round-4-item-add-title": [
+    "v2/crates/room/tests/common/mod.rs"
+   ]
+  }
  },
  "wrong-commit": {
   "walks": 10,
@@ -131,6 +137,17 @@
   "shown_rare_files_per_pair_median": 0.0,
   "triples": 27,
   "taken_by_chance": 6,
-  "sham_uptake": 0.2222
+  "sham_uptake": 0.2222,
+  "walks_with_a_rare_shown_file": {
+   "10-round-2-item-add-wrong-commit": [
+    "v2/crates/yak/tests/cli.rs"
+   ],
+   "19-round-5-item-add-wrong-commit": [
+    "v2/crates/yak/tests/cli.rs"
+   ],
+   "4-memory-with-item-add-wrong-commit": [
+    "v2/crates/yak/tests/cli.rs"
+   ]
+  }
  }
 }
