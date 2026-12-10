@@ -50,12 +50,10 @@ from typing import Any
 from swarm import score
 from swarm.ports import PortError, _is_text, _is_whole, read_jsonl, show
 from swarm.stamp import code as _code  # shared with swarm.maps.drive
-from swarm.watchdog import MB, run_watched
+from swarm.watchdog import MB, check_mac_agents, run_watched
 
 PREREGISTERED = Path(__file__).resolve().parent / "preregistered"
 ROW_KEYS = ("branching", "copy_rate", "run", "excluded", "mae")
-ON_MAC = sys.platform == "darwin"
-MAX_AGENTS_ON_MAC = 100
 KEPT = ("errors.jsonl", "summary.jsonl")
 MAX_REASON = 256
 
@@ -300,8 +298,7 @@ def _one_run(settings: dict, cell: tuple[int, float], number: int, folder: Path,
 def run_grid(settings: dict, out_dir: str | Path, *, python: str | None = None) -> list[dict]:
     """Run each run of the grid that OUT_DIR/rows.jsonl doesn't hold yet, appending its row; return every row."""
     agents = settings["swarm"]["agents"]
-    if ON_MAC and agents > MAX_AGENTS_ON_MAC:
-        raise PortError(f"the Mac runs N of {MAX_AGENTS_ON_MAC} or less (spec, memory); run N={agents} on the Pi")
+    check_mac_agents(agents, "swarm.agents")
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     stamp, rows_path = out / "run.json", out / "rows.jsonl"

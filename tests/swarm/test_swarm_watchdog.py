@@ -622,3 +622,37 @@ def test_a_command_given_no_locale_variable_gets_none(tmp_path, monkeypatch):
     code = f"import os; open({str(out)!r}, 'w').write(os.environ.get('LC_CTYPE', '(unset)'))"
     result = watchdog.run_watched([PYTHON, "-c", code], limit_bytes=500 * MB, poll=0.05)
     assert result.returncode == 0 and out.read_text() == "(unset)"
+
+
+# The spec's memory rule, "the Mac runs N of 100 or less", has one home: here, beside the watchdog that bounds the
+# Mac's runs. The bench and the independence grid each held a copy of it (flag, cap and check) until 2026-12-10.
+
+@pytest.mark.parametrize("agents", [1, 100])
+def test_the_mac_runs_up_to_100_agents(monkeypatch, agents):
+    monkeypatch.setattr(watchdog, "ON_MAC", True)
+    assert watchdog.check_mac_agents(agents, "agents") is None
+
+
+def test_more_than_100_agents_on_the_mac_is_refused_naming_the_field_and_the_pi(monkeypatch):
+    monkeypatch.setattr(watchdog, "ON_MAC", True)
+    with pytest.raises(ports.PortError, match=r"^swarm\.agents: the Mac runs N of 100 or less \(spec, memory\); "
+                                              r"run N=101 on the Pi$"):
+        watchdog.check_mac_agents(101, "swarm.agents")
+
+
+def test_off_the_mac_any_n_passes_the_mac_rule(monkeypatch):
+    monkeypatch.setattr(watchdog, "ON_MAC", False)
+    assert watchdog.check_mac_agents(10_000, "agents") is None
+
+
+def test_the_mac_rule_has_one_home():
+    """No other module in swarm/ says it is on the Mac or holds the cap. The launcher keeps its own platform test on
+    purpose: it imports only os, sys and _signal so its peak stays small (launch.py's docstring)."""
+    from swarm import bench, independence
+    for module in (bench, independence):
+        assert not hasattr(module, "ON_MAC") and not hasattr(module, "MAX_AGENTS_ON_MAC"), module.__name__
+    package = ROOT / "swarm"
+    saying = sorted(str(path.relative_to(package)) for path in package.rglob("*.py")
+                    if 'sys.platform == "darwin"' in path.read_text(encoding="utf-8")
+                    or "MAX_AGENTS_ON_MAC" in path.read_text(encoding="utf-8"))
+    assert saying == ["launch.py", "watchdog.py"]

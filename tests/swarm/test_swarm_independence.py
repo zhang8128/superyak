@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from swarm import independence as ind
-from swarm import ports, run
+from swarm import ports, run, watchdog
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "docs/superpowers/specs/2026-12-02-swarm-preregistration.md"
@@ -563,7 +563,7 @@ def test_a_rows_file_that_repeats_a_run_is_refused(tmp_path):
 
 
 def test_the_mac_refuses_the_registered_n_before_writing_anything(tmp_path, monkeypatch):
-    monkeypatch.setattr(ind, "ON_MAC", True)
+    monkeypatch.setattr(watchdog, "ON_MAC", True)
     with pytest.raises(ports.PortError, match="the Mac runs N of 100 or less"):
         ind.run_grid(SETTINGS, tmp_path / "grid")
     assert not (tmp_path / "grid").exists()
@@ -599,7 +599,7 @@ def test_a_long_refusal_is_cut_to_a_reason_the_rows_accept(tmp_path):
 
 @pytest.mark.parametrize("on_mac, agents", [(True, 100), (False, 1000)])
 def test_the_mac_limit_is_100_agents_and_only_on_the_mac(tmp_path, monkeypatch, on_mac, agents):
-    monkeypatch.setattr(ind, "ON_MAC", on_mac)
+    monkeypatch.setattr(watchdog, "ON_MAC", on_mac)
     monkeypatch.setattr(ind, "_one_run", lambda settings, cell, number, folder, python: ind._excluded(cell, number,
                                                                                                     "not run here"))
     rows = ind.run_grid({**TINY, "swarm": {**TINY["swarm"], "agents": agents}}, tmp_path / "grid")

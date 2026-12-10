@@ -26,10 +26,8 @@ from typing import Any
 
 from swarm.agents import MAX_AGENTS
 from swarm.ports import PortError, _is_whole, read_jsonl, show, write_jsonl
-from swarm.watchdog import MB, run_watched
+from swarm.watchdog import MB, check_mac_agents, run_watched
 
-ON_MAC = sys.platform == "darwin"
-MAX_AGENTS_ON_MAC = 100
 LIMIT_BYTES = 2048 * MB
 WORLD = {"form": "graph", "seed": 1, "depth": 8, "width": 10, "branching": 3, "arrivals": 3, "round_trips": 0.2,
          "back_steps": 0}
@@ -52,9 +50,7 @@ def check_agents(agents: Any) -> list[int]:
             raise PortError(f"agents: each N must be a whole number from 1 to {MAX_AGENTS}, got {show(count)}")
     if len(set(agents)) != len(agents):
         raise PortError("agents: each N once")
-    if ON_MAC and max(agents) > MAX_AGENTS_ON_MAC:
-        raise PortError(f"agents: the Mac runs N of {MAX_AGENTS_ON_MAC} or less (spec, memory); run N={max(agents)} "
-                        "on the Pi")
+    check_mac_agents(max(agents), "agents")
     return agents
 
 

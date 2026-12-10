@@ -52,6 +52,17 @@ STARTUP = 30.0  # seconds for the launcher to report the command's pid
 SETTLE = 30.0  # seconds for the launcher to report the command's end once its group is killed
 FAULT_EXIT = 125  # the command line's exit when the watchdog itself fails, as timeout(1) does
 MAX_LINE = 256  # the launcher's report lines are short; a longer one is not a report
+# The spec's memory rule, in one place: the Mac runs N of 100 or less, and larger N run on the Pi. The launcher keeps
+# its own platform test, since it imports nothing of ours.
+ON_MAC = sys.platform == "darwin"
+MAX_AGENTS_ON_MAC = 100
+
+
+def check_mac_agents(agents: int, field: str) -> None:
+    """Refuse, naming `field`, a run of more than MAX_AGENTS_ON_MAC agents on the Mac; anywhere else, pass."""
+    if ON_MAC and agents > MAX_AGENTS_ON_MAC:
+        raise PortError(f"{field}: the Mac runs N of {MAX_AGENTS_ON_MAC} or less (spec, memory); run N={agents} on "
+                        "the Pi")
 
 
 class Fault(RuntimeError):
@@ -69,7 +80,7 @@ class Watched:
     child_cpu_seconds: float  # exact, from wait4: user plus system time, not time spent waiting
 
 
-RU_MAXRSS_UNIT = 1 if sys.platform == "darwin" else 1024  # ru_maxrss counts bytes on macOS, kilobytes on Linux
+RU_MAXRSS_UNIT = 1 if ON_MAC else 1024  # ru_maxrss counts bytes on macOS, kilobytes on Linux
 
 
 class _Report:

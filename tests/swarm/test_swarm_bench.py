@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from swarm import bench, ports
+from swarm import bench, ports, watchdog
 
 ROOT = Path(__file__).resolve().parents[2]
 MB = 1024 * 1024
@@ -58,10 +58,10 @@ def test_the_records_column_counts_what_each_stage_wrote(rows):
 
 
 def test_more_than_100_agents_is_refused_on_the_mac_and_points_to_the_pi(monkeypatch):
-    monkeypatch.setattr(bench, "ON_MAC", True)
+    monkeypatch.setattr(watchdog, "ON_MAC", True)
     with pytest.raises(ports.PortError, match="Pi"):
         bench.run_bench([10, 101])
-    monkeypatch.setattr(bench, "ON_MAC", False)
+    monkeypatch.setattr(watchdog, "ON_MAC", False)
     assert bench.check_agents([10, 1000]) == [10, 1000]  # the Pi takes it
 
 
@@ -71,7 +71,7 @@ def test_more_than_100_agents_is_refused_on_the_mac_and_points_to_the_pi(monkeyp
     ([3, 3], "each N once"),
 ])
 def test_an_agent_list_outside_its_range_is_refused_by_its_own_check(monkeypatch, agents, reason):
-    monkeypatch.setattr(bench, "ON_MAC", False)  # the Mac's cap of 100 would refuse some of these first
+    monkeypatch.setattr(watchdog, "ON_MAC", False)  # the Mac's cap of 100 would refuse some of these first
     with pytest.raises(ports.PortError, match=reason):
         bench.check_agents(agents)
 
@@ -99,7 +99,7 @@ def test_the_command_line_refuses_bad_agents_with_a_message(args):
 
 
 def test_exactly_100_agents_is_allowed_on_the_mac(monkeypatch):
-    monkeypatch.setattr(bench, "ON_MAC", True)
+    monkeypatch.setattr(watchdog, "ON_MAC", True)
     assert bench.check_agents([100]) == [100]
 
 
