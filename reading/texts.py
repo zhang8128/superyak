@@ -86,7 +86,9 @@ class _Paragraphs(HTMLParser):
         if text:
             if self._in_paragraph or self._quotes:
                 self.out.append(text)
-                self.quotes.append(self._quotes > 0)
+                # A quote is text set directly in a blockquote. Text in a <p> is the story's even inside one: The Final
+                # Empire's epub leaves a blockquote open for 2,539 paragraphs (12-11), and its quotes never use <p>.
+                self.quotes.append(self._quotes > 0 and not self._in_paragraph)
             else:
                 self.dropped_words += len(text.split())
         self._buf = []

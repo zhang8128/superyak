@@ -47,6 +47,21 @@ def test_a_books_units_carry_their_epigraphs(tmp_path, monkeypatch):
     assert [u.text for u in books.book_units("test", path)] == ["a", "An epigraph.\n\nb"]
 
 
+def test_a_quote_left_open_keeps_each_chapter_in_its_own_unit(tmp_path, monkeypatch):
+    # The fault the Mac six read around (12-11): one blockquote left open made every later paragraph a quote, so at
+    # each heading the whole chapter before it moved into the next unit as its "epigraph".
+    html = ('<html xmlns="http://www.w3.org/1999/xhtml"><body><p>PROLOGUE</p><p>a</p>'
+            "<blockquote><blockquote><i>A quote.</i></blockquote><p>b</p>"
+            "<blockquote><blockquote><i>An epigraph.</i></blockquote></blockquote><p>1</p><p>c</p>"
+            "<blockquote><blockquote><i>Another.</i></blockquote></blockquote><p>2</p><p>d</p></body></html>")
+    path = epub(tmp_path, {"a.html": html}, spine=["a.html"])
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    rule = Rule(headings=("PROLOGUE", "1", "2"), epigraph_before=True)
+    monkeypatch.setitem(books.BOOKS, "test", books.Book(digest, rule, dropped_words=0))
+    assert [u.text for u in books.book_units("test", path)] == [
+        "a\n\nA quote.\n\nb", "An epigraph.\n\nc", "Another.\n\nd"]
+
+
 def test_an_unknown_book_is_refused(tmp_path):
     with pytest.raises(TextError, match="no book"):
         books.book_units("not-a-book", tmp_path / "x.epub")

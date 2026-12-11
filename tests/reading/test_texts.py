@@ -175,6 +175,13 @@ def test_read_epub_marks_which_paragraphs_are_quotes(tmp_path):
     assert parsed.paragraphs == ["a", "q", "b"] and parsed.quotes == [False, True, False]
 
 
+def test_a_quote_left_open_does_not_make_the_story_after_it_a_quote(tmp_path):
+    # The Final Empire's epub opens two blockquotes for "In the end, I worry" (Chapter 21) and closes one; the other
+    # closes 2,539 paragraphs later. A paragraph in a <p> is the story's, so the ones between are not quotes.
+    parsed = body(tmp_path, "<p>a</p><blockquote><blockquote><i>q</i></blockquote><p>b</p><p>c</p>")
+    assert parsed.paragraphs == ["a", "q", "b", "c"] and parsed.quotes == [False, True, False, False]
+
+
 def test_a_missing_heading_is_refused():
     with pytest.raises(TextError, match="'3'"):
         texts.units(BOOK, Rule(headings=("PROLOGUE", "1", "2", "3", "EPILOGUE"), end="APPENDIX"))
