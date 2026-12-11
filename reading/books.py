@@ -8,7 +8,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from reading.texts import Rule, TextError, Unit, join_short, read_epub, units
+from reading.texts import Rule, TextError, Unit, read_epub, units
 
 
 @dataclass(frozen=True)
@@ -22,19 +22,19 @@ BOOKS: dict[str, Book] = {
     # Brandon Sanderson, Mistborn: The Final Empire (2006), Andy's copy. Measured 2026-12-02: one spine document;
     # a contents page lists the headings first; the reading begins at the half-title "MISTBORN", whose epigraph
     # precedes the Prologue; headings are bare paragraphs; parts have title pages; an appendix, "ARS ARCANUM",
-    # follows the epilogue. Dropped: four stray "1"s and two documents' head titles ("cover", "page-1"). Its text
-    # never enters this repository.
+    # follows the epilogue; each chapter's epigraph is printed before its number. Dropped: four stray "1"s and two
+    # documents' head titles ("cover", "page-1"). Its text never enters this repository.
     "final-empire": Book(
         "3bc08c04608236a68557f9f80cd5fc5b606ec54b58bdc59713724837be12a633",
         Rule(headings=("PROLOGUE",) + tuple(str(n) for n in range(1, 39)) + ("EPILOGUE",),
-             divider=r"PART [A-Z]+", end="ARS ARCANUM", start="MISTBORN"),
+             divider=r"PART [A-Z]+", end="ARS ARCANUM", start="MISTBORN", epigraph_before=True),
         dropped_words=6,
     ),
 }
 
 
-def book_units(key: str, path: str | Path, *, floor: int = 10, target: int = 300) -> list[Unit]:
-    """The book's units from its file, after checking the file is the one its rule was measured on."""
+def book_units(key: str, path: str | Path) -> list[Unit]:
+    """The book's units from its file, one per heading, after checking the file is the one its rule was measured on."""
     book = BOOKS.get(key)
     if book is None:
         raise TextError(f"no book {key!r}; the books are {sorted(BOOKS)}")
@@ -45,4 +45,4 @@ def book_units(key: str, path: str | Path, *, floor: int = 10, target: int = 300
     if parsed.dropped_words != book.dropped_words:
         raise TextError(f"{key!r}: the parse dropped {parsed.dropped_words} words, "
                         f"not {book.dropped_words} as measured")
-    return join_short(units(parsed.paragraphs, book.rule), floor=floor, target=target)
+    return units(parsed.paragraphs, book.rule, parsed.quotes)

@@ -128,6 +128,53 @@ def test_a_missing_start_marker_is_refused():
         texts.units(["PROLOGUE", "Text."], Rule(headings=("PROLOGUE",), start="HALF"))
 
 
+def quoted(*marked: str) -> tuple[list[str], list[bool]]:
+    """Paragraphs and their quote flags from strings, where a leading '>' marks a block quote."""
+    return [m.lstrip(">") for m in marked], [m.startswith(">") for m in marked]
+
+
+def test_an_epigraph_before_a_heading_opens_that_headings_unit():
+    # The Final Empire prints each chapter's epigraph before its number: every one of its 40 headings has quotes
+    # just before it and story just after (measured 2026-12-02; Tardis found it first, 1f1825e8).
+    paragraphs, quotes = quoted("PROLOGUE", "a", ">Q1", ">Q2", "1", "b", ">Q3", "2", "c")
+    units = texts.units(paragraphs, Rule(headings=("PROLOGUE", "1", "2"), epigraph_before=True), quotes)
+    assert [u.text for u in units] == ["a", "Q1\n\nQ2\n\nb", "Q3\n\nc"]
+
+
+def test_a_quote_inside_a_chapter_stays_in_it():
+    paragraphs, quotes = quoted("PROLOGUE", "a", ">Q", "b", "1", "c")
+    units = texts.units(paragraphs, Rule(headings=("PROLOGUE", "1"), epigraph_before=True), quotes)
+    assert [u.text for u in units] == ["a\n\nQ\n\nb", "c"]
+
+
+def test_an_epigraph_after_a_parts_title_page_is_kept_for_the_chapter():
+    paragraphs, quotes = quoted("PROLOGUE", "a", "PART ONE", "THE SUBTITLE", ">Q", "1", "b")
+    rule = Rule(headings=("PROLOGUE", "1"), divider=r"PART [A-Z]+", epigraph_before=True)
+    assert [u.text for u in texts.units(paragraphs, rule, quotes)] == ["a", "Q\n\nb"]
+
+
+def test_an_epigraph_between_the_start_marker_and_the_first_heading_opens_unit_one():
+    paragraphs, quotes = quoted("CONTENTS", "PROLOGUE", "HALF", "lead", ">Q", "PROLOGUE", "a")
+    rule = Rule(headings=("PROLOGUE",), start="HALF", epigraph_before=True)
+    assert [u.text for u in texts.units(paragraphs, rule, quotes)] == ["lead\n\nQ\n\na"]
+
+
+def test_without_epigraph_before_a_quote_before_a_heading_stays_where_it_is():
+    paragraphs, quotes = quoted("PROLOGUE", "a", ">Q", "1", "b")
+    assert [u.text for u in texts.units(paragraphs, Rule(headings=("PROLOGUE", "1")), quotes)] == ["a\n\nQ", "b"]
+
+
+@pytest.mark.parametrize("quotes", [None, [False], [False] * 9])
+def test_epigraph_before_needs_one_quote_flag_per_paragraph(quotes):
+    with pytest.raises(TextError, match="quote flag"):
+        texts.units(["PROLOGUE", "a"], Rule(headings=("PROLOGUE",), epigraph_before=True), quotes)
+
+
+def test_read_epub_marks_which_paragraphs_are_quotes(tmp_path):
+    parsed = body(tmp_path, "<p>a</p><blockquote><blockquote><i>q</i></blockquote></blockquote><p>b</p>")
+    assert parsed.paragraphs == ["a", "q", "b"] and parsed.quotes == [False, True, False]
+
+
 def test_a_missing_heading_is_refused():
     with pytest.raises(TextError, match="'3'"):
         texts.units(BOOK, Rule(headings=("PROLOGUE", "1", "2", "3", "EPILOGUE"), end="APPENDIX"))
@@ -187,30 +234,6 @@ def test_passages_joined_give_back_the_unit_text_exactly():
 def test_a_bad_passage_target_is_refused(target):
     with pytest.raises(TextError):
         texts.passages("a b", target=target)
-
-
-def test_short_units_are_joined_to_the_next_and_a_short_last_unit_to_the_one_before():
-    # target 3 words: the Prologue packs to 3 passages; unit 1 ("g") has 1 and joins unit 2 ("h i", "j k");
-    # together they pack to "g / h i" and "j k", 2 passages; the Epilogue ("n") has 1 and, being last, joins them.
-    us = texts.units(["PROLOGUE", "a b", "c d", "e f", "1", "g", "2", "h i", "j k", "EPILOGUE", "n"],
-                     Rule(headings=("PROLOGUE", "1", "2", "EPILOGUE")))
-    joined = texts.join_short(us, floor=2, target=3)
-    assert [(u.index, u.title) for u in joined] == [(1, "PROLOGUE"), (2, "1 + 2 + EPILOGUE")]
-    assert joined[0] == us[0]
-    assert joined[1].text == "g\n\nh i\n\nj k\n\nn"
-    assert joined[1].sha256 == hashlib.sha256(joined[1].text.encode("utf-8")).hexdigest()
-    assert [len(texts.passages(u.text, target=3)) for u in joined] == [3, 2]
-
-
-def test_units_that_meet_the_floor_are_left_alone():
-    us = texts.units(BOOK, RULE)
-    assert texts.join_short(us, floor=1, target=300) == us
-
-
-def test_a_book_too_short_for_the_floor_is_refused():
-    us = texts.units(["PROLOGUE", "a"], Rule(headings=("PROLOGUE",)))
-    with pytest.raises(TextError, match="floor"):
-        texts.join_short(us, floor=2, target=300)
 
 
 def test_not_a_zip_is_refused(tmp_path):

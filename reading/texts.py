@@ -10,8 +10,9 @@ its Prologue, that would otherwise read as chapter 1's heading).
 A book is split by a committed `Rule`: an optional start marker (the reading begins there, and the text between it and
 the first heading opens unit 1, as an epigraph before a prologue does), its headings in order (a heading found before
 its turn is ordinary text, so a contents page before the start marker is never a heading), an optional divider (a
-part's title page: it ends a unit and is dropped up to the next heading), and an optional end marker (back matter
-starts there)."""
+part's title page: it ends a unit and is dropped up to the next heading), an optional end marker (back matter
+starts there), and whether each heading's epigraph is printed before it (then the run of block quotes just before a
+heading opens that heading's unit, as a person meets it on the page)."""
 from __future__ import annotations
 
 import hashlib
@@ -43,12 +44,14 @@ class Rule:
     divider: str | None = None
     end: str | None = None
     start: str | None = None
+    epigraph_before: bool = False
 
 
 @dataclass(frozen=True)
 class Parsed:
     paragraphs: list[str]
     dropped_words: int
+    quotes: list[bool]   # one per paragraph: inside a block quote
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,7 @@ class _Paragraphs(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.out: list[str] = []
+        self.quotes: list[bool] = []
         self.dropped_words = 0
         self._buf: list[str] = []
         self._in_paragraph = False
@@ -82,6 +86,7 @@ class _Paragraphs(HTMLParser):
         if text:
             if self._in_paragraph or self._quotes:
                 self.out.append(text)
+                self.quotes.append(self._quotes > 0)
             else:
                 self.dropped_words += len(text.split())
         self._buf = []
@@ -169,6 +174,7 @@ def read_epub(path: str | Path) -> Parsed:
         manifest = {item.get("id"): item.get("href") for item in manifest_el}
         base = posixpath.dirname(opf_path)
         paragraphs: list[str] = []
+        quotes: list[bool] = []
         dropped, room = 0, MAX_BOOK_BYTES
         for ref in spine_el:
             idref = ref.get("idref")
@@ -188,8 +194,9 @@ def read_epub(path: str | Path) -> Parsed:
             parser.feed(html)
             parser.close()
             paragraphs.extend(parser.out)
+            quotes.extend(parser.quotes)
             dropped += parser.dropped_words
-        return Parsed(paragraphs, dropped)
+        return Parsed(paragraphs, dropped, quotes)
 
 
 def _check_rule(rule: Rule) -> re.Pattern[str] | None:
@@ -204,13 +211,19 @@ def _check_rule(rule: Rule) -> re.Pattern[str] | None:
     return re.compile(rule.divider) if rule.divider else None
 
 
-def units(paragraphs: Sequence[str], rule: Rule) -> list[Unit]:
-    """The units the rule finds, numbered from 1, each its paragraphs joined by a blank line."""
+def units(paragraphs: Sequence[str], rule: Rule, quotes: Sequence[bool] | None = None) -> list[Unit]:
+    """The units the rule finds, numbered from 1, each its paragraphs joined by a blank line. With the rule's
+    epigraph_before, `quotes` flags each paragraph inside a block quote, and the run of quotes just before a heading
+    opens that heading's unit, wherever it would have gone (the end of the unit before, or a dropped title page)."""
     divider = _check_rule(rule)
+    if rule.epigraph_before and (quotes is None or len(quotes) != len(paragraphs)):
+        raise TextError("a rule with epigraph_before needs one quote flag per paragraph")
     found: list[tuple[str, list[str]]] = []
     current: list[str] | None = None          # where the next ordinary paragraph goes; None drops it
+    run: list[str] = []                       # quotes since the last other paragraph: an epigraph if a heading follows
+    taken = 0                                 # how many of them went into `current`
     want, dropping, ended, started = 0, False, False, rule.start is None
-    for text in paragraphs:
+    for k, text in enumerate(paragraphs):
         if not started:
             if text == rule.start:
                 started, current = True, []   # the lead: it opens unit 1
@@ -219,14 +232,26 @@ def units(paragraphs: Sequence[str], rule: Rule) -> list[Unit]:
             ended = True
             break
         if want < len(rule.headings) and text == rule.headings[want]:
+            if taken:
+                del current[-taken:]          # the epigraph leaves the unit before
             current = current if want == 0 and current is not None else []
+            current.extend(run)               # and opens this one (run is empty without epigraph_before)
             found.append((text, current))
             want += 1
-            dropping = False
-        elif divider is not None and found and divider.fullmatch(text):
-            dropping = True
+            dropping, run, taken = False, [], 0
+            continue
+        is_quote = rule.epigraph_before and bool(quotes[k])  # type: ignore[index]
+        if not is_quote:
+            run, taken = [], 0
+        if divider is not None and found and divider.fullmatch(text):
+            dropping, run, taken = True, [], 0
         elif current is not None and not dropping:
             current.append(text)
+            if is_quote:
+                run.append(text)
+                taken += 1
+        elif is_quote:
+            run.append(text)
     if not started:
         raise TextError(f"the start marker {rule.start!r} was not found")
     if want < len(rule.headings):
@@ -262,26 +287,3 @@ def passages(text: str, target: int = 300) -> list[str]:
             out.append([paragraph])
             words = n
     return ["\n\n".join(group) for group in out]
-
-
-def join_short(us: Sequence[Unit], floor: int = 10, target: int = 300) -> list[Unit]:
-    """Join each unit with fewer than `floor` passages to the next; a short last unit joins the one before."""
-    floor, target = _target(floor), _target(target)
-    merged: list[tuple[str, str]] = []
-    pending: tuple[str, str] | None = None
-    for u in us:
-        if pending is None:
-            title, text = u.title, u.text
-        else:
-            title, text = f"{pending[0]} + {u.title}", f"{pending[1]}\n\n{u.text}"
-        if len(passages(text, target)) < floor:
-            pending = (title, text)
-        else:
-            merged.append((title, text))
-            pending = None
-    if pending is not None:
-        if not merged:
-            raise TextError(f"the whole book yields fewer than the floor of {floor} passages")
-        title, text = merged.pop()
-        merged.append((f"{title} + {pending[0]}", f"{text}\n\n{pending[1]}"))
-    return [_unit(k, t, x) for k, (t, x) in enumerate(merged, start=1)]
