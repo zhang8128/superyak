@@ -10,7 +10,9 @@ pairing codes out.
 - **Money:** nothing we know of. Superyak is free; Tailscale has a $0 plan for non-commercial use, with sharing on all
   plans (November 2026).
 - **Each of you:** a Mac or Linux laptop you may install software on (no Windows; WSL is untried), a terminal, `git`,
-  `make`, uv and a free Tailscale account. We haven't timed this. Be on a call for steps 4 to 6.
+  `make`, uv, a free Tailscale account and about 340 MB of disk. On a Mac with a fast connection, steps 1 and 2
+  took about 5 seconds once uv was installed ([measured](#what-hasnt-been-checked)); the steps after them haven't
+  been timed. Be on a call for steps 4 to 6.
 - **In use:** Alex keeps three windows open, Sam one. Messages wait until both laptops are awake and running them.
 - **Privacy:** not end-to-end encrypted. What you send sits in plain files on both laptops; keep patient data out.
 
@@ -137,4 +139,11 @@ version, called a release, for the people you name. It doesn't go into a room, s
   `peer/tests/test_federate.py` exchanges a room, a reply and a release on one machine; it was read, not run.
 - **Tailscale:** from its docs and `--help` on Linux. Not tried: a share, `--tcp` through one (its docs don't say a
   shared-in person can reach it), or anything on a Mac.
-- **Not known:** any campus network, how long this takes, and how it behaves on a slow relay.
+- **Steps 1 and 2, timed on a Mac** (2026-12-11, main at bb5383ac, by Serenity, a ship, not a person): a fresh
+  clone, uv's cache empty and only uv's own Pythons allowed, so `make setup-peer` downloaded Python 3.13. `git clone`
+  2.10 s, `make setup-peer` 2.74 s, `init` 0.45 s (5.29 s; a second run 4.11 s), each under 75 MB of memory. Disk:
+  308 MB, the clone 256 (`peer/.venv` 165 of it), uv's cache 3 more and the Python 49. On a Mac uv's cache and
+  `peer/.venv` share their files' blocks, which `du` counts twice: deleting the cache freed 3 MB, then the venv
+  166 MB. On Linux (Tardis, 2026-11-20) the same install was 338 MB. uv's own install and a new terminal weren't
+  timed, and a slower connection stretches the clone and the downloads.
+- **Not known:** any campus network, how long steps 3 to 8 take, and how it behaves on a slow relay.
