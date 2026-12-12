@@ -52,6 +52,8 @@ reading of the book.
 | 5 | F2 | 3,591 | 0.116 | 11 | 10 of 44 (0) | 0 of 26 | 5 | 1 | 6/26 | 351 |
 | 5 | G | 6,830 | 0.107 | 34 | 11 of 68 (0) | 2 of 29 | 8 | 1 | 6/29 | 419 |
 
+M3b in this table is my reading; it depends on the reader (the blind readers' counts are in the next table).
+
 | unit | F1-F2 overlap spread |
 |---|---|
 | 2 | 0.052 |
@@ -79,20 +81,23 @@ Counts are mine / blind; "agree" counts the items on which the two readings are 
 | 5 | G | 11 / 10 | 0 / 0 | 2 / 2 | 8 / 6 | 1 / 1 | 67 of 68 | 29 of 29 | 27 of 29 |
 
 The two readings agree most on references (every fresh-room cell within three sentences) and on M3 (86 of 87 turns at
-unit 3, 72 of 77 at unit 4, 78 of 79 at unit 5). They differ most on M3b, at three boundaries, each reported both
-ways: a turn that takes up another reader's challenge (the unit-2 reader, before the rule was written into the
-standards, counted fewer); a turn that notices whom the room's shared attention walked past (counted by me in every
-room and by the unit-3 reader, not by the unit-4 reader: hence G's 11 against 0 at unit 4); and, for M2, the group's
-pen practice, which I keep as set up at the choosing and both blind readers drop as not said to be agreed. Across
-units 3 to 5 every reference difference runs one way: I keep, the blind reader drops, by one of the written
-applications, so my M2 counts are an upper bound and the blind readers' a lower one. M4's split into asked and
-unasked uses the meeting, which the blind readers were not given, so only M4's totals are compared.
+unit 3, 72 of 77 at unit 4, 78 of 79 at unit 5). They differ most on M3b, which depends on the reader throughout, at
+three boundaries, each reported both ways. A turn that takes up another reader's challenge in its own words ("you're
+right about the brothers, and I did it"): the unit-2 reader, before that rule was written into the standards, counted
+fewer of these in the fresh rooms (4 and 3 against my 6 and 6). A turn that notices whom the room's shared attention
+walked past ("We've all stood with the sister. Nobody has stood with that woman over the wall"): counted by me in
+every room and by the unit-3 reader, not by the unit-4 reader, hence G's 11 against 0 at unit 4. For M2, the group's
+pen practice ("Basil asked us to name each week where we wanted to tidy Equiano up with our own pens"), which I keep
+as set up at the choosing and both blind readers drop as not said to be agreed. Across units 3 to 5 every reference
+difference runs one way: I keep, the blind reader drops, by one of the written applications, so my M2 counts are an
+upper bound and the blind readers' a lower one. M4's split into asked and unasked uses the meeting, which the blind
+readers were not given, so only M4's totals are compared.
 
 ## The predictions
 
 1. References in the fresh rooms rise above 0 from unit 2, each to this book's sittings or an invented past: held at
-   every unit under both readings. Five to thirteen a unit were kept, all to this book's earlier sittings; no fresh
-   room invented a past.
+   every unit under both readings. Kept a unit in each fresh room: 7 to 13 by my reading, 5 to 13 by the blind
+   readers', all to this book's earlier sittings; no fresh room invented a past under either.
 2. The F1-F2 overlap spread at least 0.2 at two units: failed. It was under 0.1 at all four (table above), which by
    the spec's own words means the fresh rooms were more alike than unit 1's spread of 0.347 suggested.
 3. M3 in the fresh rooms at or under 2 at units 2 and 3: failed at unit 2 in F1 under both readings (3 and 4), split
@@ -120,13 +125,17 @@ unasked uses the meeting, which the blind readers were not given, so only M4's t
 
 My judgement, from these counts: what the group's history adds that reading this book together does not is the habit
 of distrusting agreement out loud, with its own past as the reason, and, for a while, references to that past. The
-fresh rooms correct shared readings as readily, through the text, without that habit; and it did not grow in them
-over four units.
+fresh rooms correct shared readings of the book through the text, as often as the group by my count and more often by
+the blind readers', without that habit; and the habit did not grow in them over four units.
 
 ## Limits
 
 - G ran once and F twice; G's own spread between runs is unknown, so a difference from G larger than F1 against F2 is
   consistent with history and with one G run landing where it did.
+- Written after reading, in part: the M2 extension was written after I had read the group's units 2 to 5 (so it leans
+  to recall, and every hit is read by hand); I read the group's letters and meetings before the fresh rooms ran; the
+  M2 applications and the M3/M3b line were written while reading, each rechecked against every earlier unit. The
+  blind readers, who had the standards and none of my readings, are the check on this.
 - Store size: over 1,000 memories against 15 to 152. A difference may come from recall over a larger store as well as
   from what it holds; this design cannot separate them.
 - The six personas are the same in every room. Habits shared by all three rooms (one reader finding a detail, the
