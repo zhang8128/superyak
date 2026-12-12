@@ -99,7 +99,7 @@ chosen book, the picks as counts, and short marked quotes leave it.
 The suggestions are taken: the passage reads "which he wrote himself; you read each a chapter at a time",
 `choosing_words`'s return shape is given, and `choosing_dir()` is said to be unchanged under What changes.
 
-## Building draft 2 (12-12; not run yet)
+## Building draft 2 (12-12)
 
 - Red first: 7 new test cases in test_group.py (the first choosing's words byte for byte; the second's naming both
   books in order; a later choosing refusing, at 3, 4 and 10; a second choosing's real path, the process faked; a
@@ -129,3 +129,11 @@ The suggestions are taken: the passage reads "which he wrote himself; you read e
   were there at the first choosing and are in its record.
 - The private files after the build: group.py sha256 4377a9433a91c208..., test_group.py ddbff36ff1168690...; they
   stay in the private folder.
+- Review 2, of the build (APPROVE, no required changes; `2026-12-12-reading-group-choosing-2-review-2.md`). Its four
+  mutants: three killed, one survived, `n == 1` widened to `n <= 1`, which no caller can reach (`choosing_dir()`
+  starts at 1). Suggestion 1, taken: the refusal test also runs at 0 and -1; against that mutant it fails twice, with
+  the controls passing before and after. Suggestion 2, taken: the test fake knows a proposal by `group.PROPOSE_REST`
+  itself, not a copied line. 118 group tests, 296 in all; group.py unchanged (sha256 4377a9433a91c208...),
+  test_group.py e5f29076ddc7c21b.... The reviewer's own copy showed 5 failures and 24 errors before and after alike;
+  they came from two backups older tests read (group.py.bak-before-read, group.py.bak-before-choose) and repair.py,
+  which I left out of its bundle. All three are in the private folder, where every test passes.
