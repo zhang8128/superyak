@@ -261,7 +261,8 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   mistake). Listed apart in every arm: F1 2, F2 4, G 0; the wording stays as fixed, since changing it after the data
   would be a measure chosen by its result. Second, M4 can't separate memory from habit here: the fresh after-notes
   are short keep-lists (230 words in each fresh arm, G 941), and M4 reads only after-notes.
-- Next: write up the comparison for the north-star section's question, with its limits; the reading group goes on.
+- Written up for the north-star section's three questions, with its limits: the results folder's README.md.
+- Next: what would test it further (that README's last section); the reading group goes on.
 
 ## Review 3: what it changed
 
