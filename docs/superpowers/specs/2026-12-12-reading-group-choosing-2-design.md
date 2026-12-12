@@ -98,3 +98,34 @@ chosen book, the picks as counts, and short marked quotes leave it.
 3. Required 3: the refusal's exact words and type, `SystemExit` ending "Nothing asked."
 The suggestions are taken: the passage reads "which he wrote himself; you read each a chapter at a time",
 `choosing_words`'s return shape is given, and `choosing_dir()` is said to be unchanged under What changes.
+
+## Building draft 2 (12-12; not run yet)
+
+- Red first: 7 new test cases in test_group.py (the first choosing's words byte for byte; the second's naming both
+  books in order; a later choosing refusing, at 3, 4 and 10; a second choosing's real path, the process faked; a
+  third choosing leaving its folder as found). 6 failed on the missing `choosing_words`; the seventh, the third
+  choosing, failed because the program ran the whole choosing instead of refusing (it reached the picks, where the
+  fake had none). The 109 earlier tests passed throughout.
+- One change to a fake: the test's `Readers` knew a proposal by its opening, `PROPOSE`; it now knows one by its
+  closing line, "BOOK: <title> | <author>", which every choosing's proposal prompt ends with.
+- Green: `PROPOSE_REST` holds everything after the first sentence, once; `PROPOSE` is rebuilt from it and was
+  compared with the old string before the file was written (identical). `CHOOSING_2` is the second passage, its
+  second sentence taken from `CHOOSING` rather than retyped. `choosing_words(n)` as the spec gives it. `propose()`
+  takes `words`; `choose()` calls `choosing_words` on the line after `choosing_dir()`, before the catalogue. 116
+  group tests pass; with the fresh, measures and blind suites, 294.
+- Mutants, 7, each parse-checked, the controls passing before and after, the file restored by copy and compared: a
+  later choosing given the second's words; the words resolved only at the proposals (after the fetch and the
+  seeding); `propose` sending `CHOOSING` as its book; `propose` sending the old `PROPOSE`; `choose` asking always for
+  choosing 1's words; the second passage without its second sentence; the refusal a ValueError. All 7 killed.
+- The dry run: the real `choose()` and `turn()` in a scratch folder with `choosing/01/book.txt`, only the process
+  replaced (any command but claude refused), seeding a no-op, a one-book stand-in catalogue. 6 first turns, one a
+  reader, and 18 resumed turns; the talk, the picks and `book.txt` ran through. I read the six appended system
+  prompts and the proposal prompt whole: each names both books in order; no identity ends on The Final Empire (Cora
+  keeps her fantasy and The Hobbit, which are hers); none says "this book"; the six proposal prompts are the same,
+  opening "The group has finished The Interesting Narrative of the Life of Olaudah Equiano." The real `choosing/`
+  still holds only `01`.
+- Unchanged and seen in the dry run, outside this spec: the system prompt's general text says "this conversation ends
+  after each chapter" at a choosing too, and has a line break inside "Use recall when you want to / return". Both
+  were there at the first choosing and are in its record.
+- The private files after the build: group.py sha256 4377a9433a91c208..., test_group.py ddbff36ff1168690...; they
+  stay in the private folder.
