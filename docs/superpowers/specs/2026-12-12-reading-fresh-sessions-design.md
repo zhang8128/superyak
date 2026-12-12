@@ -13,8 +13,11 @@ Equiano's unit 1 (12-12) is the first sitting of a new book, so it is the first 
 
 ## What the group's sitting showed (the observation, not yet a finding)
 
-At Equiano's unit 1 (07:26 to 07:36 UTC 12-12), each of the six letters, written alone, cited the same three things:
-the two "ought"s of the dedication, the African name signed first, and "Printed for and sold by the Author". In the
+At Equiano's unit 1 (07:26 to 07:36 UTC 12-12), the six letters, written alone, converged on three things. Counted by
+the measure script (12-12; first written here as six of six for all three, which was my impression, not a count):
+the two "ought"s of the dedication, 6 of 6; the signature "Olaudah Equiano, or Gustavus Vassa", quoted by 6 of 6,
+of whom 4 remark that the African name comes first (my reading; the other two take up the "or"); and "Printed for
+and sold by the Author", 5 of 6 (one letter doesn't cite it, nor paraphrase it). In the
 meeting one reader warned that six readers agreeing might be a shared bias, and flagged it again when the room agreed
 with her. Five of the six letters took up a practice from the first book (naming where they wanted to rewrite the
 author). Measured with no run (M2's rule and split below, its hits read one by one): 10 of 223 letter sentences
@@ -217,4 +220,9 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   config.toml is a link to a copy in a decoy folder that only the witness treats as unreadable, and the witness must
   name that read (it did: one fault, the decoy; the server ran as usual). Rerun with the planted control as a fourth
   condition: all 6 killed, 0 survivors. 86 tests, and the group's 109.
-- Next: the measure script (M1 to M4) and its fresh review, which also reads steps 2 and 3's changes of method.
+- The measure script, begun (12-12): the normal form, quote pairing and sentence split, then M1's spans, citations,
+  figures and G's three items, each test first. Known cases on G's unit-1 letters: 223 sentences, 218 straight marks,
+  0 curly, as the observation states. G's three items came out 6, 6 and 5, not the observation's six of six for all
+  three; one letter doesn't cite the printing line. The observation above is corrected, and so is the all-hands post
+  that said it.
+- Next: the rest of the measure script (M2's hits, M3 and M4's material, the arm runner), then its fresh review.
