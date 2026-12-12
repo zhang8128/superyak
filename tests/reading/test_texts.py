@@ -71,6 +71,66 @@ def test_a_line_break_inside_a_paragraph_is_a_space(tmp_path):
     assert body(tmp_path, "<p>one<br/>two<br></br>three</p>").paragraphs == ["one two three"]
 
 
+
+# Gutenberg's EPUB3 (ebookmaker) sets verse and some headings in divs, outside every <p>: in Equiano's Narrative
+# (#15399, 12-12) 1,181 words of the book's own verse, the author's poem of 725 words among them, and headings such as
+# "VOLUME II" and "THE END." A div whose classes name a heading level or verse is a paragraph; other divs are not.
+STANZA = ('<div class="poem"><div class="stanza"> <span>"Oh Jove! O father!<br/> </span>\n <span>That we must '
+          'perish,<br/> </span> </div>\n<div class="stanza"><span>A second stanza.<br/></span></div></div>')
+
+
+def test_each_stanza_of_gutenbergs_verse_is_a_paragraph_with_its_lines_marked(tmp_path):
+    parsed = body(tmp_path, f"<p>before</p>{STANZA}<p>after</p>")
+    assert parsed.paragraphs == ["before", '"Oh Jove! O father! / That we must perish,', "A second stanza.", "after"]
+    assert parsed.quotes == [False] * 4 and parsed.dropped_words == 1   # the head's title only
+
+
+def test_blank_lines_in_verse_leave_no_empty_line(tmp_path):
+    parsed = body(tmp_path, '<div class="stanza"><br/>one<br/><br/>  <br/>two<br/></div>')
+    assert parsed.paragraphs == ["one / two"]
+
+
+def test_text_directly_in_a_poem_is_verse_too(tmp_path):
+    parsed = body(tmp_path, '<div class="poem">line one<br/>line two</div><div>loose</div>')
+    assert parsed.paragraphs == ["line one / line two"] and parsed.dropped_words == 2
+
+
+def test_gutenbergs_heading_divs_are_paragraphs(tmp_path):
+    parsed = body(tmp_path, '<div class="h4" id="VOLUME_II">VOLUME II</div><div class="smcap h4">LIST of '
+                            'SUBSCRIBERS.</div><p>x<br/>y</p><div class="h5">THE END.</div>')
+    assert parsed.paragraphs == ["VOLUME II", "LIST of SUBSCRIBERS.", "x y", "THE END."]
+
+
+@pytest.mark.parametrize("level", ["h1", "h2", "h3", "h4", "h5", "h6"])
+def test_every_heading_level_as_a_div_is_a_paragraph(tmp_path, level):
+    assert body(tmp_path, f'<p>a</p><div class="{level}">A HEADING</div>b').paragraphs == ["a", "A HEADING"]
+
+
+def test_a_line_break_in_a_heading_div_is_a_space_as_in_a_paragraph(tmp_path):
+    parsed = body(tmp_path, '<div class="h4">MISCELLANEOUS<br/>VERSES,<br/> </div>')
+    assert parsed.paragraphs == ["MISCELLANEOUS VERSES,"]
+
+
+def test_text_in_a_poem_after_a_stanza_is_still_verse(tmp_path):
+    parsed = body(tmp_path, '<div class="poem"><div class="stanza">a<br/>b<br/></div>c<br/>d</div>after')
+    assert parsed.paragraphs == ["a / b", "c / d"]
+
+
+def test_a_stray_div_end_closes_nothing(tmp_path):
+    parsed = body(tmp_path, '<p>a</p></div>loose<div class="h4">B</div></div>more')
+    assert parsed.paragraphs == ["a", "B"] and parsed.dropped_words == 1 + 1 + 1   # the title, loose, more
+
+@pytest.mark.parametrize("cls", ["secthead", "agate", "blockquot", "h45", "xh4", "poems", "", None])
+def test_other_divs_stay_containers(tmp_path, cls):
+    attr = "" if cls is None else f' class="{cls}"'
+    parsed = body(tmp_path, f"<p>first</p><div{attr}>loose words<p>kept</p>more loose</div>")
+    assert parsed.paragraphs == ["first", "kept"] and parsed.dropped_words == 1 + 2 + 2   # the head's title, the div
+
+
+def test_a_container_inside_verse_keeps_it_verse_and_closing_it_ends_nothing(tmp_path):
+    parsed = body(tmp_path, '<div class="stanza"><div class="i2">one<br/></div>two<br/></div>after')
+    assert parsed.paragraphs == ["one / two"] and parsed.dropped_words == 2   # "after" and the head's title
+
 def test_a_new_paragraph_closes_an_unclosed_one(tmp_path):
     parsed = body(tmp_path, "<p>a<p>b</p>c")
     assert parsed.paragraphs == ["a", "b"] and parsed.dropped_words == 2

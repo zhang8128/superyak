@@ -3,9 +3,11 @@
 Only the standard library parses, so the machine that reads and the machine that keys get the same bytes from the
 same file: a unit's sha256 is what both compare before any key is written.
 
-An epub's paragraphs are the text of its paragraph-like elements and block quotes. Text in neither is dropped and its
-words counted, because converted epubs carry debris between paragraphs (The Final Empire has stray "1"s, one inside
-its Prologue, that would otherwise read as chapter 1's heading).
+An epub's paragraphs are the text of its paragraph-like elements and block quotes, and of the divs Gutenberg's EPUB3
+uses for verse (each stanza a paragraph, its lines kept as " / ") and for some headings. Text in none of them is
+dropped and its words counted, because converted epubs carry debris between paragraphs (The Final Empire has stray
+"1"s, one inside its Prologue, that would otherwise read as chapter 1's heading) and Gutenberg's licence sits in
+plain divs.
 
 A book is split by a committed `Rule`: an optional start marker (the reading begins there, and the text between it and
 the first heading opens unit 1, as an epigraph before a prologue does), its headings in order (a heading found before
@@ -30,6 +32,12 @@ CONTAINER_NS = "{urn:oasis:names:tc:opendocument:xmlns:container}"
 OPF_NS = "{http://www.idpf.org/2007/opf}"
 PARAGRAPHS = {"p", "p1", "h1", "h2", "h3", "h4", "h5", "h6", "li"}   # p1: The Final Empire's typo for p, twice
 QUOTES = {"blockquote"}                                              # its epigraphs: blockquote > blockquote > i
+# Gutenberg's EPUB3 sets verse and some headings in divs, outside every <p> (Equiano's Narrative, 12-12): a div with one
+# of these classes is a paragraph. A verse stanza keeps its line breaks as " / "; LINE marks one while gathering
+# (XHTML cannot hold a NUL, so no book text is mistaken for it).
+VERSE_DIVS = {"poem", "stanza"}
+HEADING_DIVS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+LINE = "\x00"
 MAX_MEMBER_BYTES = 64 * 1024 * 1024   # a whole novel in one document is under 5 MB
 MAX_BOOK_BYTES = 64 * 1024 * 1024     # every spine document read, together
 
@@ -70,7 +78,9 @@ class _Paragraphs(HTMLParser):
     """The text of each paragraph-like element and block quote, in document order. A paragraph's start closes an open
     one, and a quote's end closes a paragraph left open inside it, as in HTML. Every state change first flushes the
     text gathered under the state before it. (A set of other blocks that also flushed, div, td and the like, changed
-    none of The Final Empire's 39 unit fingerprints, so it was removed, 2026-12-02.)"""
+    none of The Final Empire's 39 unit fingerprints, so it was removed, 2026-12-02.) A div is a paragraph only when
+    its classes name verse or a heading level (12-12); The Final Empire's parse and all 40 of its unit fingerprints
+    stayed the same."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -80,9 +90,12 @@ class _Paragraphs(HTMLParser):
         self._buf: list[str] = []
         self._in_paragraph = False
         self._quotes = 0
+        self._divs: list[str] = []   # each open div: "verse", "heading", or "" for a container
+        self._verse = 0              # open verse divs
 
     def _flush(self) -> None:
-        text = " ".join("".join(self._buf).split())
+        lines = (" ".join(part.split()) for part in "".join(self._buf).split(LINE))
+        text = " / ".join(line for line in lines if line)
         if text:
             if self._in_paragraph or self._quotes:
                 self.out.append(text)
@@ -93,15 +106,23 @@ class _Paragraphs(HTMLParser):
                 self.dropped_words += len(text.split())
         self._buf = []
 
-    def handle_starttag(self, tag: str, _attrs: Any) -> None:
+    def handle_starttag(self, tag: str, attrs: Any) -> None:
         if tag == "br":
-            self._buf.append(" ")
+            self._buf.append(LINE if self._verse else " ")
         elif tag in PARAGRAPHS:
             self._flush()
             self._in_paragraph = True
         elif tag in QUOTES:
             self._flush()
             self._quotes += 1
+        elif tag == "div":
+            classes = set((dict(attrs).get("class") or "").split())
+            kind = "verse" if classes & VERSE_DIVS else "heading" if classes & HEADING_DIVS else ""
+            self._divs.append(kind)
+            if kind:
+                self._flush()
+                self._in_paragraph = True
+                self._verse += kind == "verse"
 
     def handle_endtag(self, tag: str) -> None:
         if tag in PARAGRAPHS:
@@ -111,6 +132,12 @@ class _Paragraphs(HTMLParser):
             self._flush()
             self._in_paragraph = False
             self._quotes = max(0, self._quotes - 1)   # a stray end tag must not leave a truthy -1
+        elif tag == "div" and self._divs:              # a stray end tag closes nothing
+            kind = self._divs.pop()
+            if kind:
+                self._flush()
+                self._verse -= kind == "verse"
+                self._in_paragraph = self._verse > 0  # the rest of a poem, after a stanza, is still verse
 
     def handle_data(self, data: str) -> None:
         self._buf.append(data)

@@ -325,3 +325,25 @@ after.
 - Suggestions: the 231 counted from a read sample of 40; the prompts' words given, saying any book may be named; a
   new line looked up by the same `look_up`; the files named; a fresh `blocks.jsonl`; refused once the next choosing
   exists.
+
+## Draft 4 (12-12): the second book keeps its verse (to be reviewed with its unit rule)
+
+Reading the structure of the fetched book, Equiano's Narrative (#15399), showed the parser dropping the book's own
+text. Gutenberg's EPUB3 sets verse as div.poem > div.stanza > span lines, and some headings as div.h4 and div.h5
+("VOLUME II", "END OF THE FIRST VOLUME.", "THE END."), outside every <p>. The parser read only paragraph-like
+elements and block quotes, so 1,194 words of the book were dropped: Equiano's own poem, "Miscellaneous Verses" (725
+words), the verse he quotes in his chapters, and those headings. The readers would never have met them.
+
+- The change, in reading/texts.py: a div whose classes include poem or stanza is verse. Each stanza is one paragraph,
+  its line breaks kept as " / ", the usual way to quote verse in prose; every other paragraph is one line of text, so
+  a newline would be a new kind of text. A div whose classes include h1 to h6 is a paragraph, as a heading element
+  is, its line breaks spaces. Every other div stays a container, as before, so Gutenberg's licence (in plain divs and
+  its secthead and agate divs) stays dropped.
+- Controls: The Final Empire's parse is byte-identical before and after (8,085 paragraphs, 6 dropped words, all 40
+  unit fingerprints). Equiano's now drops 2,709 words: the licence's 2,661, and 48 of documents' head titles and
+  Gutenberg's start and end markers, each listed.
+- Tests: 22 new test cases (10 functions), 194 in tests/reading. 19 mutants: 18 killed; the survivor turns a missing
+  class attribute into the class "None", which matches nothing either way, so it is equivalent.
+- Draft 8's measurement book is still to be drawn, so no pinned parse but The Final Empire's depends on the parser.
+- Next: Equiano's unit rule in books.py, pinned to sha256 7179ce6c76904a45 (first 16 hex); then this draft and the
+  rule go to a fresh reviewer together, before any sitting.
