@@ -157,3 +157,14 @@ the section verbatim and review 1's changes taken in substance, and asked for fi
 4. All six of G's transcripts are checked for the model: 377 records, every one claude-opus-5-5.
 5. Isolation is enforced under sandbox-exec for writes, reads and the network, with a control by the same method.
 Its optional points are taken too: the line on minds, the note on `pitched`, the apostrophe and the title page.
+
+## Building draft 3
+
+- Step 1 (12-12): fresh.py, beside group.py in the private folder, builds an arm's folder from the named files only
+  and checks it before a run: no unit or readers folder, the three file pins and the two code pins (each path at its
+  commit, with nothing changed or untracked in it). Test-first: 27 tests, red on a skeleton, then green; the group's
+  109 still pass. 18 mutants of its guards, each applied once in its own run with controls before and after: 17
+  killed, after one survivor ("check's default commits empty") got its test; 1 equivalent ("git failure not seen":
+  a failed git log prints nothing, so the commit comparison already fails). The real pins hold in G as it stands
+  (checked read-only; no arm built).
+- Next: the faked runs (prompts in the arm's folder against a clone of G's), then the sandbox check with its control.
