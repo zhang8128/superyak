@@ -152,5 +152,11 @@ posted: every proposal and whether it was available, the picks each book had, an
   could be read at the choosing as "don't name the sequel". At a sitting both read as before (a test compares the
   whole prompt byte for byte with the one before the change); at the choosing the second says "Whatever book the
   group chooses, let the others meet it fresh: don't tell them what happens in it, even if you think you know it."
+- While building (12-12): the catalogue is fetched by the Mac's curl, which verifies Gutenberg's certificate
+  (SSL.com) against the Mac's keychain; this venv's Python refused the same chain. Verification is never turned off,
+  and a failed fetch leaves no file. A real fetch through the built code at 03:25Z: 21,290,329 bytes, 61,977 rows of
+  Text in en. Frankenstein, Pride and Prejudice, The Time Machine and Moby Dick were found (#84, #1342, #35, #15: of
+  Moby Dick's editions the lowest number, by the rule above, not the better-known #2701); The Well of Ascension was
+  not found; Mistborn was Andy's file.
 - After approval, before any code (12-12): where the code lives, as above; draft 2's "existing fake turns" were not
   there. Nothing the readers see or the rules decide changed.
