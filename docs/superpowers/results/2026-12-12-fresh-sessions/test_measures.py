@@ -277,7 +277,7 @@ def test_the_hand_readings_give_the_judged_counts():
               "turns": [["Ada", 1, "t"], ["Basil", 1, "t"], ["Cora", 2, "t"]]}
     reads = {"m2_kept": [0, 1], "m3": [2], "m4_unasked": ["ada"], "m4_asked": ["basil", "cora"]}
     assert m.summary(counts, record, reads) == {"m2_kept": 2, "m2_rate": 0.05, "m3_turns": 1, "m4_unasked": 1,
-                                                "m4_asked": 2}
+                                                "m4_asked": 2, "names_order": 0}
 
 
 @pytest.mark.parametrize("bad", [{"m2_kept": [3]}, {"m2_kept": [0, 0]}, {"m3": [-1]}, {"m4_asked": ["dev"]},
@@ -288,3 +288,43 @@ def test_a_reading_that_points_at_nothing_or_twice_is_refused(bad):
     reads = {"m2_kept": [], "m3": [], "m4_unasked": [], "m4_asked": []} | bad
     with pytest.raises(ValueError):
         m.summary(counts, record, reads)
+
+
+# Review 3's required changes
+def test_gs_items_hold_only_on_word_boundaries():
+    # Change 1: "thought to regard" is not "ought to regard"
+    index = m.unit_index("We thought to regard him kindly. Then printed for and sold by the authority.")
+    arm = {"ada": m.citations('"thought to regard him kindly" and "printed for and sold by the authority"', index)}
+    assert m.g_items(arm, index) == {"ought": 0, "names": 0, "printed": 0}
+
+
+def test_the_name_order_reading_is_a_validated_list_of_readers():
+    # Change 2: item (b)'s hand reading, whether the letter remarks on the order of the two names
+    counts = {"readers": ["ada", "basil", "cora"], "letter_sentences": 40}
+    record = {"m2": [], "turns": []}
+    assert m.summary(counts, record, {"names_order": ["ada", "cora"]})["names_order"] == 2
+    for bad in (["dev"], ["ada", "ada"]):
+        with pytest.raises(ValueError):
+            m.summary(counts, record, {"names_order": bad})
+
+
+def test_mixed_marks_the_open_kind_holds_the_other_as_text():
+    # Change 5: whichever kind is open keeps the other kind's marks as plain text until it closes
+    assert m.quotes(f'He said {LQ}a "b" c{RQ} and "d {LQ}e{RQ} f".').texts == ['a "b" c', f"d {LQ}e{RQ} f"]
+
+
+@with_g
+def test_the_groups_unit_1_gives_every_known_figure():
+    # Change 3: every figure given to the reviewer, from the group's own files
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import group
+    unit, _, _ = group.chosen_unit("equiano", 1, group.READERS)
+    counts, record = m.measure_arm(G_UNIT_1, unit.text)
+    assert counts["unit_sentences"] == 30 and counts["letter_sentences"] == 223
+    assert counts["m1"]["cited_by"] == {1: 0, 2: 2, 3: 1, 4: 0, 5: 3, 6: 3} and counts["m1"]["distinct"] == 9
+    assert counts["m1"]["jaccard"] == pytest.approx(0.673015873015873) and counts["m1"]["unmatched"] == 12
+    assert counts["m1"]["words_cited_by"] == {1: 15, 2: 2, 3: 3, 4: 1, 5: 1, 6: 0}
+    assert counts["g_items"] == {"ought": 6, "names": 6, "printed": 5} and counts["m2_hits"] == 10
+    assert (counts["rounds"], counts["spoken"], counts["listens"]) == (9, 33, 21)
+    assert len(record["m2"]) == 10 and len(record["turns"]) == 33

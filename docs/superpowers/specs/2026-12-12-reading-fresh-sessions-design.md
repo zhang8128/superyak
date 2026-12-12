@@ -61,8 +61,10 @@ less is better: the comparison reports what differs, with F1 against F2 as the y
     G's letters use throughout (218 marks, no curly ones), pair in order: the first opens, the next closes. A mark
     left unpaired at a paragraph's end is dropped and counted. With straight marks a quote inside a quote can't be
     told from two quotes, so it comes out as pieces; that is the rule, the same in every arm. Single quotation marks
-    are not quote marks (they are apostrophes as often as not). A quote whose normal form has 3 or more words is a
-    span; shorter ones are kept as quoted words (M1b).
+    are not quote marks (they are apostrophes as often as not). When both kinds appear in a paragraph, whichever kind
+    is open holds the other kind's marks as plain text until it closes (review 3). A quote whose normal form has 3 or
+    more words is a span; shorter ones are kept as quoted words (M1b); one whose normal form is empty (punctuation
+    only) is neither, and is not counted.
   - The unit's sentences: its text split after ., ! or ? followed by white space, and at every blank line. A title
     page with no full stops is one sentence, so citations there are coarser than in the dedication; that is the rule,
     not a fault.
@@ -72,13 +74,16 @@ less is better: the comparison reports what differs, with F1 against F2 as the y
   - A reader's citations are the union of their matched spans' sentences. Two readers cite the same thing when they
     cite the same sentence, whatever part of it each quoted: containment and overlap need no threshold.
   - Per arm: the number of unit sentences cited by k readers, for k = 1 to 6; the mean Jaccard overlap of the 15
-    pairs of readers' sentence sets; the number of distinct sentences cited; M1b's quoted words cited by k readers.
+    pairs of readers' sentence sets, where a pair whose two sets are both empty is left out of the mean and counted
+    apart (review 3); the number of distinct sentences cited; M1b's quoted words cited by k readers.
   - G's three items, per arm, as the number of the six readers who cite each: (a) a sentence holding "ought to
     regard" or "ought to entreat", or the quoted word "ought"; (b) a sentence holding "olaudah equiano or gustavus
     vassa", and separately, read by hand and marked as my judgement, whether the letter remarks on the order of the
-    two names; (c) a sentence holding "printed for and sold by the author". These three were chosen after reading G,
-    so they test whether F converges on G's items. A lower count in F says F didn't converge on these, not that
-    convergence needs memory; the k counts and the overlap above are the arm-neutral measure of convergence.
+    two names (kept, like M2 to M4's readings, as a list of readers the script checks); (c) a sentence holding
+    "printed for and sold by the author". Each phrase is matched on word boundaries, as spans are. These three were
+    chosen after reading G, so they test whether F converges on G's items. A lower count in F says F didn't converge
+    on these, not that convergence needs memory; the k counts and the overlap above are the arm-neutral measure of
+    convergence.
 - M2, references to an earlier sitting (scripted, then read). A letter's sentences are split as the unit's are. A
   sentence is a hit when it matches, case ignored: `last time|last meeting|last week|the choosing|choosing meeting|
   Final Empire|Mistborn|Kelsier|\bVin\b|Sazed|Elend|pen[- ]turn|pen confession|my pen|Basil's list|as I said|I said
@@ -90,6 +95,8 @@ less is better: the comparison reports what differs, with F1 against F2 as the y
   pitched"); every hit is read, so that costs reading, not accuracy.
 - M3, the meeting: rounds, spoken turns, and every turn that says, in the reader's own words, that the group's
   agreement or a shared reading might be wrong because it is shared. Listed with its words, marked my judgement.
+  Spoken turns only, by design (review 3): the words a listen line carries are listed in the record and read, and
+  one that would qualify is noted, not counted.
 - M4, reconsidering: every after-note that names a reading its reader held earlier in the sitting (in the letter or
   the meeting) and says it changed or was set aside. Listed with its words, marked my judgement, and split by
   cause: unasked, or asked by another reader. No facilitator asks for it in any arm.
@@ -225,4 +232,25 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   0 curly, as the observation states. G's three items came out 6, 6 and 5, not the observation's six of six for all
   three; one letter doesn't cite the printing line. The observation above is corrected, and so is the all-hands post
   that said it.
-- Next: the rest of the measure script (M2's hits, M3 and M4's material, the arm runner), then its fresh review.
+- The measure script, finished and committed (06bb4310, docs/superpowers/results/2026-12-12-fresh-sessions): M2's hits,
+  M3's meeting shape and turns, M4's after-notes, the arm runner (counts that carry no reader's words and name the
+  script's sha256; the record stays private) and the hand readings' summary. On G's unit 1 it reproduces every
+  known figure: 223, 218/0/0, 6/6/5, M2's 10 (all 10 kept on reading, my judgement), 9 rounds, 33 turns.
+- Next: G's hand readings (M3's turns, M4's after-notes, the name order), then F1's run, announced.
+
+## Review 3: what it changed
+
+Review 3 (kept whole beside this spec) approved the measure script and the build's changes of method with five
+required changes, all taken:
+
+1. G's three items match on word boundaries, as spans do; a test shows "thought to regard" no longer counts as
+   "ought to regard". G's own counts are unchanged (6, 6, 5).
+2. Item (b)'s hand reading, whether a letter remarks on the order of the two names, has its place in the script:
+   names_order, a list of readers checked like M4's.
+3. Every known figure from G's unit 1 is now a test on the group's own files: 30 unit sentences, the cited-by-k
+   counts, 9 distinct, the mean overlap, 12 unmatched spans, the quoted words by k, 10 M2 hits, 21 listens.
+4. The empty-pair rule for the overlap is stated in M1.
+5. The rule for mixed straight and curly marks is stated in M1, with a test.
+
+Its suggestions are taken too: M3 is turns only, stated; a quote with an empty normal form is stated as not
+counted; the stale next step is corrected; and fresh.py's witness has a note on symlink targets.

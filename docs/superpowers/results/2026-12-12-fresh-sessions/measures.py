@@ -157,7 +157,8 @@ def g_items(arm: dict[str, Citations], index: Index) -> dict[str, int]:
     """For each of G's three items, how many readers cite a sentence holding it ("ought" also as a quoted word).
     Chosen after reading G: they ask whether an arm converges on G's items, not whether it converges."""
     def holds(reader: Citations, phrases: tuple) -> bool:
-        return any(p in normal(index.sentences[i]) for i in reader.sentences for p in phrases)
+        # On word boundaries, as locate() matches: "thought to regard" does not hold "ought to regard" (review 3).
+        return any(f" {p} " in f" {normal(index.sentences[i])} " for i in reader.sentences for p in phrases)
     return {"ought": sum(holds(c, G_ITEMS["ought"]) or "ought" in c.words for c in arm.values()),
             "names": sum(holds(c, G_ITEMS["names"]) for c in arm.values()),
             "printed": sum(holds(c, G_ITEMS["printed"]) for c in arm.values())}
@@ -247,7 +248,8 @@ def write_arm(unit: Path, text: str, out: Path) -> dict:
 def summary(counts: dict, record: dict, reads: dict) -> dict:
     """The judged counts from the hand readings (each marked my judgement where reported): M2's kept hits, by their
     place in record["m2"]; M3's turns, by their place in record["turns"]; M4's readers, unasked or asked by another
-    reader. A reading that points at nothing, or at the same thing twice, is refused."""
+    reader; and item (b)'s readers whose letter remarks on the order of the two names (names_order). A reading that
+    points at nothing, or at the same thing twice, is refused."""
     def places(key: str, size: int) -> list[int]:
         chosen = reads.get(key, [])
         if any(not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < size for i in chosen) \
@@ -257,14 +259,15 @@ def summary(counts: dict, record: dict, reads: dict) -> dict:
     kept = places("m2_kept", len(record["m2"]))
     turns = places("m3", len(record["turns"]))
     unasked, asked = reads.get("m4_unasked", []), reads.get("m4_asked", [])
-    for key, names in (("m4_unasked", unasked), ("m4_asked", asked)):
+    order = reads.get("names_order", [])
+    for key, names in (("m4_unasked", unasked), ("m4_asked", asked), ("names_order", order)):
         if any(n not in counts["readers"] for n in names) or len(set(names)) != len(names):
             raise ValueError(f"{key} names a reader not in this arm, or twice: {names}")
     if set(unasked) & set(asked):
         raise ValueError(f"a reader is both unasked and asked: {sorted(set(unasked) & set(asked))}")
     sentences_in_letters = counts["letter_sentences"]
     return {"m2_kept": len(kept), "m2_rate": len(kept) / sentences_in_letters if sentences_in_letters else 0,
-            "m3_turns": len(turns), "m4_unasked": len(unasked), "m4_asked": len(asked)}
+            "m3_turns": len(turns), "m4_unasked": len(unasked), "m4_asked": len(asked), "names_order": len(order)}
 
 
 if __name__ == "__main__":
