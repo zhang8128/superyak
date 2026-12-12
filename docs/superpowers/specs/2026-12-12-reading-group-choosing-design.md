@@ -301,6 +301,13 @@ after.
   choosing 01, with fake turns that keep every first proposal, read the real words: basil's second try, elin's with
   Lagerlof's 14 titles (The Story of Gosta Berling first), and the notice listing Equiano fourth; the real folder
   untouched.
+- The second look ran (12-12, on the Mac). The first run stopped after its first two turns: turn() appends to
+  second/blocks.jsonl, and second/ was not made yet; the tests and the dry run had faked turn() itself, so that write
+  never ran. The two replies were read back whole from the readers' session files and noted in record.md, so nobody
+  was asked twice. turn() now makes the folder, and a test drives the real turn() with only the process faked (59
+  tests). A second dry run faked only the claude process. The rerun asked the six picks: basil had given Equiano's
+  full title and elin The Story of Gosta Berling (#56158, now found), the list held five books, and all six picked
+  Equiano (#15399), so second/book.txt holds gutenberg 15399.
 
 **Review 2's changes, all taken**
 
