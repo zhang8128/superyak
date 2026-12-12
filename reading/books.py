@@ -18,6 +18,7 @@ class Book:
     dropped_words: int   # words outside any paragraph, measured: the same file and parser always drop the same
     titles: tuple[str, ...] = ()   # the names a reader may give it, for the choosing sitting's look-up
     author: str = ""
+    labels: tuple[str, ...] = ()   # what a sitting calls each unit, one per heading; The Final Empire keeps its own
 
 
 BOOKS: dict[str, Book] = {
@@ -51,6 +52,8 @@ BOOKS: dict[str, Book] = {
              divider=r"LIST of SUBSCRIBERS\.",
              end="New original cover art included with this eBook is granted to the public domain."),
         dropped_words=2709,
+        labels=("the title page and the dedication",)
+        + tuple(f"Chapter {n}" for n in ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")),
     ),
 }
 

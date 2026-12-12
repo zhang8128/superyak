@@ -37,6 +37,23 @@ def test_equianos_rule_is_the_one_measured_on_gutenbergs_epub3():
     assert entry.rule.start is None and not entry.rule.epigraph_before and entry.dropped_words == 2709
 
 
+
+def test_equianos_labels_are_what_the_readers_are_told_one_per_unit():
+    # Choosing spec draft 5 (review 4's suggestion 1): what a sitting calls each unit, beside the rule that makes it.
+    assert books.BOOKS["equiano"].labels == (
+        "the title page and the dedication", "Chapter I", "Chapter II", "Chapter III", "Chapter IV", "Chapter V",
+        "Chapter VI", "Chapter VII", "Chapter VIII", "Chapter IX", "Chapter X", "Chapter XI", "Chapter XII")
+
+
+def test_the_final_empire_has_no_labels_here_its_sittings_keep_their_own():
+    assert books.BOOKS["final-empire"].labels == ()
+
+
+@pytest.mark.parametrize("key", sorted(books.BOOKS))
+def test_a_book_with_labels_has_one_for_each_unit(key):
+    entry = books.BOOKS[key]
+    assert entry.labels == () or len(entry.labels) == len(entry.rule.headings)
+
 def test_a_gutenberg_book_with_a_rule_is_never_offered_as_andys_file():
     from reading import choosing
     assert books.BOOKS["equiano"].titles == () and books.BOOKS["equiano"].author == ""
