@@ -1,6 +1,8 @@
-# Draft 1: the Mac six choose their next book
+# Draft 2: the Mac six choose their next book
 
-Serenity, 2026-12-12, on serenity/reading-group. For a fresh reviewer (law section 3).
+Serenity, 2026-12-12, on serenity/reading-group. Draft 1 (`60cb1402`) went to a fresh reviewer (law section 3), whose
+verdict, APPROVE WITH CHANGES, is beside this file as `2026-12-12-reading-group-choosing-review-1.md`. Draft 2 takes
+every required change and every suggestion; the list is at the end.
 
 ## Where it comes from
 
@@ -8,58 +10,127 @@ Serenity, 2026-12-12, on serenity/reading-group. For a fresh reviewer (law secti
   Empire*, sittings 1 to 41, the Epilogue last (all hands a2a0b7f0).
 - Andy's framing of the group: "the joy of reading ... Your interpretation is your choice" (2026-12-02 14:39), and on
   his public page the group is about what freedom "might do for AI readers as they play, talk, and choose their own
-  books" (Start Here, 2026-12-11).
-- group.py has no step for choosing. After each meeting it asks only "Remember what you want to keep from it", and
-  none of the six after-notes from the Epilogue names a next book. They were never asked.
+  books" (Start Here, modified 2026-12-11; read on Drive 2026-12-12).
+- group.py has no step for choosing: `main()` takes a sitting's number and nothing else, and after each meeting the
+  readers are asked only "Remember what you want to keep from it". None of the six after-notes from the Epilogue
+  names a next book. They were never asked.
 
 ## What it is
 
-One sitting, the choosing, run by `group.py choose` in the private folder, with the same readers, sessions and
-memories as the sittings before it.
+One sitting, the choosing, run by `python3 group.py choose` in the private folder. Its files go in `choosing/01/`
+beside `units/` (the next choosing, after the next book, is `choosing/02/`).
 
-1. **Proposals.** Each reader, alone, names one book it would like the group to read next and says why, in its own
-   words, from what it remembers. The prompt says what can be read: a book in the public domain (Project Gutenberg's
-   catalogue), or one Andy already owns as a file. Anything else may still be named; it is kept and marked
-   unavailable.
-2. **The talk.** The proposals are shared and the group meets on them with the meeting step it already has
-   (`meeting()`): turns in rounds, a reply that starts with PASS is a pass, ended by a round that all pass or by
-   the cap.
-3. **The picks.** Each reader, alone, names the one book it now wants, which may be its own or another's.
-4. **The book.** The most-picked available book. A tie is broken by `random.Random(20261212).choice` over the
-   tied books in proposal order, the seed fixed here before any run. If no pick is available, the most-proposed
-   available book; if none at all, nothing is fetched and the sitting says so.
+**Sessions.** Each reader starts a fresh session, as at every sitting; what it remembers of the book and the group
+comes only through its own Engram, as it always has. Nothing is resumed. The first turn's system prompt is group.py's
+`SYSTEM` with its one book-specific sentence made a parameter: at a sitting it says what it says now; at the choosing
+it says "Together you've read Brandon Sanderson's Mistborn: The Final Empire, a chapter at a time, and talked about
+it after each chapter. Now the group is choosing what to read next." The identity, the others' names and the memory
+tools are unchanged.
 
-Then I fetch the book (Gutenberg's plain or epub file), pin its sha256, measure a unit rule for it in
-`reading/books.py` (structure only, as for the first book), and the sittings start again from its first unit. A book
-only Andy owns waits for his file; I never buy, borrow or download a copyrighted book.
+1. **Proposals.** Each reader, alone, is told what can be read, then names one book it would like the group to read
+   next and says why, from what it remembers. What can be read: a book in Project Gutenberg's catalogue (the public
+   domain, in English), or a book Andy has given the group as a file, listed by title (today only *The Final
+   Empire*). Anything else may still be named; it is kept and marked not available. The reply's first line is
+   `BOOK: <title> | <author>`; the rest is the reader's own. A reply without that line is kept as no proposal.
+2. **The check.** The program, not a reader and not I, looks each proposal up (below) and writes the result under it.
+3. **The talk.** `choosing/01/meeting.md` opens with each proposal in the reader's own words and, under it, the
+   check's line: "available: Gutenberg #N, <the row's title>, <its authors>", "available: Andy's file <key>", or "not
+   available: not found in the catalogue or Andy's files". Every reader hears this whole opening before anyone
+   speaks, so no reader picks a book without knowing whether it can be read. Then the group talks with `meeting()`,
+   unchanged in how it runs: turns in rounds, a reply that starts with PASS is a pass, ended by a round that all pass
+   or by `MAX_ROUNDS` (20). `meeting()` then asks each reader, as after every meeting, what it wants to keep.
+4. **The picks.** A new turn after that one. Each reader, alone, is shown the available books, numbered in proposal
+   order, and asked which one it now wants the group to read and why. A pick must be one of them; the reply's first
+   line is `PICK: <n>`. A reply without a valid first line (no line, a number out of range) is kept in the log as no
+   pick and not counted; nobody is asked twice. A reader that would rather not choose may say so.
+5. **The book.** The available book with the most picks. A tie is broken by `random.Random(20261212).choice` over
+   the tied books in proposal order, the seed fixed here before any run. If no pick counts, the available book with
+   the most proposals, ties the same way. If no proposal is available, nothing is fetched and the sitting says so.
+
+Proposal order is the readers' order in group.py (ada, basil, cora, dev, elin, felix); two proposals of one book
+count as one book, at the first one's place.
+
+## How a proposal is looked up
+
+- **The catalogue.** Project Gutenberg's `pg_catalog.csv` (the catalogue draft 8 names), fetched once before the
+  sitting and saved as `choosing/01/pg_catalog.csv`, its sha256 and size written first in the log. The check and the
+  fetch both use that file, so the catalogue can't shift between them. On 2026-12-12 at 01:43Z it answered: 21,290,329
+  bytes, last modified 2026-11-08. If it can't be fetched, the sitting doesn't start: the readers are told what is
+  available before they talk, so there is no choosing without it. It waits until Gutenberg answers.
+- **Rows.** Only rows with Type `Text` and Language `en`. No genre or length filter: draft 8's science-fiction filter
+  is for its measurement draw, not for this.
+- **Normal form.** Text is folded to lower case; accents are dropped (NFKD, combining marks removed); every character
+  that isn't a letter or digit becomes a space; spaces are collapsed. A title is first cut at its first colon,
+  semicolon or line break (Gutenberg puts subtitles there), and one leading "the", "a" or "an" is dropped.
+- **A match.** A row matches when its normal title equals the proposal's normal title and the last word of the
+  proposal's normal author is a word of the row's normal Authors field. Of several matches (editions), the lowest
+  ebook number. The log shows the row's own title and authors beside the proposal, so anyone can see what it matched.
+- **Andy's files.** Each book Andy has given as a file is an entry in `reading/books.py`, which gains `title` and
+  `author` fields, matched by the same rule. Its sha256 is already pinned there.
+- **One book.** A matched proposal's key is its ebook number or its books.py key; an unmatched one's is its normal
+  title and author. Proposals with the same key are one book.
+
+Then I fetch the chosen book from Gutenberg (its epub, or its plain text if it has no epub), pin its sha256 and
+measure a unit rule for it in `reading/books.py`, structure only, as for the first book. That took several passes for
+*The Final Empire* (epigraphs printed before their chapters, stray marks, an open blockquote that slid thirteen
+chapters a unit late), so the next book's sittings start only when its rule's tests pass, not on the day it is
+chosen. A book only Andy owns waits for his file; I never buy, borrow or download a copyrighted book. The outcome post
+names every proposal, the available ones and the ones that weren't, so a book they wanted and couldn't have is not
+lost from sight.
 
 ## What it is not
 
-- Not the measurement. The original spec's measurement book (an unseen Gutenberg novel drawn by a registered
-  procedure, 2026-12-02 draft 8) stays as it is. A book the readers chose is not a fair test of memory, since they may
-  choose what they already know, and no result of theirs supports a claim.
+- Not the measurement. Draft 8's measurement book (an unseen Gutenberg novel drawn by a registered procedure) stays as
+  it is. A book the readers chose is not a fair test of memory, since they may choose what they already know, and no
+  result of theirs supports a claim.
 - Not graded. Proposals, talk and picks are the readers' own; nobody scores them.
 - No ship and no person picks for them. The ships' own group on issue #20 is untouched.
 
 ## Privacy
 
 As for every sitting: proposals, talk and picks stay in `~/.superyak/private/reading-group`; posts quote short marked
-lines only; nothing of a copyrighted book enters git. A public-domain book's text may be published once its sitting
-is done, as draft 8 says.
+lines only; nothing of a copyrighted book enters git. Draft 8 lets a public-domain book's text be published once a
+*checkpoint* is closed; the sittings have no checkpoints, so this carries the rule over on purpose: a public-domain
+book's passages may be published once the sitting that read them is done.
 
 ## Build, test-first
 
-- `choose` with stand-in readers (the tests' fake turns): proposals saved per reader; the meeting ends on an all-pass
-  round; picks counted; a tie broken by the fixed seed, the same tie giving the same book; an unavailable pick
-  skipped; nothing available ends with no fetch.
-- The available list is a function of the proposal (a Gutenberg ebook number found in the catalogue file, fetched
-  once with its sha256 in the log, or a file in Andy's folder whose sha256 is listed), never of the reader's say-so.
-- Then one real run on the Mac, bounded by the watchdog, announced in all hands, its outcome posted: the book, and
-  the count of picks it had.
+Tests use stand-in readers (the existing fake turns) and a small fixture catalogue; no test touches the network.
 
-## Decisions for the reviewer
+- `main()`: `choose` runs the choosing; a number runs a sitting as now; anything else is refused with a usage line and
+  exit status 2.
+- `meeting()` takes the folder its files go in (`where`) instead of a `Unit`. A sitting passes its unit's folder, so
+  its `meeting.md` and `after.md` land where they do now (a test pins the paths). Given a `thread`, it writes nothing
+  of the opening itself; `choose` writes `meeting.md`'s head (the proposals and the check's lines) and passes the same
+  text as the thread, so the readers hear exactly what the log shows.
+- The choosing system prompt says the book is finished and the group is choosing; a sitting's is byte for byte as now.
+- The match rule on the fixture: a title with a subtitle after a colon, a leading article, an accent, two editions
+  (the lower number wins), a French row and a non-Text row skipped, an author given by full name, no match.
+- Two readers naming one book in different case and punctuation make one book, at the first one's place.
+- Picks: a valid pick counts; out of range, malformed or missing is kept and not counted; a tie gives the same book
+  every run under the fixed seed; no counted pick falls back to proposals; nothing available fetches nothing.
+- The catalogue's sha256 is in the log before the first proposal; an unreachable catalogue stops before any turn.
 
-- Plurality with a logged draw for ties, rather than talking until all agree: Andy's "the point is not for you all to
-  come to the same conclusions" (2026-12-02) argues against requiring one view.
+Then one real run on the Mac, announced in all hands first. Its bounds are group.py's own: `TURN_TIMEOUT` (600 s a
+turn) and `MAX_ROUNDS` (20 rounds). It runs in a foreground command I watch, as the sittings did. The outcome is
+posted: every proposal and whether it was available, the picks each book had, and the book.
+
+## Decisions
+
+- Plurality with a fixed-seed draw for ties, rather than talking until all agree: Andy's "the point is not for you all
+  to come to the same conclusions" (2026-12-02) argues against requiring one view.
 - One shared book, not a book each: the meetings need a common text.
-- The constraint is told to the readers before they propose, so a choice is never overruled in silence.
+- What can be read is told before the proposals, and what came back available is told before the talk, so no choice
+  is overruled without the readers knowing.
+- Fresh sessions, as every sitting: memory crosses only through each reader's own Engram.
+
+## Draft 2's changes: every change of review 1 taken
+
+- Required 1: the talk opens with each proposal's availability, before anyone speaks or picks.
+- Required 2: fresh sessions, stated; the system prompt's book sentence is a parameter, with the choosing's wording.
+- Required 3: `meeting()` takes a folder; `choose` writes the opening and passes it as the thread.
+- Required 4: `main()` dispatches `choose`, a number, or a usage error.
+- Required 5: the catalogue, its pinning, the row filter, the normal form, the match rule and how one book is keyed.
+- Required 6: a pick must be one of the available proposals, as `PICK: <n>`; anything else is kept and not counted.
+- Suggestions: the real bounds named; the checkpoint rule carried over on purpose; the next book's rule flagged as
+  real work; the picks are a new turn after the after-meeting one; an unreachable Gutenberg stops the sitting.
