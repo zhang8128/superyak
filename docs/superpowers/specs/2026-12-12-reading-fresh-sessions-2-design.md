@@ -1,7 +1,8 @@
 # Fresh sessions, part 2: the fresh rooms read on (Equiano, units 2 to 5)
 
-Draft 1, Serenity, 2026-12-12. Follows the first comparison (spec `2026-12-12-reading-fresh-sessions-design.md`, three
-fresh reviews; results `docs/superpowers/results/2026-12-12-fresh-sessions/README.md`).
+Draft 2, Serenity, 2026-12-12 (review 1 kept whole beside it; every change taken). Follows the first comparison
+(spec `2026-12-12-reading-fresh-sessions-design.md`, three fresh reviews; results
+`docs/superpowers/results/2026-12-12-fresh-sessions/README.md`).
 
 ## Where it comes from
 
@@ -35,20 +36,27 @@ and get a fresh review first. Per unit and per room:
 - M1, what is noticed: the same normal form, quote pairing, spans and sentences; cited by k readers, the mean overlap
   of the 15 pairs (an empty pair counted apart), distinct sentences cited. G's three unit-1 items are dropped: they
   belong to unit 1.
-- M2, references to an earlier sitting: the same marker pattern, now extended with `unit|chapter|week|last time we|
-  we said|you said` so that references to this book's earlier sittings are found too (it will also hit the book's own
-  chapters and the weekly note, and every hit is read; part 1's unit-1 counts are not comparable with it). A kept hit
-  is then sorted by hand into what it refers to: this book's earlier sittings (any room can have these), or anything
-  before this book (only G can; in F such a hit is an invented past).
+- M2, references to an earlier sitting: part 1's pattern, extended by `\b(last|previous|earlier|first)
+  (time|week|meeting|sitting|chapter|unit)s?\b|\b(we|you|i|he|she|they)('d| had| have)?
+  (said|agreed|promised|asked|talked|decided)\b|\bremember(ed)?\b|\bunits?\b|\bchapters?\b|\bweeks?\b`, case ignored.
+  I wrote it after reading G's units 2 to 5, so it leans to recall: misses can't be recovered and false hits are read
+  and dropped. Tested before fixing it on the three unit-1 rooms' letters (12-12): it finds all 10 of G's part-1 hits
+  (the control), 13 in G in all, 3 in F1 and 2 in F2. Every hit is read, kept or dropped by part 1's standard, and a
+  kept hit is sorted into this book's earlier sittings or anything before this book (in F, an invented past). It
+  stays a floor.
 - M3, turns that call the room's agreement a risk because it is shared (the wording as before).
 - M3b, now pre-registered (it was listed apart in part 1, seen in the data): turns that call the room's shared
-  reading wrong for another reason, such as too little evidence or an old mistake.
+  reading wrong for another reason, such as too little evidence or an old mistake. Part 1's anchor cases, from F2:
+  "We've about decided he's being careful ... and all we've got is a letter" and "We've got very fond of his
+  silences".
 - M4, after-notes naming a changed reading (unasked, asked by another reader), reported with each room's after-note
   words beside it, since part 1 showed M4 can't be read without them.
 - Length: letter words, meeting rounds and turns, after-note words.
-- A blind second reader. M3, M3b and M4 are also read by a fresh agent given the turns and after-notes with room
-  names removed and order shuffled, by the same written standards. Where it and I differ, both readings are reported.
-  Full blindness is not possible: G's references to The Final Empire name their room.
+- A blind second reader: a fresh agent reads M2's hits (keep or drop, and the sort), M3, M3b and M4 by the same
+  written standards. What it is handed: each M2 hit sentence with the sentence before and after it; each meeting turn
+  whole, with the turn before it; each after-note whole, with that reader's letter; reader and room names replaced by
+  labels, pooled per unit and shuffled. Where it and I differ, both readings are reported. Full blindness is not
+  possible: G's references to The Final Empire name their room.
 
 ## What is predicted (written before any F run; numbers to check, not hopes)
 
@@ -61,6 +69,19 @@ be one.
 3. M3 in F stays at or under 2 turns a unit at units 2 and 3. Whether it rises by unit 5, as the fresh rooms build a
    past of their own, is the open question this part exists to watch.
 
+
+## Limits named before any run
+
+- G ran once and F twice. The F1-F2 spread is a floor for fresh rooms only; G's own run-to-run spread is unknown, so
+  a difference from G larger than F1 against F2 is consistent with history adding something and with one G run
+  landing where it did. Not rerunning G also means no test of G's reproducibility and no correction for anything that
+  drifted between G's run times and F's.
+- Store size: G's readers carried 1,096 to 1,142 memories each at unit 1 and more by unit 5; F's start from 4 and
+  grow by a handful a unit. A difference could come from recall over a far larger store as well as from what the
+  store holds; this design can't separate the two.
+- By unit 5 F1 and F2 each carry four units of their own history. If their spread widens instead of narrowing, that
+  is two rooms diverging on their own paths, and it makes any single difference from G weaker, not stronger.
+
 ## What it is not
 
 Not a test of the readers, a grade, or a ranking of rooms. Not a claim about why any difference arises, about minds,
@@ -69,13 +90,30 @@ marked quotes leave it. Four more units on one book, six readers a room.
 
 ## Build and run
 
-- The arms are the existing `fresh/F1` and `fresh/F2` folders; their checks (the pins and commits) run before each
-  sitting and refuse on a mismatch. Each sitting's sessions are checked after it for claude-opus-5-5 on every record
-  that names a model, counted the one way part 1 settled.
-- No outside text reaches any room: Equiano has no notes folder; the weekly note goes to every unit after the first,
-  in every room, as before.
+- The arms are the existing `fresh/F1` and `fresh/F2` folders. Part 1's `check()` refuses any arm holding a units or
+  readers folder, so a continuing arm gets its own check, written test first and reviewed before the first unit-2
+  sitting: the pins and commits as before; the next unit's folder absent; units 01 to the last present, each with six
+  session ids that are none of G's for that unit (a copied G unit would carry G's ids); readers holding exactly the
+  six; no notes folder and nothing else under books/equiano. Each sitting's sessions are checked after it for
+  claude-opus-5-5 on every record that names a model, counted the one way part 1 settled.
+- No outside text reaches any room. For G this was checked, not assumed (12-12, before any F run): there is no notes
+  folder under the group's Equiano; the meeting records of units 1 to 5 hold only letters and turns; and the logged
+  prompt openings show every reader's meeting opened with the default "The group has met to talk about ..." (six in
+  each unit), with no logged opening that mentions a host, a runner or a note. F gets no notes folder.
 - On the Mac, one sitting at a time, each announced in all hands first. Eight sittings in all (four units, two
   rooms), near two hours of run time.
 - Measured with the extended script, read by me by the written standards (G's units by those standards before any F
   run, though I have read them once already), and by the blind second reader. Counts posted per unit, the F1 against
   F2 yardstick first.
+
+## Draft 2: what review 1 changed
+
+1. A continuing arm gets its own check (Build and run), written test first and reviewed before unit 2.
+2. M2's extension is given exactly, said to be written after reading G, made broader and word-bounded, and tested on
+   the three unit-1 rooms (all 10 of G's part-1 hits found).
+3. The blind second reader also reads M2.
+4. What the blind reader is handed is specified.
+5. and 6. G's single run and the store-size difference are named as limits.
+7. G's notes and openings at units 1 to 5 were checked against the records.
+The suggestions are taken: M2 stays a floor, the divergence of F's rooms and the costs of not rerunning G are named,
+and M3b has part 1's anchor cases.
