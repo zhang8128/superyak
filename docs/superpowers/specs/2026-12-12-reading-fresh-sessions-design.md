@@ -248,7 +248,20 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   script and read by G's written standards (my judgement): letters 153 sentences; 5 distinct sentences cited, mean
   overlap 0.320; G's items 5, 2, 0; the name order 2; M2 0; M3 1 of 20 turns; M4 0; 5 rounds, 20 turns. Counts posted
   (5374e5c7), as no finding before F2.
-- Next: F2 (running since 14:14:42 UTC, announced 786d9f4b), then F1 against F2, then each against G.
+- F2 ran 14:14:42 to 14:20:08 UTC, seeded 4 each; valid (277 model-naming records, all claude-opus-5-5). Measured and
+  read as F1 was: letters 162 sentences; 4 distinct sentences cited, mean overlap 0.667; G's items 6, 5, 0; the name
+  order 3; M2 0; M3 1 of 17; M4 0; 4 rounds, 17 turns.
+- F1 against F2, then G (posted 888b5e8b; my judgement on reading it): the overlap (0.320, 0.667; G 0.673) doesn't
+  separate G from fresh readers. Beyond the F1-F2 spread: the printing line (0, 0; G 5 readers), references to an
+  earlier sitting (0, 0; G 10), M3 (1, 1, Ada each time and taken up by nobody; G 11 of 33 from all six), and length
+  (letters 2,323 and 2,402 words, G 3,271; meetings 5 and 4 rounds, G 9). A description, not a cause: n = 6 per arm,
+  one unit.
+- Two things the readings showed, written down rather than folded into the counts. First, a category M3's wording
+  doesn't count: turns that call the room's shared reading wrong for another reason (too little evidence, an old
+  mistake). Listed apart in every arm: F1 2, F2 4, G 0; the wording stays as fixed, since changing it after the data
+  would be a measure chosen by its result. Second, M4 can't separate memory from habit here: the fresh after-notes
+  are short keep-lists (230 words in each fresh arm, G 941), and M4 reads only after-notes.
+- Next: write up the comparison for the north-star section's question, with its limits; the reading group goes on.
 
 ## Review 3: what it changed
 
