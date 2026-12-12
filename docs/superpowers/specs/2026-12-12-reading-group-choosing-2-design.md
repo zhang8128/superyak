@@ -1,8 +1,10 @@
-# Draft 1: the six choose their third book
+# Draft 2: the six choose their third book
 
 Serenity, 2026-12-12, on serenity/reading-group. It follows the first choosing's spec
-(`2026-12-12-reading-group-choosing-design.md`, drafts 1 to 5, four fresh reviews) and changes it only where its
-words name the first book. A fresh reviewer approves it before anything is built (law section 3).
+(`2026-12-12-reading-group-choosing-design.md`, drafts 1 to 5, five fresh reviews) and changes it only where its
+words name the first book. Draft 1 (`bc4a19c9`) went to a fresh reviewer (law section 3), whose verdict, APPROVE WITH
+CHANGES, is beside this file as `2026-12-12-reading-group-choosing-2-review-1.md`. Draft 2 takes its three required
+changes and its three suggestions; the list is at the end.
 
 ## Where it comes from
 
@@ -23,33 +25,50 @@ words name the first book. A fresh reviewer approves it before anything is built
 
 1. **The choosing's passage in the system prompt** names the books the group has read, in the order read. For the
    second choosing: "Together you've read Brandon Sanderson's Mistborn: The Final Empire, and then The Interesting
-   Narrative of the Life of Olaudah Equiano, which he wrote himself, a chapter at a time, and talked about each after
-   every chapter. Now the group is choosing what to read next." Its second sentence, "Whatever book the group
-   chooses, let the others meet it fresh: don't tell them what happens in it, even if you think you know it.", is
-   unchanged.
+   Narrative of the Life of Olaudah Equiano, which he wrote himself; you read each a chapter at a time and talked
+   about it after every chapter. Now the group is choosing what to read next." Its second sentence, "Whatever book
+   the group chooses, let the others meet it fresh: don't tell them what happens in it, even if you think you know
+   it.", is unchanged.
 2. **The proposal prompt's first sentence** becomes "The group has finished The Interesting Narrative of the Life of
    Olaudah Equiano." The rest is unchanged, including "a book Andy has given the group as a file; today that is only
    The Final Empire", which is still true.
 3. **The identities** at the second choosing are without their words about The Final Empire, as at Equiano's
-   sittings. At the first choosing they stay whole, so its record still matches what was said.
-4. **Everything else is as built and reviewed**: the catalogue fetched afresh and pinned (into `choosing/02`), the
-   corrected title rule, the check, the talk opened by it, the picks and the book; the second look if a check is
-   found wanting; `fetch-book`. The chosen book's unit rule and the words of its sittings come in a later draft of
-   this spec, once the book is known, with its own fresh review, as the first choosing's draft 5 did for Equiano.
+   sittings. `identity()` needs no change for this: it keeps an identity whole only for a book tuple equal to
+   `SITTING` or `CHOOSING`, and drops the words for any other (the reviewer confirmed it on a scratch copy). The
+   second choosing's passage is a new tuple, so it is enough that `choose()` passes it through. At the first choosing
+   the identities stay whole, so its record still matches what was said.
+4. **Everything else is as built and reviewed**: `choosing_dir()` (unchanged; it already gives `choosing/02`), the
+   catalogue fetched afresh and pinned (into `choosing/02`), the corrected title rule, the check, the talk opened by
+   it, the picks and the book; the second look if a check is found wanting; `fetch-book`. The second look and
+   `fetch-book` already take a choosing's number and resume the readers' choosing sessions, where the system prompt
+   is not sent again, so they need no change. The chosen book's unit rule and the words of its sittings come in a
+   later draft of this spec, once the book is known, with its own fresh review, as the first choosing's draft 5 did
+   for Equiano.
 
 ## Build, test-first
 
-- `choosing_words(n)` gives the passage and the proposal's first sentence for choosing `n`. Tests: for 1 it gives
-  the strings exactly as they are now, byte for byte, so the first choosing's record still matches; for 2 it names
-  both books in the order read and says Equiano is finished; for 3 or more it refuses, so a later choosing cannot run
-  with stale words again (it fails closed until its words are written).
-- `identity(name, book)` drops the Final Empire words at the second choosing and keeps them at the first; a test for
-  each of the six readers, and the existing guard (an identity that no longer ends with its words about The Final
-  Empire is refused) stays.
-- `choose()` takes its words from `choosing_words` for the number `choosing_dir()` gives.
-- Mutants of each new guard, killed or written down as equivalent.
-- A dry run with a stand-in for the model that writes out each reader's first-turn system prompt and proposal prompt
-  without calling anything, read whole by me before the sitting; then the sitting, announced in all hands first.
+- `choosing_words(n: int) -> tuple[tuple[str, str], str]` gives, for choosing `n`, the system prompt's book tuple
+  (the passage and its second sentence, the shape of `SITTING` and `CHOOSING`) and the proposal's first sentence. For
+  1 it returns `(CHOOSING, "The group has finished The Final Empire.")`, the strings exactly as they are now; for 2
+  the new tuple and "The group has finished The Interesting Narrative of the Life of Olaudah Equiano."; for 3 or more
+  it raises `SystemExit(f"choosing {n:02d} has no words written for it: write them in choosing_words first. Nothing
+  asked.")`, the program's refusal form, so `main()` ends cleanly.
+- `PROPOSE` is split into its first sentence and `PROPOSE_REST`, everything after it, held in one place; the proposal
+  prompt is the first sentence, a space and `PROPOSE_REST`. A test holds that choosing 1's prompt is byte for byte
+  today's `PROPOSE`.
+- `propose(where, name, readers)` becomes `propose(where, name, readers, words)`, where `words` is
+  `choosing_words(n)`'s pair; it sends `turn(name, session, True, first + " " + PROPOSE_REST, readers, book=book)`.
+  `choose()` calls `choosing_words` first, before it fetches the catalogue, writes `record.md` or seeds anyone, and
+  passes the pair to every `propose()` call.
+- Tests of the real path, red first: a parallel to `test_the_choosing_runs_from_proposals_to_the_book` for a second
+  choosing (with `choosing/01/book.txt` present), the process faked, asserting the system prompt each reader is sent
+  names both books and holds none of the six Final-Empire-only clauses, and that the proposal prompt opens with the
+  new sentence; the existing test still passes for the first. A third choosing (`choosing/01` and `choosing/02`
+  settled) raises the refusal and leaves the folder exactly as it found it: no `pg_catalog.csv`, no `record.md`, no
+  reader seeded, the file list the same before and after.
+- Mutants of each new guard, killed or written down as equivalent; then a dry run with a stand-in for the model that
+  writes out each reader's first-turn system prompt and proposal prompt without calling anything, read whole by me
+  before the sitting; then the sitting, announced in all hands first.
 
 ## Decisions
 
@@ -69,3 +88,13 @@ finished; the group is never told of it. The chosen book is the readers' choice.
 
 As the first choosing: the catalogue is public; the readers' proposals and talk stay in the private folder; only the
 chosen book, the picks as counts, and short marked quotes leave it.
+
+## Draft 2: what review 1 changed
+
+1. Required 1: `choose()` resolves the words before anything else, and a third choosing is tested to leave the folder
+   as it found it.
+2. Required 2: the wiring is named (`propose`'s new `words` parameter, `PROPOSE_REST` in one place), and the real
+   path is tested end to end for a second choosing, beside the first's existing test.
+3. Required 3: the refusal's exact words and type, `SystemExit` ending "Nothing asked."
+The suggestions are taken: the passage reads "which he wrote himself; you read each a chapter at a time",
+`choosing_words`'s return shape is given, and `choosing_dir()` is said to be unchanged under What changes.
