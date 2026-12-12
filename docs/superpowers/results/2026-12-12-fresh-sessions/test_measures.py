@@ -328,3 +328,66 @@ def test_the_groups_unit_1_gives_every_known_figure():
     assert counts["g_items"] == {"ought": 6, "names": 6, "printed": 5} and counts["m2_hits"] == 10
     assert (counts["rounds"], counts["spoken"], counts["listens"]) == (9, 33, 21)
     assert len(record["m2"]) == 10 and len(record["turns"]) == 33
+
+
+# Part 2 (spec part 2, draft 2): M2's extension, M3b, the sort of M2's kept hits, lengths. Part 1's M2 stays as it was.
+SPEC_M2X_EXTRA = (r"\b(last|previous|earlier|first) (time|week|meeting|sitting|chapter|unit)s?\b|"
+                  r"\b(we|you|i|he|she|they)('d| had| have)? (said|agreed|promised|asked|talked|decided)\b|"
+                  r"\bremember(ed)?\b|\bunits?\b|\bchapters?\b|\bweeks?\b")
+
+
+def test_m2xs_pattern_is_part_1s_and_the_specs_extension_word_for_word():
+    import re
+    assert m.M2X.pattern == SPEC_M2 + "|" + SPEC_M2X_EXTRA and m.M2X.flags & re.IGNORECASE
+    assert m.M2.pattern == SPEC_M2
+
+
+def test_m2x_finds_this_books_earlier_sittings_and_part_1s_m2_does_not():
+    letter = "Last week we read the dedication. We'd agreed to watch the names. In chapter two the bell rang."
+    assert [s for s, _ in m.marker_hits(letter)] == ["Last week we read the dedication."]
+    assert [s for s, _ in m.marker_hits(letter, m.M2X)] == [
+        "Last week we read the dedication.", "We'd agreed to watch the names.", "In chapter two the bell rang."]
+
+
+def test_a_later_unit_is_measured_without_unit_1s_items_and_with_its_lengths(tmp_path):
+    counts, _ = m.measure_arm(arm_folder(tmp_path), UNIT, m2=m.M2X, items=False)
+    assert "g_items" not in counts
+    assert counts["letter_words"] == 12 and counts["after_words"] == 4   # 9 and 3 words; 2 and 2
+
+
+def test_the_hand_readings_sort_m2s_kept_hits_and_count_m3b():
+    counts = {"readers": ["ada", "basil"], "letter_sentences": 20}
+    record = {"m2": [["ada", "a", ["x"]], ["ada", "b", ["y"]], ["basil", "c", ["z"]]], "turns": [["Ada", 1, "t"]] * 3}
+    reads = {"m2_kept": [0, 2], "m2_this_book": [0], "m2_before": [2], "m3": [0], "m3b": [1, 2]}
+    got = m.summary(counts, record, reads)
+    assert (got["m2_this_book"], got["m2_before"], got["m3b_turns"]) == (1, 1, 2)
+
+
+@pytest.mark.parametrize("bad", [{"m2_this_book": [1]}, {"m2_this_book": [0], "m2_before": [0, 2]},
+                                 {"m2_before": []},
+                                 {"m3b": [3]}, {"m3b": [0, 0]}, {"m2_this_book": ["0"]}])
+def test_a_sort_that_leaves_a_kept_hit_out_or_sorts_one_twice_is_refused(bad):
+    counts = {"readers": ["ada", "basil"], "letter_sentences": 20}
+    record = {"m2": [["ada", "a", ["x"]], ["ada", "b", ["y"]], ["basil", "c", ["z"]]], "turns": [["Ada", 1, "t"]] * 3}
+    reads = {"m2_kept": [0, 2], "m2_this_book": [0], "m2_before": [2]} | bad
+    with pytest.raises(ValueError):
+        m.summary(counts, record, reads)
+
+
+@with_g
+def test_m2x_on_the_three_unit_1_rooms_gives_the_counts_the_spec_states():
+    here = Path(__file__).resolve().parent
+    for room, want in (("books/equiano/units/01", 13), ("fresh/F1/books/equiano/units/01", 3),
+                       ("fresh/F2/books/equiano/units/01", 2)):
+        readers = ("ada", "basil", "cora", "dev", "elin", "felix")
+        letters = [(here / room / r / "letter.md").read_text() for r in readers]
+        assert sum(len(m.marker_hits(t, m.M2X)) for t in letters) == want, room
+
+
+def test_measure_arm_counts_with_the_pattern_it_is_given(tmp_path):
+    # Mutant "measure_arm ignores m2": part 2 must count with M2X, not silently with part 1's pattern.
+    unit = tmp_path / "01"
+    (unit / "ada").mkdir(parents=True)
+    (unit / "ada" / "letter.md").write_text("In chapter two the bell rang. We'd agreed to listen.")
+    assert m.measure_arm(unit, UNIT)[0]["m2_hits"] == 0
+    assert m.measure_arm(unit, UNIT, m2=m.M2X)[0]["m2_hits"] == 2

@@ -168,13 +168,19 @@ def g_items(arm: dict[str, Citations], index: Index) -> dict[str, int]:
 M2 = re.compile(r"last time|last meeting|last week|the choosing|choosing meeting|Final Empire|Mistborn|Kelsier|"
                 r"\bVin\b|Sazed|Elend|pen[- ]turn|pen confession|my pen|Basil's list|as I said|I said I'd|promised|"
                 r"making the quiet brave|earlier book|first book|lost the vote|pitched", re.IGNORECASE)
+# Part 2's M2: part 1's pattern and the extension the part 2 spec fixes, word for word, so that references to this
+# book's earlier sittings are found too. Written after reading G's units 2 to 5; it leans to recall, every hit is read.
+M2X = re.compile(M2.pattern + "|" + r"\b(last|previous|earlier|first) (time|week|meeting|sitting|chapter|unit)s?\b|"
+                 r"\b(we|you|i|he|she|they)('d| had| have)? (said|agreed|promised|asked|talked|decided)\b|"
+                 r"\bremember(ed)?\b|\bunits?\b|\bchapters?\b|\bweeks?\b", re.IGNORECASE)
 TURN = re.compile(r"^## (.+?) \(round (\d+)\)\s*$")
 LISTEN = re.compile(r"^\*(.+?) listens \(round (\d+)\)(?:\.|:\s*(.*))\*\s*$")
 
 
-def marker_hits(letter: str) -> list[tuple[str, list[str]]]:
-    """Each letter sentence (split as the unit's are) that M2's pattern hits, with the markers it hit."""
-    return [(s, found) for s in sentences(letter) if (found := [hit.group(0) for hit in M2.finditer(s)])]
+def marker_hits(letter: str, pattern: re.Pattern = M2) -> list[tuple[str, list[str]]]:
+    """Each letter sentence (split as the unit's are) that the pattern (part 1's M2 unless given) hits, with its
+    markers."""
+    return [(s, found) for s in sentences(letter) if (found := [hit.group(0) for hit in pattern.finditer(s)])]
 
 
 def meeting_shape(meeting: str) -> dict:
@@ -205,7 +211,7 @@ def meeting_shape(meeting: str) -> dict:
     return {"rounds": rounds, "spoken": len(turns), "listens": listens, "turns": turns, "listen_words": words}
 
 
-def measure_arm(unit: Path, text: str) -> tuple[dict, dict]:
+def measure_arm(unit: Path, text: str, m2: re.Pattern = M2, items: bool = True) -> tuple[dict, dict]:
     """Measure one arm's unit folder against the unit's text. The counts hold numbers and readers' names only, and
     may leave the private folder; the record holds what the counts came from (citations, M2's hits to be read, the
     meeting's turns, the after-notes for M4) and stays."""
@@ -215,11 +221,16 @@ def measure_arm(unit: Path, text: str) -> tuple[dict, dict]:
     arm = {r: citations(letters[r], index) for r in readers}
     meeting = unit / "meeting.md"
     shape = meeting_shape(meeting.read_text()) if meeting.is_file() else meeting_shape("")
-    hits = [[r, sentence, found] for r in readers for sentence, found in marker_hits(letters[r])]
+    hits = [[r, sentence, found] for r in readers for sentence, found in marker_hits(letters[r], m2)]
     counts = {"readers": readers, "unit_sentences": len(index.sentences),
               "letter_sentences": sum(len(sentences(letters[r])) for r in readers),
-              "m1": arm_figures(arm), "g_items": g_items(arm, index), "m2_hits": len(hits),
-              "rounds": shape["rounds"], "spoken": shape["spoken"], "listens": shape["listens"]}
+              "m1": arm_figures(arm), "m2_hits": len(hits),
+              "rounds": shape["rounds"], "spoken": shape["spoken"], "listens": shape["listens"],
+              "letter_words": sum(len(letters[r].split()) for r in readers),
+              "after_words": sum(len((unit / r / "after.md").read_text().split()) for r in readers
+                                 if (unit / r / "after.md").is_file())}
+    if items:   # G's three items belong to unit 1 (part 1); a later unit is measured without them (part 2)
+        counts["g_items"] = g_items(arm, index)
     record = {"citations": {r: {"sentences": sorted(c.sentences), "words": sorted(c.words), "unmatched": c.unmatched,
                                 "dropped": c.dropped} for r, c in arm.items()},
               "m2": hits, "turns": [list(t) for t in shape["turns"]],
@@ -266,8 +277,16 @@ def summary(counts: dict, record: dict, reads: dict) -> dict:
     if set(unasked) & set(asked):
         raise ValueError(f"a reader is both unasked and asked: {sorted(set(unasked) & set(asked))}")
     sentences_in_letters = counts["letter_sentences"]
-    return {"m2_kept": len(kept), "m2_rate": len(kept) / sentences_in_letters if sentences_in_letters else 0,
-            "m3_turns": len(turns), "m4_unasked": len(unasked), "m4_asked": len(asked), "names_order": len(order)}
+    out = {"m2_kept": len(kept), "m2_rate": len(kept) / sentences_in_letters if sentences_in_letters else 0,
+           "m3_turns": len(turns), "m4_unasked": len(unasked), "m4_asked": len(asked), "names_order": len(order)}
+    if "m2_this_book" in reads or "m2_before" in reads:   # part 2: every kept hit sorted, exactly once
+        this_book, before = places("m2_this_book", len(record["m2"])), places("m2_before", len(record["m2"]))
+        if sorted(this_book + before) != sorted(kept):
+            raise ValueError("every kept M2 hit is sorted once, into this book or before it")
+        out |= {"m2_this_book": len(this_book), "m2_before": len(before)}
+    if "m3b" in reads:   # part 2: the category part 1 listed apart, now pre-registered
+        out["m3b_turns"] = len(places("m3b", len(record["turns"])))
+    return out
 
 
 if __name__ == "__main__":

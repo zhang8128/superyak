@@ -127,4 +127,10 @@ and M3b has part 1's anchor cases.
   mutants of its guards, all killed. Run read-only on the real arms for unit 2: F1 and F2 pass; a mock arm with one
   of the group's real unit-1 sessions planted is refused. 97 fresh-session tests, the measure script's 36 and the
   group's 109.
-- Next: M2's extension in the measure script, test first; then the build's fresh review; then F1's unit 2.
+- M2's extension (12-12), test first, additive so part 1 stays reproducible: M2X is part 1's pattern and the
+  extension above, word for word, as its own constant; measure_arm takes the pattern and can leave out unit 1's
+  items, and counts letter and after-note words; summary takes M3b and the sort of kept M2 hits, refusing a sort that
+  leaves a kept hit out or sorts one twice. Known cases as tests: M2X on the three unit-1 rooms gives 13, 3 and 2, as
+  stated above. 8 mutants of the new guards: 7 killed at first; the survivor (measure_arm ignoring the pattern it is
+  given) got a test and was killed. 48 measure tests, 97 fresh-session, 109 group.
+- Next: the build's fresh review (the continuing check and the M2 extension); then F1's unit 2, announced.
