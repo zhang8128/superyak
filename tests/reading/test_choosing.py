@@ -138,6 +138,77 @@ def test_a_title_is_matched_whole_not_as_a_prefix(rows):
     assert choosing.match("The Time", "Wells", rows) is None
 
 
+# When the first-cut titles match nothing, a title may still be found at Gutenberg's other subtitle marks (a comma,
+# a full stop, ! or ?, an opening bracket, an em dash): the readers' own titles on 2026-12-12 missed Equiano this way.
+
+EM_DASH = chr(0x2014)
+EQUIANO = ("The Interesting Narrative of the Life of Olaudah Equiano, Or Gustavus Vassa, The African\n"
+           "Written By Himself")
+HEAD_ROWS = ROWS + [
+    (15399, "Text", EQUIANO, "en", "Equiano, Olaudah, 1745-1797"),
+    (9010, "Text", "The Son of Monte-Cristo, Volume I", "en", "Lermina, Jules, 1839-1915"),
+    (9011, "Text", "The Son of Monte-Cristo", "en", "Lermina, Jules, 1839-1915"),
+    (9020, "Text", "Uncle Tom's Cabin", "en", "Stowe, Harriet Beecher, 1811-1896"),
+    (9200, "Text", "Alpha Beta, Delta", "en", "Colon, Cy"),
+] + [(9100 + k, "Text", f"Alpha{mark} Beta Gamma", "en", f"Mark{k}, Ann") for k, mark in
+     enumerate([",", ".", "!", "?", " (", " " + EM_DASH])]
+
+
+@pytest.fixture
+def head_rows(tmp_path):
+    return choosing.catalogue_rows(catalogue(tmp_path, HEAD_ROWS))
+
+
+@pytest.mark.parametrize("title", ["The Interesting Narrative of the Life of Olaudah Equiano",
+                                   "Interesting Narrative of the Life of Olaudah Equiano"])
+def test_a_title_given_up_to_a_comma_finds_the_book_whose_subtitle_follows_it(head_rows, title):
+    assert choosing.match(title, "Olaudah Equiano", head_rows).number == 15399
+
+
+def test_a_title_given_whole_finds_a_title_gutenberg_breaks_over_two_lines(head_rows):
+    felix = ("The Interesting Narrative of the Life of Olaudah Equiano, or Gustavus Vassa, the African. Written by "
+             "Himself.")
+    assert choosing.match(felix, "Equiano", head_rows).number == 15399
+
+
+def test_a_proposal_may_add_a_subtitle_after_a_comma_that_the_catalogue_leaves_out(head_rows):
+    assert choosing.match("Uncle Tom's Cabin, or Life Among the Lowly", "Harriet Beecher Stowe",
+                          head_rows).number == 9020
+
+
+def test_a_match_of_the_first_cut_comes_before_a_lower_numbered_volume(head_rows):
+    assert choosing.match("The Son of Monte-Cristo", "Jules Lermina", head_rows).number == 9011
+
+
+@pytest.mark.parametrize("k", range(6))
+def test_each_of_gutenbergs_other_subtitle_marks_ends_a_head(head_rows, k):
+    assert choosing.match("Alpha", f"Ann Mark{k}", head_rows).number == 9100 + k
+
+
+def test_a_head_ends_only_at_a_mark_not_inside_a_title(head_rows):
+    assert choosing.match("Interesting Narrative", "Equiano", head_rows) is None
+    assert choosing.match("Alpha Beta", "Mark0", head_rows) is None
+
+
+def test_a_title_gutenberg_breaks_over_two_lines_may_be_given_on_one_with_a_space(head_rows):
+    one_line = ("The Interesting Narrative of the Life of Olaudah Equiano, or Gustavus Vassa, the African Written by "
+                "Himself")
+    assert choosing.match(one_line, "Equiano", head_rows).number == 15399
+
+
+def test_a_proposals_whole_title_is_matched_even_when_it_holds_a_colon_the_catalogue_lacks(head_rows):
+    assert choosing.match("Alpha: Beta", "Cy Colon", head_rows).number == 9200
+
+
+def test_a_mark_at_the_start_of_a_title_makes_no_empty_head(head_rows):
+    assert choosing.match("(A Lost Book)", "Wells", head_rows) is None   # row 9002 by Wells has an empty title
+
+
+def test_a_head_still_needs_the_authors_last_word(head_rows):
+    assert choosing.match("The Interesting Narrative of the Life of Olaudah Equiano", "Gustavus Vassa",
+                          head_rows) is None
+
+
 def test_an_author_word_must_be_a_whole_word_of_the_authors(rows):
     assert choosing.match("The Time Machine", "Well", rows) is None
 

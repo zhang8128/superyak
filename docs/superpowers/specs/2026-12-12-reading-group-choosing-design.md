@@ -160,3 +160,34 @@ posted: every proposal and whether it was available, the picks each book had, an
   not found; Mistborn was Andy's file.
 - After approval, before any code (12-12): where the code lives, as above; draft 2's "existing fake turns" were not
   there. Nothing the readers see or the rules decide changed.
+
+## After the first sitting (12-12): the check missed the readers' books
+
+The first choosing (`choosing/01`, 03:37 to 03:45Z) ran whole. In the talk five of the six said, in turn, the same
+order: Equiano's Interesting Narrative first, Lagerlof's Gosta Berling second, Rihani's The Book of Khalid third. All
+three are in the catalogue it pinned (#15399, #56158, #29257), and the check had shown each as not available or as no
+proposal. Equiano's subtitle follows a comma, which the rule did not cut at, and Gutenberg breaks that title over two
+lines. The Lagerlof was named by its Swedish title, not The Story of Gosta Berling. basil put the Khalid proposal
+into a memory call, not the reply. The picks list held only the other three books, and the tally gave North and
+South, which nobody put first in the talk. That is not the readers' choice, so nothing is fetched (all hands
+76a03c29).
+
+The match rule gains a second tier, built test-first. When no row's first-cut title matches, a row by the same author
+matches if one of its heads is the proposal's whole title, or its whole title is one of the proposal's heads. A head
+is the title cut at a comma, a full stop, ! or ?, an opening bracket or an em dash, or the title whole, each in
+normal form without one leading article. (The colon, semicolon and line break are the first tier's cuts already.) The
+first tier comes first, so a match it finds is never displaced by a lower-numbered volume. Of several, the lowest
+ebook number, as before.
+
+Measured before the change on 2,000 rows drawn from the pinned catalogue (seed 1212), each named three ways a person
+might, author as given name then surname. With the title before its subtitle, the two rules agree exactly: 1961
+right, 36 another book, 0 missed. With the title whole on one line, misses fall from 276 to 0: 1964 right and 33
+another book, against 1689 and 32. With only the title up to its first comma (623 rows have one), 404 misses become
+392 right and 231 another book, against 188 and 31. Another book means a match whose whole title differs from the row
+named, so a different volume counts as one; read in samples, nearly all of the 231 are another volume, issue or part
+of the same work (Notes and Queries numbers, Punch volumes), which a group naming the work did not mean to tell
+apart. The built module gives the same result as the measured rule on every one of the 4,617 look-ups. On the
+sitting's own titles: Equiano is found as first given and as felix gave it whole in the talk; "The Time" by Wells
+still finds nothing; Gosta Berling's Saga still finds nothing, which no rule fixes.
+
+The second look, which gives the readers back their choice, follows as draft 3 for a fresh reviewer.

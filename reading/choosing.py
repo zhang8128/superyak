@@ -18,6 +18,9 @@ ARTICLES = ("the", "a", "an")  # one of these, as a whole first word, is dropped
 SEED = 20261212  # draws a tie between books; fixed in the spec before any run
 BOOK_LINE = re.compile(r"BOOK:(.*)\|(.*)")
 PICK_LINE = re.compile(r"PICK:\s*([0-9]+)")
+# Gutenberg's other places for a subtitle, a volume or a part, besides the colon, semicolon and line break that
+# normal_title cuts at: a comma, a full stop, ! or ?, an opening bracket, an em dash.
+SUBTITLE_MARKS = re.compile("[,.!?(" + chr(0x2014) + "]")
 
 
 class ChoosingError(ValueError):
@@ -38,13 +41,24 @@ def normal(text: str) -> str:
     return " ".join(re.sub(r"[^0-9a-z]+", " ", folded).split())
 
 
-def normal_title(title: str) -> str:
-    """A title cut at its first colon, semicolon or line break (Gutenberg's subtitles), in normal form, without one
-    leading article."""
-    words = normal(re.split(r"[:;\n]", title)[0]).split()
+def whole_title(title: str) -> str:
+    """A title whole, in normal form, without one leading article."""
+    words = normal(title).split()
     if len(words) > 1 and words[0] in ARTICLES:
         words = words[1:]
     return " ".join(words)
+
+
+def normal_title(title: str) -> str:
+    """A title cut at its first colon, semicolon or line break (Gutenberg's subtitles), in normal form, without one
+    leading article."""
+    return whole_title(re.split(r"[:;\n]", title)[0])
+
+
+def heads(title: str) -> set[str]:
+    """A title cut at each of its SUBTITLE_MARKS, and whole: each a whole_title, none empty."""
+    ends = [m.start() for m in SUBTITLE_MARKS.finditer(title)] + [len(title)]
+    return {h for h in (whole_title(title[:k]) for k in ends) if h}
 
 
 def catalogue_rows(path: str | Path) -> list[Row]:
@@ -65,13 +79,19 @@ def wanted(title: str, author: str) -> tuple[str, str] | None:
 
 
 def match(title: str, author: str, rows: list[Row]) -> Row | None:
-    """The row whose normal title is the proposal's and whose authors hold, as a whole word, the last word of the
-    proposal's author; of several, the lowest ebook number. None when nothing matches or either is empty."""
+    """The row whose authors hold, as a whole word, the last word of the proposal's author, and whose normal title is
+    the proposal's. Failing that (the second look, 2026-12-12), such a row one of whose heads is the proposal's whole
+    title, or whose whole title is one of the proposal's heads: a subtitle after a comma, a volume, a title Gutenberg
+    breaks over two lines. Of several, the lowest ebook number. None when nothing matches or either is empty."""
     w = wanted(title, author)
     if w is None:
         return None
     want, surname = w
-    found = [r for r in rows if normal_title(r.title) == want and surname in normal(r.authors).split()]
+    by = [r for r in rows if surname in normal(r.authors).split()]
+    found = [r for r in by if normal_title(r.title) == want]
+    if not found:
+        whole, own = whole_title(title), heads(title)
+        found = [r for r in by if whole in heads(r.title) or whole_title(r.title) in own]
     return min(found, key=lambda r: r.number, default=None)
 
 
