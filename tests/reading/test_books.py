@@ -18,6 +18,31 @@ def test_the_final_empire_rule_is_the_one_measured_on_andys_copy():
     assert entry.rule.epigraph_before
 
 
+
+EQUIANO_TITLE_PAGE = ("THE INTERESTING NARRATIVE OF THE LIFE OF OLAUDAH EQUIANO, OR GUSTAVUS VASSA, THE AFRICAN. "
+                      "WRITTEN BY HIMSELF.")
+
+
+def test_equianos_rule_is_the_one_measured_on_gutenbergs_epub3():
+    # The readers' first choosing settled on it (12-12). Unit 1 is the title page and the dedication; the subscribers'
+    # list and the contents are dropped up to chapter I; chapter IX's heading has no full stop in the book; the end is
+    # Gutenberg's note after chapter XII's footnotes, so chapter XII keeps its notes as every chapter does.
+    entry = books.BOOKS["equiano"]
+    assert entry.source_sha256 == "7179ce6c76904a453e3db4a35755e2b1563c88b5febee47bf8de565772b31eb2"
+    assert entry.rule.headings == (EQUIANO_TITLE_PAGE, "CHAPTER I.", "CHAP. II.", "CHAP. III.", "CHAP. IV.",
+                                   "CHAP. V.", "CHAP. VI.", "CHAP. VII.", "CHAP. VIII.", "CHAP. IX", "CHAP. X.",
+                                   "CHAP. XI.", "CHAP. XII.")
+    assert entry.rule.divider == r"LIST of SUBSCRIBERS\."
+    assert entry.rule.end == "New original cover art included with this eBook is granted to the public domain."
+    assert entry.rule.start is None and not entry.rule.epigraph_before and entry.dropped_words == 2709
+
+
+def test_a_gutenberg_book_with_a_rule_is_never_offered_as_andys_file():
+    from reading import choosing
+    assert books.BOOKS["equiano"].titles == () and books.BOOKS["equiano"].author == ""
+    assert choosing.match_file("The Interesting Narrative of the Life of Olaudah Equiano", "Olaudah Equiano",
+                               books.BOOKS) is None
+
 def test_a_book_is_split_only_from_the_file_it_was_measured_on(tmp_path, monkeypatch):
     path = epub(tmp_path, {"a.html": page(*BOOK)}, spine=["a.html"])
     digest = hashlib.sha256(path.read_bytes()).hexdigest()

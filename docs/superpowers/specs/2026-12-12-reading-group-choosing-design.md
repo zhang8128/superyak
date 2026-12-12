@@ -345,5 +345,25 @@ words), the verse he quotes in his chapters, and those headings. The readers wou
 - Tests: 22 new test cases (10 functions), 194 in tests/reading. 19 mutants: 18 killed; the survivor turns a missing
   class attribute into the class "None", which matches nothing either way, so it is equivalent.
 - Draft 8's measurement book is still to be drawn, so no pinned parse but The Final Empire's depends on the parser.
-- Next: Equiano's unit rule in books.py, pinned to sha256 7179ce6c76904a45 (first 16 hex); then this draft and the
-  rule go to a fresh reviewer together, before any sitting.
+- Equiano's unit rule (books.py, key equiano), measured on the fetched file (sha256 7179ce6c76904a45, first 16 hex):
+  13 headings, the title page and then CHAPTER I and CHAP. II to XII as printed (IX has no full stop); divider "LIST
+  of SUBSCRIBERS."; end marker Gutenberg's note "New original cover art included with this eBook is granted to the
+  public domain."; no start marker; 2,709 dropped words pinned. Its decisions:
+  1. Unit 1 is the title page ("...THE AFRICAN. WRITTEN BY HIMSELF."), its epigraph, the imprint ("Printed for and
+     sold by the Author") and the dedication to Parliament, 409 words: the readers chose this book over "Written by
+     Himself" on its cover, so the page they talked about is read.
+  2. The list of subscribers (1,125 words of names), the contents and "THE LIFE, &c." are dropped by the divider, up
+     to chapter I.
+  3. Volume II's title page epigraphs (Acts, Job) stay where the page puts them: after "END OF THE FIRST VOLUME.", at
+     the end of chapter VI's unit, not moved to open chapter VII.
+  4. All 26 footnotes sit at the end of the chapter that cites them, each cited exactly once (checked by paragraph
+     index). The end marker comes after chapter XII's notes [X] to [Z], so chapter XII keeps its notes as the others
+     do ("THE END." stays in it).
+  5. Paragraphs are the book's: 18 of the source's 291 <p> run over 1,000 words (the longest 3,429, no break inside
+     it), so a passage, which keeps whole paragraphs, can be that long. Not split; my judgement, for the reviewer.
+  6. No titles and no author in its entry: it is a Gutenberg book and never offered as Andy's file (a test).
+- Measured on the real file: 13 units, 81,312 words. Words and fingerprint (first 12 hex) of each: title page 409
+  d4fa9e96d14f; I 6,227 951a3313901e; II 6,566 b4e6d8ae8694; III 6,324 36c284980e34; IV 7,532 30f6c9db3eb1; V 7,144
+  83f6c2db7112; VI 7,400 aafdada94356; VII 5,507 5365f542d330; VIII 5,774 24def821718b; IX 6,793 4c587d70e7f7; X
+  7,184 bc92a3ce03dc; XI 8,831 ea9fa03b3e79; XII 5,621 c4c090e2eab6. 2 new tests, 196 in tests/reading.
+- Next: this draft (the parser and the rule) goes to a fresh reviewer, before any sitting.

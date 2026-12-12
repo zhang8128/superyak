@@ -35,6 +35,23 @@ BOOKS: dict[str, Book] = {
         titles=("The Final Empire", "Mistborn"),
         author="Brandon Sanderson",
     ),
+    # Olaudah Equiano, The Interesting Narrative (1789), Gutenberg #15399's EPUB3, chosen by the readers on 2026-12-12.
+    # Measured 2026-12-12: the reading begins at the title page ("WRITTEN BY HIMSELF"), its epigraph, imprint and the
+    # dedication to Parliament (unit 1); the list of subscribers, the contents and "THE LIFE, &c." are dropped up to
+    # chapter I, whose heading alone is spelt out; chapter IX's heading has no full stop; each chapter's footnotes
+    # follow it; the volume II title page's epigraphs follow "END OF THE FIRST VOLUME." in chapter VI, as on the page;
+    # the end is Gutenberg's note after chapter XII's footnotes. Dropped: Gutenberg's licence (2,661 words) and 48 of
+    # head titles and its start and end markers. No titles or author: it is a Gutenberg book, never Andy's file.
+    "equiano": Book(
+        "7179ce6c76904a453e3db4a35755e2b1563c88b5febee47bf8de565772b31eb2",
+        Rule(headings=("THE INTERESTING NARRATIVE OF THE LIFE OF OLAUDAH EQUIANO, OR GUSTAVUS VASSA, THE AFRICAN. "
+                       "WRITTEN BY HIMSELF.", "CHAPTER I.")
+             + tuple(f"CHAP. {n}." for n in ("II", "III", "IV", "V", "VI", "VII", "VIII")) + ("CHAP. IX",)
+             + tuple(f"CHAP. {n}." for n in ("X", "XI", "XII")),
+             divider=r"LIST of SUBSCRIBERS\.",
+             end="New original cover art included with this eBook is granted to the public domain."),
+        dropped_words=2709,
+    ),
 }
 
 
