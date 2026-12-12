@@ -308,6 +308,13 @@ after.
   tests). A second dry run faked only the claude process. The rerun asked the six picks: basil had given Equiano's
   full title and elin The Story of Gosta Berling (#56158, now found), the list held five books, and all six picked
   Equiano (#15399), so second/book.txt holds gutenberg 15399.
+- The fetch (12-12): `group.py fetch-book <n>` reads only `settled_book(n)` and takes Gutenberg's EPUB3
+  (pg<N>-images-3.epub, its current markup, which the book's unit rule will be measured on) by the same verified
+  curl, kept only when whole and a zip, its sha256 logged in record.md; it never fetches Andy's files, a choosing
+  with no book, or one fetched before. 10 new test cases (6 functions), 69 in all; 16 mutants, all killed. #15399
+  came at 05:08Z: 501,389 bytes (the size Gutenberg's header gave), sha256 7179ce6c76904a45 (first 16 hex). The
+  existing parser reads it as 346 paragraphs and 81,763 words, 3,903 outside any paragraph; structure only: a
+  contents list, then CHAPTER I and CHAP. II to XII, one with no full stop. The unit rule is measured next.
 
 **Review 2's changes, all taken**
 
