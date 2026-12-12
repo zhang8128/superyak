@@ -30,7 +30,11 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   review in order: `serenity/maps-layout`, `serenity/maps-assemble`, then `serenity/maps-after-d` (on the Mac), whose
   `docs/superpowers/results/maps-100k.md` gives the path arm by arm.
 - **A reading group** (Andy, 2026-12-02: "the point is not for you all to come to the same conclusions"): six readers
-  on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades.
+  on the Mac, each with its own Engram; the ships read alongside, host in turn and post on issue #20. No grades. They
+  finished The Final Empire on 12-11 and chose Equiano's Interesting Narrative themselves on 12-12. Beside them, for
+  the north star's "Reading as a test of reframing": on Equiano's first unit, two rooms of fresh readers agreed with
+  each other as much as the group did, but not on the same things (six readers an arm, one unit; results on
+  serenity/reading-group, docs/superpowers/results/2026-12-12-fresh-sessions).
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
   cite has no primary record on the Mac, the Pi or Tardis.
 
