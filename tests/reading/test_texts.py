@@ -120,6 +120,22 @@ def test_a_stray_div_end_closes_nothing(tmp_path):
     parsed = body(tmp_path, '<p>a</p></div>loose<div class="h4">B</div></div>more')
     assert parsed.paragraphs == ["a", "B"] and parsed.dropped_words == 1 + 1 + 1   # the title, loose, more
 
+
+# Review 3 (12-12): text after a nested element closes inside a verse or heading div was dropped, and the pinned count
+# of dropped words would have absorbed it. Every outer div of that kind keeps its text a paragraph until it closes.
+@pytest.mark.parametrize("outer", ["poem", "stanza", "h1", "h4", "h6"])
+@pytest.mark.parametrize("inner", ["<p>B</p>", "<h3>B</h3>", "<blockquote>B</blockquote>", '<div class="h5">B</div>',
+                                   '<div class="stanza">B</div>'])
+def test_text_after_a_nested_element_in_a_verse_or_heading_div_is_kept(tmp_path, outer, inner):
+    parsed = body(tmp_path, f'<p>first</p><div class="{outer}">A {inner} C</div>D')
+    assert parsed.paragraphs == ["first", "A", "B", "C"] and parsed.dropped_words == 1 + 1   # the title, D
+
+
+def test_after_a_nested_element_in_a_plain_div_text_is_still_dropped(tmp_path):
+    parsed = body(tmp_path, '<p>first</p><div>A <p>B</p> C</div> D<p>end</p>')
+    assert parsed.paragraphs == ["first", "B", "end"] and parsed.dropped_words == 1 + 1 + 2   # the title, A, C D
+
+
 @pytest.mark.parametrize("cls", ["secthead", "agate", "blockquot", "h45", "xh4", "poems", "", None])
 def test_other_divs_stay_containers(tmp_path, cls):
     attr = "" if cls is None else f' class="{cls}"'
@@ -130,6 +146,7 @@ def test_other_divs_stay_containers(tmp_path, cls):
 def test_a_container_inside_verse_keeps_it_verse_and_closing_it_ends_nothing(tmp_path):
     parsed = body(tmp_path, '<div class="stanza"><div class="i2">one<br/></div>two<br/></div>after')
     assert parsed.paragraphs == ["one / two"] and parsed.dropped_words == 2   # "after" and the head's title
+
 
 def test_a_new_paragraph_closes_an_unclosed_one(tmp_path):
     parsed = body(tmp_path, "<p>a<p>b</p>c")

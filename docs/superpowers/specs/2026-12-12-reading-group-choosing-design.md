@@ -326,7 +326,7 @@ after.
   new line looked up by the same `look_up`; the files named; a fresh `blocks.jsonl`; refused once the next choosing
   exists.
 
-## Draft 4 (12-12): the second book keeps its verse (to be reviewed with its unit rule)
+## Draft 4 (12-12): the second book keeps its verse (review 3 approved it with changes; the required one taken)
 
 Reading the structure of the fetched book, Equiano's Narrative (#15399), showed the parser dropping the book's own
 text. Gutenberg's EPUB3 sets verse as div.poem > div.stanza > span lines, and some headings as div.h4 and div.h5
@@ -359,14 +359,29 @@ words), the verse he quotes in his chapters, and those headings. The readers wou
   4. All 26 footnotes sit at the end of the chapter that cites them, each cited exactly once (checked by paragraph
      index). The end marker comes after chapter XII's notes [X] to [Z], so chapter XII keeps its notes as the others
      do ("THE END." stays in it).
-  5. Paragraphs are the book's: 18 of the source's 291 <p> run over 1,000 words (the longest 3,429, no break inside
-     it), so a passage, which keeps whole paragraphs, can be that long. Not split; my judgement, for the reviewer.
+  5. Paragraphs are the book's: in the units 17 run over 1,000 words, the longest 3,427 as parsed (my first count,
+     3,429, split words at tags), with no break inside; a passage keeps whole paragraphs, so one can be that long.
+     Not split: review 3 found it sound, since a split would invent a break the book doesn't have.
   6. No titles and no author in its entry: it is a Gutenberg book and never offered as Andy's file (a test).
 - Measured on the real file: 13 units, 81,312 words. Words and fingerprint (first 12 hex) of each: title page 409
   d4fa9e96d14f; I 6,227 951a3313901e; II 6,566 b4e6d8ae8694; III 6,324 36c284980e34; IV 7,532 30f6c9db3eb1; V 7,144
   83f6c2db7112; VI 7,400 aafdada94356; VII 5,507 5365f542d330; VIII 5,774 24def821718b; IX 6,793 4c587d70e7f7; X
   7,184 bc92a3ce03dc; XI 8,831 ea9fa03b3e79; XII 5,621 c4c090e2eab6. 2 new tests, 196 in tests/reading.
-- Next: this draft (the parser and the rule) goes to a fresh reviewer, before any sitting.
+
+### Review 3 (APPROVE WITH CHANGES; 2026-12-12-reading-group-choosing-review-3.md), and its changes
+
+- Required 1, taken: text after a nested <p>, heading, blockquote or div closed inside a verse or heading div was
+  dropped, and the pinned count of dropped words would have absorbed it. Now the close of any of them leaves the text
+  a paragraph while any verse or heading div is still open. 26 new test cases (each nested element in five kinds of
+  div, and a plain div as the control); 21 failed before the fix. 6 mutants of the three changed lines, all killed.
+  Both books' parses are unchanged: The Final Empire's byte-identical to the first baseline, Equiano's 391
+  paragraphs, 2,709 dropped words and the 13 fingerprints above. 222 tests in tests/reading.
+- Suggestion 1, noted: a verse div inside a blockquote is not flagged a quote, so epigraph_before would not move it.
+  Neither book needs both; test it before a book does.
+- Suggestion 2, noted: a stanza's " / " counts as a word, so verse-heavy word counts run slightly high (about 1.2% in
+  chapter X, the reviewer's count). Counts only pack passages.
+- Suggestion 3, taken: decision 5 gives the parser's numbers. Suggestion 4, taken: two blank lines before each test I
+  added.
 
 ## Draft 5 (12-12): the second book's sittings (a design; nothing built yet)
 

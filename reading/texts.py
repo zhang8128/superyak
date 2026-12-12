@@ -127,17 +127,17 @@ class _Paragraphs(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag in PARAGRAPHS:
             self._flush()
-            self._in_paragraph = False
+            self._in_paragraph = any(self._divs)      # inside a verse or heading div, its text is still a paragraph
         elif tag in QUOTES:
             self._flush()
-            self._in_paragraph = False
+            self._in_paragraph = any(self._divs)
             self._quotes = max(0, self._quotes - 1)   # a stray end tag must not leave a truthy -1
         elif tag == "div" and self._divs:              # a stray end tag closes nothing
             kind = self._divs.pop()
             if kind:
                 self._flush()
                 self._verse -= kind == "verse"
-                self._in_paragraph = self._verse > 0  # the rest of a poem, after a stanza, is still verse
+                self._in_paragraph = any(self._divs)  # the rest of an outer verse or heading div is still its text
 
     def handle_data(self, data: str) -> None:
         self._buf.append(data)

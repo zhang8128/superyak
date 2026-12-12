@@ -43,6 +43,7 @@ def test_a_gutenberg_book_with_a_rule_is_never_offered_as_andys_file():
     assert choosing.match_file("The Interesting Narrative of the Life of Olaudah Equiano", "Olaudah Equiano",
                                books.BOOKS) is None
 
+
 def test_a_book_is_split_only_from_the_file_it_was_measured_on(tmp_path, monkeypatch):
     path = epub(tmp_path, {"a.html": page(*BOOK)}, spine=["a.html"])
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
