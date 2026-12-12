@@ -461,3 +461,13 @@ Final Empire's ran over 300.
 - Required 3, taken: the first-sitting note's exact words. Required 4, taken: the nine refusals and their words.
 - Suggestion 1, taken: labels live in reading.books. Suggestion 2, taken: readers may be named. Suggestion 3, not
   needed now: repair.py reaches only The Final Empire's file and folders; it changes at the next choosing.
+
+### Building draft 5
+
+- Step 1, the labels: reading.books (eceaa40a); 4 tests, red first; 5 mutants, all killed.
+- Step 2, the refusals: group.py's chosen_unit(key, n, readers) gives the unit, its label and books/<key>, after the
+  nine checks, and fetch-book and a sitting name the file through one helper, epub_path. 21 test cases, each
+  refusal's words exact and the folder's file list the same after; red first on the missing names. 17 mutants of the
+  checks: 16 killed at once; the one that refused only Andy's file lines (not every kind but gutenberg) lived until a
+  test held a numeric line of another kind ("isbn 15399"), as fetch-book's tests already did. Not yet reachable from
+  the command line: main gets `read` with the sitting, next.
