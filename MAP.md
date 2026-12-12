@@ -34,7 +34,11 @@ stopped: the sheaf and n-category machinery earned no place on its data. In flig
   finished The Final Empire on 12-11 and chose Equiano's Interesting Narrative themselves on 12-12. Beside them, for
   the north star's "Reading as a test of reframing": on Equiano's first unit, how much readers agreed didn't set the
   group apart (two fresh rooms 0.320 and 0.667, the group 0.673), but what they agreed on did (six readers an arm,
-  one unit; results on serenity/reading-group, docs/superpowers/results/2026-12-12-fresh-sessions).
+  one unit). Over units 2 to 5, with two fresh rooms reading on and every unit read twice, once blind, the group
+  distrusted its own agreement out loud more than either fresh room at every unit, citing its own past, and stopped
+  naming its first book by unit 4; the fresh rooms corrected shared readings through the text, and the habit did not
+  grow in them (results on serenity/reading-group, docs/superpowers/results/2026-12-12-fresh-sessions, README.md and
+  part2.md).
 - **Test 3** (small against large) waits on its pre-registration. Row 3 stays as written: the 11-22 pilot it was to
   cite has no primary record on the Mac, the Pi or Tardis.
 
