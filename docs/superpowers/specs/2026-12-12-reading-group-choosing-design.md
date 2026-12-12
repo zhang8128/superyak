@@ -34,11 +34,12 @@ tools are unchanged.
    `BOOK: <title> | <author>`; the rest is the reader's own. A reply without that line is kept as no proposal.
 2. **The check.** The program, not a reader and not I, looks each proposal up (below) and writes the result under it.
 3. **The talk.** `choosing/01/meeting.md` opens with each proposal in the reader's own words and, under it, the
-   check's line: "available: Gutenberg #N, <the row's title>, <its authors>", "available: Andy's file <key>", or "not
-   available: not found in the catalogue or Andy's files". Every reader hears this whole opening before anyone
-   speaks, so no reader picks a book without knowing whether it can be read. Then the group talks with `meeting()`,
-   unchanged in how it runs: turns in rounds, a reply that starts with PASS is a pass, ended by a round that all pass
-   or by `MAX_ROUNDS` (20). `meeting()` then asks each reader, as after every meeting, what it wants to keep.
+   check's line: "available: Gutenberg #N, <the row's title>, <its authors>", "available: Andy's file <key>, <its
+   first title>, <its author>", or "not available: not found in the catalogue or Andy's files". Every reader hears
+   this whole opening before anyone speaks, so no reader picks a book without knowing whether it can be read. Then
+   the group talks with `meeting()`, unchanged in how it runs: turns in rounds, a reply that starts with PASS is a
+   pass, ended by a round that all pass or by `MAX_ROUNDS` (20). `meeting()` then asks each reader, as after every
+   meeting, what it wants to keep.
 4. **The picks.** A new turn after that one. Each reader, alone, is shown the available books, numbered in proposal
    order, and asked which one it now wants the group to read and why. A pick must be one of them; the reply's first
    line is `PICK: <n>`. A reply without a valid first line (no line, a number out of range) is kept in the log as no
@@ -65,8 +66,10 @@ count as one book, at the first one's place.
 - **A match.** A row matches when its normal title equals the proposal's normal title and the last word of the
   proposal's normal author is a word of the row's normal Authors field. Of several matches (editions), the lowest
   ebook number. The log shows the row's own title and authors beside the proposal, so anyone can see what it matched.
-- **Andy's files.** Each book Andy has given as a file is an entry in `reading/books.py`, which gains `title` and
-  `author` fields, matched by the same rule. Its sha256 is already pinned there.
+- **Andy's files.** Each book Andy has given as a file is an entry in `reading/books.py`, which gains `titles` (every
+  name a reader may give it: "Mistborn: The Final Empire" cuts at its colon to "mistborn", so that entry lists "The
+  Final Empire" and "Mistborn") and `author`, matched by the same rule. Its sha256 is already pinned there, so a
+  book Andy gave counts before the catalogue; of two files with one name, the first key in sorted order.
 - **One book.** A matched proposal's key is its ebook number or its books.py key; an unmatched one's is its normal
   title and author. Proposals with the same key are one book.
 
@@ -138,5 +141,7 @@ posted: every proposal and whether it was available, the picks each book had, an
 - Required 6: a pick must be one of the available proposals, as `PICK: <n>`; anything else is kept and not counted.
 - Suggestions: the real bounds named; the checkpoint rule carried over on purpose; the next book's rule flagged as
   real work; the picks are a new turn after the after-meeting one; an unreachable Gutenberg stops the sitting.
+- While building (12-12): a file entry lists several titles, and Andy's files count before the catalogue (the
+  spec left both open).
 - After approval, before any code (12-12): where the code lives, as above; draft 2's "existing fake turns" were not
   there. Nothing the readers see or the rules decide changed.

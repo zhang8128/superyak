@@ -16,6 +16,8 @@ class Book:
     source_sha256: str
     rule: Rule
     dropped_words: int   # words outside any paragraph, measured: the same file and parser always drop the same
+    titles: tuple[str, ...] = ()   # the names a reader may give it, for the choosing sitting's look-up
+    author: str = ""
 
 
 BOOKS: dict[str, Book] = {
@@ -29,6 +31,9 @@ BOOKS: dict[str, Book] = {
         Rule(headings=("PROLOGUE",) + tuple(str(n) for n in range(1, 39)) + ("EPILOGUE",),
              divider=r"PART [A-Z]+", end="ARS ARCANUM", start="MISTBORN", epigraph_before=True),
         dropped_words=6,
+        # "Mistborn: The Final Empire" cuts at its colon to "mistborn", so both names are listed.
+        titles=("The Final Empire", "Mistborn"),
+        author="Brandon Sanderson",
     ),
 }
 

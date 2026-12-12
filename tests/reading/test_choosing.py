@@ -197,17 +197,76 @@ def test_with_nothing_available_no_reply_is_a_pick():
     assert choosing.read_pick_line("PICK: 1", available=0) is None
 
 
-# One key per book: a found book by its ebook number, any other by its normal title and author.
+# The look-up: Andy's files first, then the catalogue; one key per book, and the line the readers see.
 
-def test_a_found_book_is_keyed_by_its_ebook_number(rows):
-    assert choosing.book_key("Frankenstein", "Mary Shelley", rows) == ("gutenberg", 84)
-    assert choosing.book_key("FRANKENSTEIN; or, The Modern Prometheus", "Shelley", rows) == ("gutenberg", 84)
+from reading import books  # noqa: E402
+
+FILES = {"final-empire": books.BOOKS["final-empire"]}
+
+
+def test_andys_copy_of_the_final_empire_is_named_by_both_its_titles():
+    entry = books.BOOKS["final-empire"]
+    assert entry.titles == ("The Final Empire", "Mistborn") and entry.author == "Brandon Sanderson"
+
+
+@pytest.mark.parametrize("title", ["Mistborn: The Final Empire", "The Final Empire", "Mistborn", "final empire!"])
+def test_a_book_andy_gave_as_a_file_is_found_by_any_of_its_titles(rows, title):
+    key, line = choosing.look_up(title, "Brandon Sanderson", rows, FILES)
+    assert key == ("file", "final-empire")
+    assert line == "available: Andy's file final-empire, The Final Empire, Brandon Sanderson"
+
+
+def test_a_file_needs_its_author_too(rows):
+    assert choosing.look_up("The Final Empire", "Robin Hobb", rows, FILES)[0][0] == "not found"
+
+
+def test_a_files_author_word_must_be_a_whole_word():
+    assert choosing.match_file("The Final Empire", "Sanders", FILES) is None
+
+
+def test_of_two_files_with_one_name_the_first_key_in_sorted_order_is_the_book():
+    rule = books.BOOKS["final-empire"].rule
+    twin = books.Book("0" * 64, rule, 0, ("Frankenstein",), "Mary Shelley")
+    assert choosing.match_file("Frankenstein", "Shelley", {"b-copy": twin, "a-copy": twin}) == "a-copy"
+
+
+def test_a_file_is_not_matched_by_an_empty_title_or_author():
+    assert choosing.match_file("", "Sanderson", FILES) is None
+    assert choosing.match_file("The Final Empire", "", FILES) is None
+
+
+def test_the_look_up_refuses_a_proposal_with_nothing_to_match(rows):
+    with pytest.raises(choosing.ChoosingError, match="title and an author"):
+        choosing.look_up("...", "Sanderson", rows, FILES)
+    with pytest.raises(choosing.ChoosingError, match="title and an author"):
+        choosing.look_up("The Final Empire", "", rows, FILES)
+
+
+def test_andys_file_counts_before_the_catalogue(rows):
+    files = dict(FILES, frank=books.Book("0" * 64, books.BOOKS["final-empire"].rule, 0, ("Frankenstein",),
+                                         "Mary Shelley"))
+    assert choosing.look_up("Frankenstein", "Mary Shelley", rows, files)[0] == ("file", "frank")
+
+
+def test_a_book_in_the_catalogue_is_keyed_by_its_ebook_number_and_shown_as_printed(rows):
+    key, line = choosing.look_up("Frankenstein", "Mary Shelley", rows, FILES)
+    assert key == ("gutenberg", 84)
+    assert line == ("available: Gutenberg #84, Frankenstein; Or, The Modern Prometheus, "
+                    "Shelley, Mary Wollstonecraft, 1797-1851")
+    assert choosing.look_up("FRANKENSTEIN; or, The Modern Prometheus", "Shelley", rows, FILES)[0] == key
+
+
+def test_a_catalogue_title_on_two_lines_is_shown_on_one(rows):
+    line = choosing.look_up("The United States Bill of Rights", "United States", rows, FILES)[1]
+    assert line == ("available: Gutenberg #2, The United States Bill of Rights The Ten Original Amendments, "
+                    "United States")
 
 
 def test_a_book_not_found_is_keyed_by_its_normal_title_and_last_author_word(rows):
-    one = choosing.book_key("The Well of Ascension", "Brandon Sanderson", rows)
-    assert one == ("not found", "well of ascension", "sanderson")
-    assert choosing.book_key("well of ascension!", "Sanderson", rows) == one
+    key, line = choosing.look_up("The Well of Ascension", "Brandon Sanderson", rows, FILES)
+    assert key == ("not found", "well of ascension", "sanderson")
+    assert line == "not available: not found in the catalogue or Andy's files"
+    assert choosing.look_up("well of ascension!", "Sanderson", rows, FILES)[0] == key
 
 
 def test_books_are_listed_once_each_at_their_first_place():

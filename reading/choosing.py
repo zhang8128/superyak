@@ -57,14 +57,21 @@ def catalogue_rows(path: str | Path) -> list[Row]:
         return [Row(int(r[0]), r[3], r[5]) for r in reader if r[1] == "Text" and r[4] == "en"]
 
 
+def wanted(title: str, author: str) -> tuple[str, str] | None:
+    """What a proposal is matched by: its normal title and the last word of its normal author; None if either is
+    empty."""
+    want, surname = normal_title(title), normal(author).split()[-1:]
+    return (want, surname[0]) if want and surname else None
+
+
 def match(title: str, author: str, rows: list[Row]) -> Row | None:
     """The row whose normal title is the proposal's and whose authors hold, as a whole word, the last word of the
     proposal's author; of several, the lowest ebook number. None when nothing matches or either is empty."""
-    want = normal_title(title)
-    surname = normal(author).split()[-1:]
-    if not want or not surname:
+    w = wanted(title, author)
+    if w is None:
         return None
-    found = [r for r in rows if normal_title(r.title) == want and surname[0] in normal(r.authors).split()]
+    want, surname = w
+    found = [r for r in rows if normal_title(r.title) == want and surname in normal(r.authors).split()]
     return min(found, key=lambda r: r.number, default=None)
 
 
@@ -93,13 +100,38 @@ def read_pick_line(reply: str, available: int) -> int | None:
     return n if 1 <= n <= available else None
 
 
-def book_key(title: str, author: str, rows: list[Row]) -> tuple:
-    """One key per book: ("gutenberg", its ebook number) when the catalogue has it, else ("not found", its normal
-    title, the last word of its normal author)."""
+def match_file(title: str, author: str, files: dict) -> str | None:
+    """The key of a book Andy gave as a file (an entry of reading.books.BOOKS) that one of its titles and its author
+    match by the catalogue's rule; of several, the first key in sorted order."""
+    w = wanted(title, author)
+    if w is None:
+        return None
+    want, surname = w
+    for key in sorted(files):
+        entry = files[key]
+        if want in {normal_title(t) for t in entry.titles} and surname in normal(entry.author).split():
+            return key
+    return None
+
+
+def look_up(title: str, author: str, rows: list[Row], files: dict) -> tuple[tuple, str]:
+    """A proposal's key and the line the readers see under it. Andy's files count first (each is pinned and measured
+    already), then the catalogue: ("file", its key), ("gutenberg", its ebook number), or ("not found", its normal title,
+    the last word of its normal author). A proposal is one read_book_line accepted; one with nothing to match is
+    refused."""
+    w = wanted(title, author)
+    if w is None:
+        raise ChoosingError(f"a proposal needs a title and an author with something in normal form: {title!r}, "
+                            f"{author!r}")
+    key = match_file(title, author, files)
+    if key is not None:
+        entry = files[key]
+        return ("file", key), f"available: Andy's file {key}, {entry.titles[0]}, {entry.author}"
     row = match(title, author, rows)
     if row is not None:
-        return ("gutenberg", row.number)
-    return ("not found", normal_title(title), normal(author).split()[-1])
+        shown = " ".join(row.title.split())  # a title on two lines, shown on one
+        return ("gutenberg", row.number), f"available: Gutenberg #{row.number}, {shown}, {row.authors}"
+    return ("not found", *w), "not available: not found in the catalogue or Andy's files"
 
 
 def in_order(keys: list) -> list:
