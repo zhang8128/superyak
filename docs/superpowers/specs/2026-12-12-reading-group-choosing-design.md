@@ -471,3 +471,11 @@ Final Empire's ran over 300.
   checks: 16 killed at once; the one that refused only Andy's file lines (not every kind but gutenberg) lived until a
   test held a numeric line of another kind ("isbn 15399"), as fetch-book's tests already did. Not yet reachable from
   the command line: main gets `read` with the sitting, next.
+- Step 3, the sitting: read_chapter takes its unit's folder, its notes folder and its book's words; meeting its notes
+  folder (default notes/<NN>, so The Final Empire's and repair.py's calls are unchanged); read_book runs it all in
+  books/<key>/; main takes `read <book> <unit number> [reader ...]`. 10 test cases, the processes faked (claude and
+  sqlite3), so turn() and seed() run. The regression review 4 asked for: a sitting 3 of Equiano beside The Final
+  Empire's units/03 and notes/03 left every byte of them as it was, sent none of their words, and wrote only under
+  books/equiano/. The Final Empire's prompts are compared byte for byte with group.py as it was before draft 5's
+  build, loaded from its backup. 16 mutants, all killed. Next: a dry run on the real folder with the processes faked,
+  then a fresh review of the build.
