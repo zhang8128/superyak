@@ -487,3 +487,13 @@ Final Empire's ran over 300.
   two things. A new book's first passage now opens "You're starting <label>.", which reads for both kinds of label;
   The Final Empire's stays byte for byte. Two tests changed first and failed; two mutants, both killed. A wording
   change after review 4, so the build's review sees it.
+- Review 5, of the build (APPROVE WITH CHANGES; 2026-12-12-reading-group-choosing-review-5.md). Required 1, taken:
+  each reader's identity in backgrounds.py ends with words about The Final Empire (why they came to it, or that they
+  hadn't read it), and the system prompt put them before any book; at a chosen book's sitting they would be untrue. A
+  chosen book's sittings now drop those words; Cora keeps her love of fantasy and The Hobbit, which are hers, not the
+  book's. The Final Empire's sittings and the choosing keep every identity whole. 11 test cases, red first on the
+  missing function; 8 mutants, all killed; a guard stops a sitting if an identity no longer ends with those words.
+  Suggestion 1, taken: a test holds refusal 7 before 8 (the reviewer's surviving mutant, now killed). Suggestion 2,
+  taken: chosen_unit's docstring says its index is a whole number. Suggestion 3, not now: repeated or no readers are
+  unguarded in every command alike, The Final Empire's included. The dry run, again: six identities end on the
+  reader, none says "this book", none Mistborn. 109 tests pass.
