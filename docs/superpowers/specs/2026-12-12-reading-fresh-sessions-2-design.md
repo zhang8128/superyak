@@ -133,4 +133,16 @@ and M3b has part 1's anchor cases.
   leaves a kept hit out or sorts one twice. Known cases as tests: M2X on the three unit-1 rooms gives 13, 3 and 2, as
   stated above. 8 mutants of the new guards: 7 killed at first; the survivor (measure_arm ignoring the pattern it is
   given) got a test and was killed. 48 measure tests, 97 fresh-session, 109 group.
-- Next: the build's fresh review (the continuing check and the M2 extension); then F1's unit 2, announced.
+- Review 2, of the build (12-12, kept whole beside this spec): approved with three changes, all taken, test first. A
+  unit folder is now enumerated: anything but the six readers and the two files group.py writes there (meeting.md and
+  blocks.jsonl, real files only, neither identical to any of the group's) is refused, a link always; the real arms'
+  units hold exactly those. With no group sessions to compare, the check now fails closed. Each reader's store must
+  exist and hold fewer than 1,000 memories (the fresh rooms' held 15 to 22 after unit 1; the group's 1,096 or more
+  each at unit 1), so a store swapped for the group's is refused. Limits left, named: a store copied from another
+  fresh-sized source passes; files beside a reader's session in its unit folder are allowed, since those folders hold
+  the reader's letter, passages and after-note, and a copied group reader folder is still caught by its session id;
+  M3 and M3b may both count one turn, deliberately, since a turn can give both reasons. A non-list reading is refused
+  like a bad one. 9 mutants of the new guards: 8 killed at first; the survivor (a unit file's name used by a folder)
+  got a test and was killed. On the real arms for unit 2: F1 and F2 pass; a mistyped group path fails closed. Tests:
+  109 fresh-session, 50 measure, 109 group.
+- Next: F1's unit 2, announced; then F2's.

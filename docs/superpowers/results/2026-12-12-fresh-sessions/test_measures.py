@@ -365,7 +365,8 @@ def test_the_hand_readings_sort_m2s_kept_hits_and_count_m3b():
 
 @pytest.mark.parametrize("bad", [{"m2_this_book": [1]}, {"m2_this_book": [0], "m2_before": [0, 2]},
                                  {"m2_before": []},
-                                 {"m3b": [3]}, {"m3b": [0, 0]}, {"m2_this_book": ["0"]}])
+                                 {"m3b": [3]}, {"m3b": [0, 0]}, {"m2_this_book": ["0"]},
+                                 {"m2_kept": "02"}, {"m3b": 1}])
 def test_a_sort_that_leaves_a_kept_hit_out_or_sorts_one_twice_is_refused(bad):
     counts = {"readers": ["ada", "basil"], "letter_sentences": 20}
     record = {"m2": [["ada", "a", ["x"]], ["ada", "b", ["y"]], ["basil", "c", ["z"]]], "turns": [["Ada", 1, "t"]] * 3}

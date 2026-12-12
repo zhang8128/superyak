@@ -263,6 +263,8 @@ def summary(counts: dict, record: dict, reads: dict) -> dict:
     points at nothing, or at the same thing twice, is refused."""
     def places(key: str, size: int) -> list[int]:
         chosen = reads.get(key, [])
+        if not isinstance(chosen, list):
+            raise ValueError(f"{key} is not a list: {chosen!r}")
         if any(not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < size for i in chosen) \
                 or len(set(chosen)) != len(chosen):
             raise ValueError(f"{key} points outside the record or twice: {chosen}")
