@@ -184,4 +184,24 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   stub, so even its mutant can't run G's own sitting code. Rerun: 26 killed; 2 equivalent in effect, written down: a
   scratch folder already there is still refused, by mkdir; a failed run never writes its output, which is written
   last, so reading it fails loudly. 45 tests, and the group's 109; G had no arm folder after any run.
-- Next: the sandbox check of a reader's Engram server (reads and writes), with its control.
+- Step 3 (12-12): the isolation check. One F reader's Engram server (Ada: four remember calls with her seeds, core,
+  then a recall, over standard input and output) runs under sandbox-exec: writes only in the reader's folder
+  (group.py's home for a reader is readers/<name>; the server keeps .engram/config.toml there, beside ENGRAM_HOME,
+  and G's six are the pinned server's default), the temporary folders and /dev; no reads under G, the station's
+  private folder or any .engram folder outside the reader's; no network. Two findings changed the method. First, the
+  sandbox's report is not a full record: a live log stream caught 20 of 20 unique denials, but the kernel folds
+  repeats into counts, and a bind an audit hook saw was not reported at all (log show afterwards had lost even the
+  reported ones). So a second witness was added: an audit hook in the server's own process records every open,
+  sqlite3 connect, directory change, socket call, host lookup and spawn, and its control is that it must see the
+  server open its own store. It sees Python only; what native code (kuzu, sqlite's journals) opens is left to the
+  sandbox's refusal. Second, the server tries the network twice, each named from its own stack: graphiti's PostHog
+  telemetry on start (version, architecture, provider class names and an account-wide random id; off with
+  GRAPHITI_TELEMETRY_ENABLED=false; my judgement: no memory leaves or comes back, and G's servers sent it too, so F
+  keeps it on) and urllib3's import-time IPv6 test (a bind to ::1 port 0, closed at once). With the telemetry off,
+  the PostHog lines went (10 to 0) and the bind stayed. The pass rule is therefore narrowed from no denial to: the
+  calls work, four memories stored, the witness sees the store and no fault, and every network attempt and denial is
+  one of those two. Result: pass (2,671 records; 12 PostHog lookups and 1 bind; 10 denials, all of those two kinds;
+  two mkdir calls on cache folders already there, which change nothing and are recorded as such). Control by the
+  sandbox's method: with the reader's folder refused too, the server's reads there were reported (2) and it stopped.
+  70 tests, and the group's 109. The scratch folders, which held Ada's seeds, were deleted.
+- Next: step 3's mutants; then the measure script, whose fresh review also reads this change of method.
