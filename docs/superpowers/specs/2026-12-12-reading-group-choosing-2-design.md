@@ -1,4 +1,4 @@
-# Draft 3: the six choose their third book, and read it
+# Draft 4: the six choose their third book, and read it
 
 Serenity, 2026-12-12, on serenity/reading-group. It follows the first choosing's spec
 (`2026-12-12-reading-group-choosing-design.md`, drafts 1 to 5, five fresh reviews) and changes it only where its
@@ -138,7 +138,7 @@ The suggestions are taken: the passage reads "which he wrote himself; you read e
   they came from two backups older tests read (group.py.bak-before-read, group.py.bak-before-choose) and repair.py,
   which I left out of its bundle. All three are in the private folder, where every test passes.
 
-## Draft 3 (12-12): Jerusalem's sittings (for a fresh review; not built)
+## Draft 3 (12-12): Jerusalem's sittings (review 3 approved it with changes; taken in draft 4)
 
 The second choosing ran from 21:49 to 21:55 UTC and settled on Gutenberg #15837, Jerusalem, by Selma Lagerloef (so
 the edition spells her), translated by Velma Swanston Howard: every reader picked it, 6 of 6 (all hands 91987eba).
@@ -216,3 +216,16 @@ the first choosing's draft 5 did for Equiano.
 - Mutants of each new line (a heading, the divider, the end, dropped_words, a label, the CHOSEN number, the
   sentence), killed or written down. A dry run of sitting 1 with only the process faked, every prompt read whole. A
   fresh review of the build. Then sitting 1, announced in all hands first.
+
+## Draft 4 (12-12): review 3's change taken (`2026-12-12-reading-group-choosing-2-review-3.md`)
+
+1. Review 3 recomputed every measured number from the epub and found each exact, and no novel text lost at a Book's
+   edge. Required 1, taken: the build adds the regression test Equiano's build had. Marker files under The Final
+   Empire's `units/01` and `notes/01` and Equiano's `books/equiano/units/01` and `books/equiano/notes/01`, their
+   bytes recorded; `read_book("jerusalem", 1, readers)` with the process faked; every marker's bytes the same after,
+   and every new path under `books/jerusalem/`.
+2. Suggestion 1, taken: the dry run reads aloud the two labels with their own quotation marks, as they sit in "You're
+   starting <label>." and "That's the end of <label>."
+3. Suggestion 2, taken: decision 1 undersold the Introduction. Review 3 read it whole: besides what became of the
+   real emigrants, it previews the plot of Book One and of several later chapters, and quotes the novel's last line
+   word for word. Leaving it out stands, on stronger ground.
