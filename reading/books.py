@@ -55,6 +55,32 @@ BOOKS: dict[str, Book] = {
         labels=("the title page and the dedication",)
         + tuple(f"Chapter {n}" for n in ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")),
     ),
+    # Selma Lagerloef (so the edition spells her), Jerusalem (1901), Velma Swanston Howard's translation, Gutenberg
+    # #15837's EPUB3, chosen by the readers on 2026-12-12 at their second choosing. Measured 2026-12-12: Gutenberg's
+    # header, the title page, the contents and Henry Goddard Leach's Introduction come first and are dropped up to
+    # chapter I (the Introduction tells the plot ahead: choosing-2 spec, draft 3, decision 1, and review 3); Book One's
+    # title "THE INGMARSSONS" precedes chapters "I" to "IV"; Books Two and Three head each chapter by its title alone;
+    # "BOOK TWO" and "BOOK THREE" stand alone before their first chapters; the end is the licence's heading after the
+    # last chapter's last line. Dropped: 2,663 words outside any paragraph. Units: 20, 77,756 words. No titles or
+    # author: it is a Gutenberg book, never Andy's file.
+    "jerusalem": Book(
+        "6cd55710d2c19bfff41e6eabe35c42247b4cba933db1c17b99aa4e6ef7583cc1",
+        Rule(headings=("I", "II", "III", "IV", "AT THE SCHOOLMASTER'S", '"AND THEY SAW HEAVEN OPEN"',
+                       "KARIN, DAUGHTER OF INGMAR", "IN ZION", "THE WILD HUNT", "HELLGUM", "THE NEW WAY",
+                       'LOSS OF "L' + "'" + 'UNIVERS"', "HELLGUM'S LETTER", "THE BIG LOG", "THE INGMAR FARM",
+                       "HOEK MATTS ERICSSON", "THE AUCTION", "GERTRUDE", "THE DEAN'S WIDOW",
+                       "THE DEPARTURE OF THE PILGRIMS"),
+             divider=r"BOOK (TWO|THREE)",
+             end="THE FULL PROJECT GUTENBERG\u2122 LICENSE"),
+        dropped_words=2663,
+        labels=tuple(f"Book One: The Ingmarssons, chapter {n}" for n in ("I", "II", "III", "IV"))
+        + tuple("Book Two: " + t for t in ("At the Schoolmaster's", '"And They Saw Heaven Open"',
+                                           "Karin, Daughter of Ingmar", "In Zion", "The Wild Hunt", "Hellgum",
+                                           "The New Way"))
+        + tuple("Book Three: " + t for t in ('Loss of "L' + "'" + 'Univers"', "Hellgum's Letter", "The Big Log",
+                                             "The Ingmar Farm", "Hoek Matts Ericsson", "The Auction", "Gertrude",
+                                             "The Dean's Widow", "The Departure of the Pilgrims")),
+    ),
 }
 
 

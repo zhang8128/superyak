@@ -45,6 +45,37 @@ def test_equianos_labels_are_what_the_readers_are_told_one_per_unit():
         "Chapter VI", "Chapter VII", "Chapter VIII", "Chapter IX", "Chapter X", "Chapter XI", "Chapter XII")
 
 
+JERUSALEM_HEADINGS = ("I", "II", "III", "IV", "AT THE SCHOOLMASTER'S", '"AND THEY SAW HEAVEN OPEN"',
+                      "KARIN, DAUGHTER OF INGMAR", "IN ZION", "THE WILD HUNT", "HELLGUM", "THE NEW WAY",
+                      'LOSS OF "L\'UNIVERS"', "HELLGUM'S LETTER", "THE BIG LOG", "THE INGMAR FARM",
+                      "HOEK MATTS ERICSSON", "THE AUCTION", "GERTRUDE", "THE DEAN'S WIDOW",
+                      "THE DEPARTURE OF THE PILGRIMS")
+
+
+def test_jerusalems_rule_is_the_one_measured_on_gutenbergs_epub3():
+    # The readers' second choosing settled on it (12-12). Chapter I opens unit 1: Gutenberg's header, the title page,
+    # the contents and Henry Goddard Leach's Introduction are dropped before it (choosing-2 spec, draft 3, decision 1).
+    # "BOOK TWO" and "BOOK THREE" stand alone before their first chapters; the end is the licence's heading.
+    entry = books.BOOKS["jerusalem"]
+    assert entry.source_sha256 == "6cd55710d2c19bfff41e6eabe35c42247b4cba933db1c17b99aa4e6ef7583cc1"
+    assert entry.rule.headings == JERUSALEM_HEADINGS
+    assert entry.rule.divider == r"BOOK (TWO|THREE)"
+    assert entry.rule.end == "THE FULL PROJECT GUTENBERG\u2122 LICENSE"
+    assert entry.rule.start is None and not entry.rule.epigraph_before and entry.dropped_words == 2663
+
+
+def test_jerusalems_labels_are_what_the_readers_are_told_one_per_unit():
+    assert books.BOOKS["jerusalem"].labels == (
+        "Book One: The Ingmarssons, chapter I", "Book One: The Ingmarssons, chapter II",
+        "Book One: The Ingmarssons, chapter III", "Book One: The Ingmarssons, chapter IV",
+        "Book Two: At the Schoolmaster's", 'Book Two: "And They Saw Heaven Open"',
+        "Book Two: Karin, Daughter of Ingmar",
+        "Book Two: In Zion", "Book Two: The Wild Hunt", "Book Two: Hellgum", "Book Two: The New Way",
+        'Book Three: Loss of "L\'Univers"', "Book Three: Hellgum's Letter", "Book Three: The Big Log",
+        "Book Three: The Ingmar Farm", "Book Three: Hoek Matts Ericsson", "Book Three: The Auction",
+        "Book Three: Gertrude", "Book Three: The Dean's Widow", "Book Three: The Departure of the Pilgrims")
+
+
 def test_the_final_empire_has_no_labels_here_its_sittings_keep_their_own():
     assert books.BOOKS["final-empire"].labels == ()
 
@@ -57,6 +88,8 @@ def test_a_book_with_labels_has_one_for_each_unit(key):
 def test_a_gutenberg_book_with_a_rule_is_never_offered_as_andys_file():
     from reading import choosing
     assert books.BOOKS["equiano"].titles == () and books.BOOKS["equiano"].author == ""
+    assert books.BOOKS["jerusalem"].titles == () and books.BOOKS["jerusalem"].author == ""
+    assert choosing.match_file("Jerusalem", "Selma Lagerl\u00f6f", books.BOOKS) is None
     assert choosing.match_file("The Interesting Narrative of the Life of Olaudah Equiano", "Olaudah Equiano",
                                books.BOOKS) is None
 

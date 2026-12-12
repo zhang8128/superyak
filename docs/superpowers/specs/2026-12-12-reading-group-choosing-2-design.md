@@ -229,3 +229,27 @@ the first choosing's draft 5 did for Equiano.
 3. Suggestion 2, taken: decision 1 undersold the Introduction. Review 3 read it whole: besides what became of the
    real emigrants, it previews the plot of Book One and of several later chapters, and quotes the novel's last line
    word for word. Leaving it out stands, on stronger ground.
+
+## Building drafts 3 and 4 (12-12; sitting 1 not run yet)
+
+- Red first. tests/reading/test_books.py: Jerusalem's rule exactly and its labels exactly (2 new tests), and the
+  never-Andy's-file test extended to Jerusalem; all 3 failed on KeyError 'jerusalem'. test_group.py: 5 new cases (the
+  first and last units on the real file with their labels and nothing written; 0 and 21 refused; the words; the
+  isolation test of review 3), all failing because no book jerusalem existed or the group had not chosen it.
+- Green: reading/books.py gains the "jerusalem" entry as draft 3 gives it, ASCII in the source (the trade mark and
+  the o-umlaut as escapes); group.py's CHOSEN gains `"jerusalem": 2` and READING the pair, its second sentence
+  `READING["equiano"][1]`. tests/reading: 229 pass; the private suites: 302.
+- Mutants, 11, each parse-checked and run against both suites, restored by copy and compared, the controls passing
+  before and after: a heading misspelt, the divider without BOOK THREE, the end without its trade mark, dropped words
+  one off, a label changed, another file's sha256, a start marker at the Introduction, Jerusalem at choosing 1, the
+  translator dropped, Equiano's pair for Jerusalem: all killed. One survived: the ahead sentence retyped as an equal
+  literal, because equal string constants in one module are one object, so `is` holds. A test that reads group.py's
+  source for `READING['equiano'][1]` in Jerusalem's pair now kills it.
+- The dry run: the real `read_book("jerusalem", 1)` and `turn()` in a scratch folder holding copies of the two
+  choosings' book.txt and the epub, only the process replaced, seeding a no-op. 114 turns: 6 first turns, one a
+  reader, 6 letters, the meeting; every file it wrote is under books/jerusalem. Each reader's system prompt differs
+  from the one read whole at the choosing's dry run in two lines only, the book's passage and what's ahead; the six
+  first prompts are the same: the first-sitting note, "You're starting Book One: The Ingmarssons, chapter I.", and
+  passage 1 of 16, chapter I's opening; the letter prompt names the same label. The two quoted labels read aloud in
+  both sentences: legible, the closing quote before the full stop, as the book prints them.
+- The private files after the build: group.py sha256 6725bad35680a486..., test_group.py c06021e92fafb655....
