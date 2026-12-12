@@ -167,4 +167,13 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   killed, after one survivor ("check's default commits empty") got its test; 1 equivalent ("git failure not seen":
   a failed git log prints nothing, so the commit comparison already fails). The real pins hold in G as it stands
   (checked read-only; no arm built).
-- Next: the faked runs (prompts in the arm's folder against a clone of G's), then the sandbox check with its control.
+- Step 2 (12-12): the faked runs. fresh.py runs unit 1 with claude and sqlite3 faked at subprocess.run (a faked seed
+  makes the store a real one would), in an APFS clone of G with unit 1's output set aside and in F1 built inside it,
+  each under sandbox-exec with writes allowed only in the scratch folder (probed first: a write beside it is
+  refused). The clone made 30 commands and the arm 36, the same 30 and 6 seeds: no difference, and every reader's
+  reading turns open as G's log does. Controls by the same check: a runner's word in the clone made turn 4, the
+  meeting, differ for all six; Chapter I's log in place of unit 1's made all six fail to open as logged. Building the
+  control showed check() let a notes folder through, which would change the meeting's prompts; it now refuses one
+  (test first, red, then green). Each reader's first four stored memories in G are, word for word, the four seeds in
+  backgrounds.py today. 35 tests, and the group's 109. The scratch clones were deleted after.
+- Next: mutants of step 2's guards; then the sandbox check of a reader's Engram server, with its control.
