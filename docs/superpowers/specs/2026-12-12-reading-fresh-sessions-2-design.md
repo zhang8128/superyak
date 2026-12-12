@@ -117,3 +117,14 @@ marked quotes leave it. Four more units on one book, six readers a room.
 7. G's notes and openings at units 1 to 5 were checked against the records.
 The suggestions are taken: M2 stays a floor, the divergence of F's rooms and the costs of not rerunning G are named,
 and M3b has part 1's anchor cases.
+
+## Building draft 2
+
+- The continuing check (12-12), built test first: fresh.py's check_continuing() keeps check()'s pins and commits (now
+  one shared helper) and adds the rest of Build and run: the next unit absent, every earlier unit present with six
+  sessions, none of them any of the group's (any unit's, not only the same unit's: a group unit copied to another
+  place carries another unit's ids), readers exactly the six, nothing under the book but its units. 11 tests; 10
+  mutants of its guards, all killed. Run read-only on the real arms for unit 2: F1 and F2 pass; a mock arm with one
+  of the group's real unit-1 sessions planted is refused. 97 fresh-session tests, the measure script's 36 and the
+  group's 109.
+- Next: M2's extension in the measure script, test first; then the build's fresh review; then F1's unit 2.
