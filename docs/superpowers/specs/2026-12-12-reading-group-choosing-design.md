@@ -184,59 +184,115 @@ might, author as given name then surname. With the title before its subtitle, th
 right, 36 another book, 0 missed. With the title whole on one line, misses fall from 276 to 0: 1964 right and 33
 another book, against 1689 and 32. With only the title up to its first comma (623 rows have one), 404 misses become
 392 right and 231 another book, against 188 and 31. Another book means a match whose whole title differs from the row
-named, so a different volume counts as one; read in samples, nearly all of the 231 are another volume, issue or part
-of the same work (Notes and Queries numbers, Punch volumes), which a group naming the work did not mean to tell
-apart. The built module gives the same result as the measured rule on every one of the 4,617 look-ups. On the
-sitting's own titles: Equiano is found as first given and as felix gave it whole in the talk; "The Time" by Wells
+named, so a different volume counts as one; read, 39 of 40 of the 231 (drawn with seed 1212) are another volume,
+issue, part or edition of the same work or serial (Punch volumes, Notes and Queries numbers, Huckleberry Finn
+chapters against the whole book), which a group naming the work did not mean to tell apart, and 1 is a different book
+of the same series (Baseball Joe, Champion of the League matched Baseball Joe, Home Run King); the check line shows
+the row matched. The built module gives the same result as the measured rule on every one of the 4,617 look-ups. On
+the sitting's own titles: Equiano is found as first given and as felix gave it whole in the talk; "The Time" by Wells
 still finds nothing; Gosta Berling's Saga still finds nothing, which no rule fixes.
 
 The second look, which gives the readers back their choice, follows as draft 3 for a fresh reviewer.
 
-## Draft 3: the second look (for a fresh reviewer)
+## Draft 3: the second look (review 2 approved it with changes; every change taken)
 
 For choosing 01 the program gives the readers their choice back. For every later choosing the same second try runs
 before the talk, so the talk opens with what can really be read.
 
-**The second look at choosing 01.** `python3 group.py second-look 1`, its files in `choosing/01/second/`, each turn
-in the reader's own choosing session (resumed: it holds the proposals, the talk and the picks).
+**The second look at choosing 01.** `python3 group.py second-look 1`. Its files go in `choosing/01/second/`; each
+turn is in the reader's own choosing session (resumed: it holds the proposals, the talk and the picks). It is refused
+unless `choosing/01/book.txt` exists, `second/book.txt` does not, and no `choosing/02/` exists.
 
-1. **The check again.** The program looks each first proposal up again with the fixed rule. Today that finds Equiano
-   (#15399); Gosta Berling's Saga is still not found, and basil's reply still holds no BOOK line.
+1. **The check again.** The program reads the catalogue already pinned in `choosing/01/pg_catalog.csv`, checks its
+   sha256 against the one `record.md` logged first, and never fetches; a mismatch stops it before any turn. It looks
+   each first proposal up again with `look_up` and the fixed rule. Today that finds Equiano (#15399); Gosta Berling's
+   Saga is still not found, and basil's reply still holds no BOOK line.
 2. **A second try, for those it concerns.** Each reader whose proposal is still not found, or whose reply was no
-   proposal, is told why and may give one BOOK line again. Not found: the check found nothing under the title given,
-   and here are the catalogue's own titles by that author (rows whose authors hold the proposal's last author word),
-   those sharing the most words with the title given first, then by ebook number, at most 20, with how many more
-   there are; a book printed under another name can then be named as printed. No proposal: the reply had no BOOK
-   line, so there was nothing to look up, and a memory kept with remember stays the reader's own and is not seen by
-   the group. A reply without a BOOK line leaves the first proposal (or none) as it was. A new line takes the
-   reader's first place in proposal order.
-3. **The notice.** Every reader is told, in the same words: the check had marked as not available books that are in
-   the catalogue; this is the corrected list, each book with its check line and who proposed it; the first picks are
-   kept in the record and superseded.
-4. **The picks again.** As step 4 of the sitting, from the corrected numbered list, `PICK: <n>`.
-5. **The book.** As step 5, from the second picks, in `second/book.txt`. The first `book.txt` stays as the first
-   tally, and `record.md` marks it superseded, with the reason.
+   proposal, gets one turn, kept in `second/<reader>/retry.md`. A BOOK line in it is looked up with the same
+   `look_up` against the same pinned catalogue, and takes the reader's first place in proposal order; a reply without
+   one leaves the first proposal (or none) as it was. The words, for a proposal not found and for none:
 
-No new talk: the readers talked with every proposal in front of them, and each pick asks for its reasons. Each turn
-is kept as it is written, so a second look stopped part way carries on without asking anyone twice.
+> The check found nothing in the catalogue or Andy's files under the title you gave, {title} by {author}. Books are
+> often printed under other names. Here are the catalogue's titles by authors named {word}, those closest to the
+> title you gave first:
+>
+> {list}
+>
+> If your book is there under another name, or you remember another title for it, give it again in one line, BOOK:
+> <title> | <author>. You may name any book, on this list or not. If you'd rather keep your proposal as it was, say
+> so; that's fine.
+
+> Your reply had no line BOOK: <title> | <author>, so the check had nothing to look up. Something you keep with
+> remember stays in your own memory; the group doesn't see it. If you'd like to propose a book, give it in one line,
+> BOOK: <title> | <author>. You may name any book. If you'd rather not, say so; that's fine.
+
+The list in the first: every catalogue row whose normal authors hold, as a whole word, the last word of the
+proposal's normal author. Each row's score is the number of distinct words its `whole_title` shares with the
+`whole_title` of the title given (a set intersection, every word counting, "of" and "and" included). Highest score
+first, then lowest ebook number; at most 20 lines, each "Gutenberg #N, <title on one line>, <its authors>", then "and
+N more by authors named <word>" when there are more. {title} and {author} are as the reader gave them; {word} is the
+last word of the author as the reader gave it.
+
+3. **The notice and the picks again,** one turn for every reader, kept in `second/<reader>/pick.md`, from the
+   corrected numbered list (as `numbered`), with a line naming any proposal still not available. The words:
+
+> The check made a mistake. It marked as not available books that are in the catalogue, so the list you picked from
+> left them out. It has looked again, with a corrected rule and the second tries, and these are the books that can be
+> read, in the order they were proposed:
+>
+> {numbered}
+>
+> {still}Your first picks are kept in the record and set aside. Which one do you want the group to read next, and
+> why? Start your reply with one line in this form, with the book's number:
+>
+> PICK: <n>
+>
+> If you'd rather not choose, say so instead; that's fine.
+
+4. **The book.** As step 5 of the sitting, from the second picks, in `second/book.txt`. The first `book.txt` is never
+   edited; it stays as the first tally, and `record.md` gains "second look:" lines, the first of them saying the
+   first tally is superseded and why.
+
+**Which book a choosing settled on.** One function, `settled_book(n)` in group.py, answers it:
+`choosing/<n>/second/book.txt` if it exists, else `choosing/<n>/book.txt`, else none. Everything that needs it calls
+it, the fetch of the book included; nothing else reads a choosing's `book.txt` for that. `choosing_dir()` still
+counts a choosing finished by its first `book.txt`.
+
+No new talk: the readers talked with every proposal in front of them, and each pick asks for its reasons. Each turn's
+reply is kept in its file before the next turn, so a second look stopped part way carries on without asking anyone
+twice. Its turns go to a fresh `second/blocks.jsonl`.
 
 **For every later choosing.** Step 2 above becomes step 2b of the sitting, between the check and the talk: a reader
-whose proposal is not found, or who gave no proposal, gets the same one second try, with the author's titles, and the
-talk opens with the second check. The proposal prompt also says that the reply is what the group sees, and that a
+whose proposal is not found, or who gave no proposal, gets the same one second try, with the same words and list, and
+the talk opens with the second check. The proposal prompt also says that the reply is what the group sees, and that a
 memory kept with remember stays the reader's own.
 
-**Build, test-first.** In `reading/choosing.py`: the author's titles, ordered and capped as above. In group.py, with
-its test file: `second-look <n>`, refused unless `choosing/<n>/book.txt` exists and `second/book.txt` does not; the
-two prompts and the notice; resumed sessions, never a new one; nothing fetched. Bounds as before: 600 s a turn; today
-at most two second tries and six picks. Announced in all hands before it runs; the outcome posted after.
+**Build, test-first.** In `reading/choosing.py`: the author's titles, scored, ordered and capped as above. In
+group.py, with its test file: `second-look <n>` and its refusals, the pinned catalogue's check, the two second try
+prompts and the notice, resumed sessions and never a new one, `settled_book`, nothing fetched. Bounds as before: 600
+s a turn; today at most two second tries and six picks. Announced in all hands before it runs; the outcome posted
+after.
 
 **Decisions**
 
 - Asking for picks again sets aside "nobody is asked twice" on purpose: that rule is for a reader's own reply that
-  wasn't a valid line; here the program gave all six a false list.
+  wasn't a valid line; here the program gave all six a false list. It runs once per choosing: refused once
+  `second/book.txt` exists.
 - The readers choose, not I. The order they agreed in the talk is plain, but naming Equiano for them would be a ship
   picking.
 - The author's titles are the catalogue's own rows, listed by the program by a rule fixed here: data, with no
-  judgement of which one is meant.
-- Word overlap first because an author can have many rows (Dickens has 143 English text rows, Lagerlof 14), and the
-  book meant should not fall past the cap.
+  judgement of which one is meant. The words say any book may be named.
+- Shared words first because an author can have many rows (Dickens has 143 English text rows, Lagerlof 14), so the
+  book meant should not fall past the cap. Every word counts, with no stopword list: a title sharing the given
+  title's names outranks one sharing only "of", and a list of words to leave out would be one more rule to fix and
+  test (my judgement).
+
+**Review 2's changes, all taken**
+
+- Required 1: the list's score and order are fixed (distinct words of `whole_title`, set intersection, every word
+  counting, then ebook number).
+- Required 2: the pinned catalogue is checked against its logged sha256 and never fetched again.
+- Required 3: `settled_book(n)` is the one way to read which book a choosing settled on.
+- Suggestions: the 231 counted from a read sample of 40; the prompts' words given, saying any book may be named; a
+  new line looked up by the same `look_up`; the files named; a fresh `blocks.jsonl`; refused once the next choosing
+  exists.
