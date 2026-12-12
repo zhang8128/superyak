@@ -51,7 +51,8 @@ is larger than the difference between two fresh rooms.
 ## Against the section's three questions (my judgement throughout)
 
 What readers notice. How much the six agree with each other does not separate the group from fresh readers: two fresh
-rooms gave 0.320 and 0.667, and the group's 0.673 sits inside that range. What they agree on does differ. Five of
+rooms gave 0.320 and 0.667, 0.347 apart, and the group's 0.673 is 0.006 above the higher one (first written here as
+inside that range, which it is not; Rio Grande caught the matching MAP line). What they agree on does differ. Five of
 the group's letters cite "Printed for and sold by the Author"; no fresh letter in either arm does. The group cites more
 of the unit (9 distinct sentences against 5 and 4) and writes longer letters. Where the printing line comes from,
 this comparison can't say.
