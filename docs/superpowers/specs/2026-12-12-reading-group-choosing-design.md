@@ -292,8 +292,15 @@ after.
 - While building (12-12): `author_titles` in choosing.py builds the list (14 mutants, all killed). On the pinned
   catalogue, Gosta Berling's Saga by Selma Lagerlof lists 14 titles, The Story of Gosta Berling (#56158) first; A
   Tale of Two Cities by Charles Dickens lists #98 first, then 19 more and "and 123 more by authors named Dickens".
-  When the catalogue has no title by an author so named, the list is empty, and the prompt's list and the line before
-  it give way to "The catalogue has no titles by authors named {word}."
+  When the catalogue has no title by an author so named, the list is empty, and the words after the first two
+  sentences become "The catalogue has no titles by authors named {word}.", a blank line, and "If you remember another
+  title for it, give it again in one line, BOOK: <title> | <author>. You may name any book. If you'd rather keep your
+  proposal as it was, say so; that's fine." (the words that point at a list are dropped).
+- While building (12-12): group.py's second look (`second-look <n>`, `settled_book`, the second try and the notice),
+  with 24 new test cases (18 functions) in its test file, 34 to 58; 30 mutants, all killed. A dry run on a copy of
+  choosing 01, with fake turns that keep every first proposal, read the real words: basil's second try, elin's with
+  Lagerlof's 14 titles (The Story of Gosta Berling first), and the notice listing Equiano fourth; the real folder
+  untouched.
 
 **Review 2's changes, all taken**
 
