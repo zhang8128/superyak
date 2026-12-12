@@ -392,3 +392,11 @@ def test_measure_arm_counts_with_the_pattern_it_is_given(tmp_path):
     (unit / "ada" / "letter.md").write_text("In chapter two the bell rang. We'd agreed to listen.")
     assert m.measure_arm(unit, UNIT)[0]["m2_hits"] == 0
     assert m.measure_arm(unit, UNIT, m2=m.M2X)[0]["m2_hits"] == 2
+
+
+def test_write_arm_passes_part_2s_options_through(tmp_path):
+    # Found when measuring the group's unit 2: write_arm called measure_arm without the pattern or the items switch.
+    import json
+    counts = m.write_arm(arm_folder(tmp_path), UNIT, tmp_path / "out", m2=m.M2X, items=False)
+    assert "g_items" not in counts and json.loads((tmp_path / "out" / "counts.json").read_text()) == counts
+    assert counts["m2_hits"] == 1   # ada's "Last time we met." hits either pattern; nothing else in the fixture does

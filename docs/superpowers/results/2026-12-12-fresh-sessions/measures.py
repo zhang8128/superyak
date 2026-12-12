@@ -240,14 +240,14 @@ def measure_arm(unit: Path, text: str, m2: re.Pattern = M2, items: bool = True) 
     return counts, record
 
 
-def write_arm(unit: Path, text: str, out: Path) -> dict:
+def write_arm(unit: Path, text: str, out: Path, m2: re.Pattern = M2, items: bool = True) -> dict:
     """Measure an arm and write counts.json and record.json into out, once: an out already there is refused. The
     counts name the sha256 of this script, so each arm's numbers say which version made them."""
     import hashlib
     import json
     if out.exists():
         raise SystemExit(f"{out} is already there; nothing written.")
-    counts, record = measure_arm(unit, text)
+    counts, record = measure_arm(unit, text, m2=m2, items=items)
     counts["script_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     counts = json.loads(json.dumps(counts))
     out.mkdir(parents=True)
