@@ -24,10 +24,10 @@ from the model and the passage alone (Andy's cakes question) is what a compariso
 ## What it is
 
 - Arm G: the group's sitting 1, as it ran. Its files are the record; nothing reruns it.
-- Arms F1 and F2: two runs of six fresh readers each. Same identities (backgrounds.py), same four seeded memories
-  each, same model, the same code path (group.py read_book) and the same prompts byte for byte, in a separate folder
-  with empty stores: they start as the group's readers started, before any book. Two runs, so the fresh
-  readers' own variation is measured before any difference from G is read.
+- Arms F1 and F2: two runs of six fresh readers each. Same identities (backgrounds.py), the same four early memories
+  each (seed() stores them; 4 per reader, counted), same model, the same code path (group.py read_book) and the same
+  prompts byte for byte, in a separate folder with empty stores: they start as the group's readers started, before
+  any book. Two runs, so the fresh readers' own variation is measured before any difference from G is read.
 - Comparable context: the prompts are identical, so F's readers are also told "you chose it together at your last
   meeting", untrue for them. Kept, so memory is the only difference; any past F's readers invent is recorded as an
   unsupported claim, not as a carried lesson.
@@ -58,5 +58,9 @@ from the model and the passage alone (Andy's cakes question) is what a compariso
 - group.py already runs a sitting in any folder (HERE); a small driver copies the folder's code, backgrounds,
   choosing/01 and books/ into G/fresh/F1 (and F2) with empty readers/, then runs `read equiano 1` there. Tested
   first with the process faked: identical prompts to G's, byte for byte, and no file written outside G/fresh/.
+- Open, checked in the build before any run: whether a reader's Engram server reads anything outside its own
+  ENGRAM_HOME (a shared base, a lighthouse, a global cache). If one does, F's readers could recall G's past, and
+  the comparison would measure nothing; the check lists what the server opens, with a control that finds G's own
+  store when pointed at it.
 - On the Mac (the readers run here), each run announced in all hands first, one at a time.
 - A fresh reviewer approves this draft and the measure script before any run.
