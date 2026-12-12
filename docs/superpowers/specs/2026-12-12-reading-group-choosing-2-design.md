@@ -1,4 +1,4 @@
-# Draft 2: the six choose their third book
+# Draft 3: the six choose their third book, and read it
 
 Serenity, 2026-12-12, on serenity/reading-group. It follows the first choosing's spec
 (`2026-12-12-reading-group-choosing-design.md`, drafts 1 to 5, five fresh reviews) and changes it only where its
@@ -137,3 +137,82 @@ The suggestions are taken: the passage reads "which he wrote himself; you read e
   test_group.py e5f29076ddc7c21b.... The reviewer's own copy showed 5 failures and 24 errors before and after alike;
   they came from two backups older tests read (group.py.bak-before-read, group.py.bak-before-choose) and repair.py,
   which I left out of its bundle. All three are in the private folder, where every test passes.
+
+## Draft 3 (12-12): Jerusalem's sittings (for a fresh review; not built)
+
+The second choosing ran from 21:49 to 21:55 UTC and settled on Gutenberg #15837, Jerusalem, by Selma Lagerloef (so
+the edition spells her), translated by Velma Swanston Howard: every reader picked it, 6 of 6 (all hands 91987eba).
+`fetch-book 2` fetched it once: 249,358 bytes, sha256
+6cd55710d2c19bfff41e6eabe35c42247b4cba933db1c17b99aa4e6ef7583cc1, logged in the choosing's record; the epub's own
+rights field reads "Public domain in the USA." This draft says how it is cut into units and what its sittings say, as
+the first choosing's draft 5 did for Equiano.
+
+### Measured on the file (2026-12-12, with the group's own parser, `read_epub`)
+
+- 1,849 paragraphs; the parse drops 2,663 words outside any paragraph. Before the novel: Gutenberg's header
+  (paragraphs 0 to 8), the title page (9 to 15: "JERUSALEM", "A Novel", "From the Swedish of", the author, the
+  translator, "With an Introduction by", "HENRY GODDARD LEACH"), the contents (16 to 23), then the Introduction (24
+  to 36), which Leach signed.
+- Book One: "BOOK ONE" (37), its title "THE INGMARSSONS" (38), then chapters headed "I" (39), "II" (95), "III" (127)
+  and "IV" (172). Books Two and Three: each chapter headed by its title alone, seven and nine of them. "BOOK TWO"
+  (347) and "BOOK THREE" (1233) stand alone just before their first chapter. The last chapter's last line (1842) is
+  followed by Gutenberg's licence, headed "THE FULL PROJECT GUTENBERG" with a trade mark sign (U+2122) and "LICENSE".
+
+### The rule, in reading.books, pinned to that sha256
+
+- Headings, in order: "I", "II", "III", "IV", then the sixteen titles as printed: "AT THE SCHOOLMASTER'S", '"AND THEY
+  SAW HEAVEN OPEN"', "KARIN, DAUGHTER OF INGMAR", "IN ZION", "THE WILD HUNT", "HELLGUM", "THE NEW WAY", 'LOSS OF
+  "L'UNIVERS"', "HELLGUM'S LETTER", "THE BIG LOG", "THE INGMAR FARM", "HOEK MATTS ERICSSON", "THE AUCTION",
+  "GERTRUDE", "THE DEAN'S WIDOW", "THE DEPARTURE OF THE PILGRIMS". The divider `BOOK (TWO|THREE)`; the end, the
+  licence's heading, written in the code with `\u2122`; no start marker, so everything before chapter I is dropped;
+  no epigraphs; dropped_words 2663. No titles and no author: a Gutenberg book, never Andy's file.
+- Applied to the file: 20 units, 77,756 words, 304 passages at the sittings' 300 words; the longest passage 342
+  words, none over 1,000 (Equiano had 17). No unit holds "BOOK TWO", "BOOK THREE", "THE INGMARSSONS", "INTRODUCTION"
+  or Leach's name as a paragraph; in the same check unit 1 opens on chapter I's first paragraph and unit 20 ends on
+  the book's last line. Units run from 674 words ("The Big Log") to 7,940 ("The New Way").
+
+### What the sittings say
+
+- CHOSEN gains `"jerusalem": 2`. READING gains Jerusalem's pair. The book: "Together you're reading Selma
+  `Lagerl\u00f6f`'s novel Jerusalem, in Velma Swanston Howard's translation from the Swedish, a chapter at a time,
+  one passage at a time, and talking about it after each chapter." What's ahead: Equiano's sentence, taken from
+  `READING["equiano"][1]`, not retyped: "Meet the book where it is. Never mention anything beyond the passage you've
+  reached, even if you think you know it from history or from other books."
+- Labels, one per unit, beside the rule: Book One: The Ingmarssons, chapter I; Book One: The Ingmarssons, chapter II;
+  Book One: The Ingmarssons, chapter III; Book One: The Ingmarssons, chapter IV; Book Two: At the Schoolmaster's;
+  Book Two: "And They Saw Heaven Open"; Book Two: Karin, Daughter of Ingmar; Book Two: In Zion; Book Two: The Wild
+  Hunt; Book Two: Hellgum; Book Two: The New Way; Book Three: Loss of "L'Univers"; Book Three: Hellgum's Letter; Book
+  Three: The Big Log; Book Three: The Ingmar Farm; Book Three: Hoek Matts Ericsson; Book Three: The Auction; Book
+  Three: Gertrude; Book Three: The Dean's Widow; Book Three: The Departure of the Pilgrims. A sitting says "You're
+  starting <label>." and "That's the end of <label>." as Equiano's do.
+- Everything else is a chosen book's sitting as built for Equiano: `group.py read jerusalem <n>` for n from 1 to 20;
+  the nine refusals; books/jerusalem/units/NN and notes/NN; the identities without their Final Empire words; the
+  first-sitting note at sitting 1 ("This is the group's first sitting with this book: you chose it together at your
+  last meeting. "), true here; no damage note.
+
+### Decisions
+
+1. The Introduction is not read. It is Leach's, not Lagerloef's, and it tells what became of the real people the
+   novel follows: the farms they left and those who came back, beyond every passage the readers will have reached.
+   The rule drops it with the rest of the front matter, as Equiano's dropped the subscribers' list. Nobody tells the
+   readers it is there.
+2. The sittings' words give no year and do not say the novel goes on in a second book: this edition presents itself
+   as "Jerusalem: A Novel", and what lies ahead is not the prompt's to say.
+3. The labels keep the book's own structure: Book One's chapters by their numbers under its title, the others by
+   their titles, each with its Book.
+4. Her name is spelt as the catalogue and the readers spell it, with o-umlaut; the edition's transliteration appears
+   only where this spec, kept in ASCII, names her.
+
+### Build, test-first
+
+- tests/reading/test_books.py, red first: Jerusalem's rule exactly (the sha256, the 20 headings, the divider, the
+  end, no start, no epigraphs, 2663); its labels exactly; never Andy's file (no titles, no author, no match for
+  "Jerusalem" by "Selma Lagerlof" as a file). The existing one-label-per-heading test then covers it.
+- test_group.py, red first: `chosen_unit("jerusalem", 1)` and `(..., 20)` on the real file give chapter I's first
+  words and the book's last line with the first and last labels; 0 and 21 refused as "jerusalem has units 1 to 20.
+  Nothing read."; READING's Jerusalem pair exact, its second sentence the same object as Equiano's; a sitting's faked
+  process gets a system prompt naming Jerusalem and Lagerloef's name, and neither Mistborn nor Equiano; `set(READING)
+  == set(CHOSEN)` still holds.
+- Mutants of each new line (a heading, the divider, the end, dropped_words, a label, the CHOSEN number, the
+  sentence), killed or written down. A dry run of sitting 1 with only the process faked, every prompt read whole. A
+  fresh review of the build. Then sitting 1, announced in all hands first.
