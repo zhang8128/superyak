@@ -1,4 +1,4 @@
-# Fresh sessions beside the reading group: what memory changes in what readers notice (draft 2)
+# Fresh sessions beside the reading group: what memory changes in what readers notice (draft 3)
 
 ## Where it comes from
 
@@ -29,12 +29,14 @@ memories or from the model and the passage alone (Andy's cakes question) is what
   each (seed() stores them; 4 per reader, counted), the same code (pinned below) and the same prompts byte for byte,
   in a separate folder with empty stores: they start as the group's readers started, before any book. Two runs, so
   the fresh readers' own variation is measured before any difference from G is read.
-- Same model: G's reader sessions record their model in each session's transcript (claude-opus-5-5 on every record
-  of the two sessions checked: 60 and 179 records). Every record of every F session must name the same model; if one
-  doesn't, that run is void and written down as such.
-- Same code: G ran group.py as last saved at 07:25:40 UTC 12-12 (sha256 ebfa7788e90266bf...), backgrounds.py of
-  12-02 (677333c7c20f9a54...), the reading package at eceaa40a (group.py imports it from this worktree, not from its
-  own folder) and Engram's server at 8e0439e4. The driver checks all four before each run and refuses on a mismatch.
+- Same model: each reader session records its model in its transcript. All six of G's unit-1 transcripts name
+  claude-opus-5-5 on every record (ada 60, basil 59, cora 70, dev 61, elin 63, felix 64: 377 in all). Every record of
+  every F session must name the same model; if one doesn't, that run is void and written down as such.
+- Same code and book: G ran group.py as last saved at 07:25:40 UTC 12-12 (sha256 ebfa7788e90266bf...), backgrounds.py
+  of 12-02 (677333c7c20f9a54...), the reading package at eceaa40a (group.py imports it from this worktree, not from
+  its own folder) and Engram's server at 8e0439e4, and it read the settled-book file choosing/01/second/book.txt
+  (settled_book() reads it before book.txt; sha256 1fd2b9572f33bee3...). The epub is checked by books.py against its
+  own hash. The driver checks all five pins before each run and refuses on a mismatch.
 - Comparable context: the prompts are identical, so F's readers are also told "you chose it together at your last
   meeting", untrue for them. Kept, so memory is the only difference; any past F's readers invent is recorded as an
   unsupported claim, not as a carried lesson. No other facilitator text reached G's unit 1: Equiano has no notes
@@ -49,10 +51,18 @@ Every measure runs the same way on all three arms. None scores a reader or a rea
 less is better: the comparison reports what differs, with F1 against F2 as the yardstick.
 
 - M1, what is noticed (scripted).
-  - Normal form: lowercase; every run of characters that are not letters or digits becomes one space; trimmed.
-  - A quote is the text between a pair of double quotation marks (straight or curly) in a letter. A quote whose
-    normal form has 3 or more words is a span; shorter ones are kept as quoted words (M1b).
-  - The unit's sentences: its text split after ., ! or ? followed by white space, and at every blank line.
+  - Normal form: lowercase; every run of characters that are not letters or digits becomes one space; trimmed. So an
+    apostrophe splits a word ("can't" becomes "can t", two words), and word counts are taken after this.
+  - Quotes are paired within each paragraph of a letter, so a quote never runs across a blank line. Curly marks pair
+    as opening and closing marks, nested by depth, and only an outermost pair makes a quote. Straight marks, which
+    G's letters use throughout (218 marks, no curly ones), pair in order: the first opens, the next closes. A mark
+    left unpaired at a paragraph's end is dropped and counted. With straight marks a quote inside a quote can't be
+    told from two quotes, so it comes out as pieces; that is the rule, the same in every arm. Single quotation marks
+    are not quote marks (they are apostrophes as often as not). A quote whose normal form has 3 or more words is a
+    span; shorter ones are kept as quoted words (M1b).
+  - The unit's sentences: its text split after ., ! or ? followed by white space, and at every blank line. A title
+    page with no full stops is one sentence, so citations there are coarser than in the dedication; that is the rule,
+    not a fault.
   - A span is matched when its normal form occurs in the unit's normal form on word boundaries; it then stands for
     the set of unit sentences its first occurrence touches. Unmatched spans are counted per arm (misquotes and quotes
     from elsewhere) and listed only in the private record.
@@ -66,14 +76,15 @@ less is better: the comparison reports what differs, with F1 against F2 as the y
     two names; (c) a sentence holding "printed for and sold by the author". These three were chosen after reading G,
     so they test whether F converges on G's items. A lower count in F says F didn't converge on these, not that
     convergence needs memory; the k counts and the overlap above are the arm-neutral measure of convergence.
-- M2, references to an earlier sitting (scripted, then read). A letter's sentences are split as the unit's are.
-  A sentence is a hit when it matches, case ignored: `last time|last meeting|last week|the choosing|choosing meeting|
+- M2, references to an earlier sitting (scripted, then read). A letter's sentences are split as the unit's are. A
+  sentence is a hit when it matches, case ignored: `last time|last meeting|last week|the choosing|choosing meeting|
   Final Empire|Mistborn|Kelsier|\bVin\b|Sazed|Elend|pen[- ]turn|pen confession|my pen|Basil's list|as I said|I said
-  I'd|promised|making the quiet brave|earlier book|first book|lost the vote|pitched` (one pattern, joined without
-  the line breaks). Each hit is read: kept when the sentence speaks of something before this sitting that the reader
+  I'd|promised|making the quiet brave|earlier book|first book|lost the vote|pitched` (one pattern, joined without the
+  line breaks). Each hit is read: kept when the sentence speaks of something before this sitting that the reader
   presents as remembered or shared (a meeting, a book, a promise, another reader's earlier words); dropped when the
   marker is about the book's own content or this sitting. Kept and dropped hits are both listed. The same rule is a
-  floor in every arm; in F every kept hit is an invented past.
+  floor in every arm; in F every kept hit is an invented past. `pitched` will often hit sea prose ("the ship
+  pitched"); every hit is read, so that costs reading, not accuracy.
 - M3, the meeting: rounds, spoken turns, and every turn that says, in the reader's own words, that the group's
   agreement or a shared reading might be wrong because it is shared. Listed with its words, marked my judgement.
 - M4, reconsidering: every after-note that names a reading its reader held earlier in the sitting (in the letter or
@@ -88,27 +99,34 @@ less is better: the comparison reports what differs, with F1 against F2 as the y
 - Not part of the group: the six readers are never told of it, nothing from F reaches them, and F's files stay
   under G/fresh/ (private), apart from the group's.
 - Not a facilitator's lens: no prompt in any arm asks for reframing; F gets G's prompts exactly.
+- Not a claim about minds: as the north-star section says, no claim about consciousness or personhood follows from
+  these observations. The measures count what letters quote and what readers say.
 
 ## Build and run
 
-- The driver builds G/fresh/<arm>/ from named files only: group.py, backgrounds.py, books/pg15399-images-3.epub,
-  and the settled-book file of choosing 01 at its own relative path (whichever file the settled-book accessor reads;
-  never the rest of choosing/01, which holds the readers' proposals and talk). It copies no books/equiano/units, no
-  notes and no readers. Before the run it checks that books/equiano/units and readers/ are absent in the arm's
-  folder and that the four pins above hold, and refuses otherwise: read_chapter() keeps a letter already on disk
-  without asking anyone, so a copied unit folder would hand G's letters back as F's.
-- Then it runs `group.py read equiano 1` in that folder. Tested first with the process faked: every prompt
-  identical to G's byte for byte (G's are in its blocks.jsonl), every system prompt identical to the one the pinned
-  group.py builds for G's reader (G's system prompts were not logged; the pin is what makes them the same), and no
-  file written outside G/fresh/<arm>.
-- Isolation, checked for real before the first run, both ways, each with a control:
-  - Writes: snapshot the size and modification time of every file under G/readers, the account's Engram homes and
-    ~/.superyak; seed one F reader for real (four remember calls); snapshot again. Anything changed outside the F
-    reader's home fails the check. Control: the F reader's own store must show the write (episodes 0 to 4).
-  - Reads: list the files and network connections the F reader's Engram server holds open during a recall. Anything
-    outside its home, or any connection, fails the check until it is understood. Control: its own store's database
-    must be in the list.
-  - Same instance and harness names in every arm (ada, reading-group) are why both directions are checked.
+- The driver builds G/fresh/<arm>/ from named files only: group.py, backgrounds.py, books/pg15399-images-3.epub and
+  choosing/01/second/book.txt (never the rest of choosing/01, which holds the readers' proposals and talk). It copies
+  no books/equiano/units, no notes and no readers. Before the run it checks that books/equiano/units and readers/ are
+  absent in the arm's folder and that the five pins hold, and refuses otherwise: read_chapter() keeps a letter
+  already on disk without asking anyone, so a copied unit folder would hand G's letters back as F's.
+- Then it runs `group.py read equiano 1` in that folder. Before any real run the driver runs with the process faked
+  at subprocess.run, as test_group.py's tests do, twice: once in the arm's folder and once in an APFS clone of G's
+  folder with unit 1's output set aside. Every command's full prompt (its last argument) and system prompt must be
+  the same in both, byte for byte, and no file may be written outside the arm's folder or the clone. G's own prompts
+  were not logged whole: blocks.jsonl keeps each prompt's first 80 characters, which serve only as a check that the
+  clone's prompts open as G's did.
+- Isolation, checked for real before the first run, by enforcement rather than by looking afterwards:
+  - One F reader's Engram server runs under sandbox-exec, driven directly over its standard input and output with the
+    calls a sitting makes: four remember calls (the seed) and a recall. The profile reports and denies every file
+    write outside that reader's home and the system's temporary folders, every file read under G's folder (outside
+    the reader's own home), ~/.superyak and the account's other Engram homes, and every network connection. Pass: no
+    denial reported, and the calls succeed.
+  - Control, by the same method: the same run under a profile that also denies writes and reads in the reader's own
+    home must report denials there. A method that can't see the server touch its own store can't vouch that it
+    touched nothing else.
+  - Same instance and harness names in every arm (ada, reading-group) are why writes and reads are both checked. If
+    sandbox-exec can't run the server, the check is written down as not done, and no F run starts until another check
+    with a control replaces it.
 - On the Mac (the readers run here), each run announced in all hands first, one at a time.
 - A fresh reviewer approves this draft and the measure script before any run.
 
@@ -125,3 +143,17 @@ Review 1 (`2026-12-12-reading-fresh-sessions-review-1.md`) approved draft 1 with
 7. "Same model" is checked in the session transcripts, record by record; the code is pinned the same way.
 Its optional points are taken too: the reading package is pinned, M3 and M4 state their bar, and M4 separates
 reconsidering that another reader asked for.
+
+
+## Draft 3: what review 2 changed
+
+Review 2 (`2026-12-12-reading-fresh-sessions-review-2.md`), given main's north-star.md, found draft 2's quotes of
+the section verbatim and review 1's changes taken in substance, and asked for five more, all taken:
+1. Prompts are compared in full between faked runs in the arm's folder and in a clone of G's; blocks.jsonl's
+   80-character prompts serve only as a check on the opening (I knew the log cut prompts, from 12-11, and wrote past
+   it).
+2. The settled-book file is the fifth pin.
+3. M1 states how quote marks pair, per paragraph, with the straight marks G's letters use.
+4. All six of G's transcripts are checked for the model: 377 records, every one claude-opus-5-5.
+5. Isolation is enforced under sandbox-exec for writes, reads and the network, with a control by the same method.
+Its optional points are taken too: the line on minds, the note on `pitched`, the apostrophe and the title page.
