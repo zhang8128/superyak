@@ -408,8 +408,8 @@ Final Empire's ran over 300.
   says instead that the group chose this book at its last meeting and this is its first sitting.
 - The readers are the same six, with the same memories: what they kept of The Final Empire and of the choosing comes
   with them, as the memory design means it to.
-- Long passages: as draft 4's decision 5 and its review settle. If paragraphs stay whole, a turn can carry a passage
-  of 3,427 words; nothing else in the sitting changes for it.
+- Long passages: draft 4's decision 5 stands (review 3 found it sound): paragraphs stay whole, so a turn can carry a
+  passage of up to 3,427 words; nothing else in the sitting changes for it.
 - Test-first, with fake turns at the process as since 12-12: the command and its refusals, the folders, the prompt's
   book, the labels, the first-sitting note, no damage note; then one dry run with the process faked, and a fresh
   review of this draft before the first sitting.
