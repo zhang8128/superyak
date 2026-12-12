@@ -186,6 +186,28 @@ def the_book(available: list, picks: list[int | None], proposed: list):
     return random.Random(SEED).choice(tied)
 
 
+LIST_CAP = 20  # the author's titles a second try shows at most (spec draft 3, step 2)
+
+
+def author_titles(title: str, author: str, rows: list[Row], cap: int = LIST_CAP) -> list[str]:
+    """The catalogue's titles by authors named like the proposal's, for a second try (spec draft 3, step 2): the rows
+    whose normal authors hold, as a whole word, the last word of the proposal's normal author, scored by the number of
+    distinct words their whole_title shares with the whole_title of the title given; highest first, then lowest ebook
+    number. At most `cap` lines, each as the check shows a row, then how many more, by the author's last word as
+    given. Empty when the catalogue has none."""
+    w = wanted(title, author)
+    if w is None:
+        raise ChoosingError(f"the author's titles need a title and an author with something in normal form: {title!r}, "
+                            f"{author!r}")
+    given = set(whole_title(title).split())
+    by = sorted((r for r in rows if w[1] in normal(r.authors).split()),
+                key=lambda r: (-len(given & set(whole_title(r.title).split())), r.number))
+    lines = [f"Gutenberg #{r.number}, {' '.join(r.title.split())}, {r.authors}" for r in by[:cap]]
+    if len(by) > cap:
+        lines.append(f"and {len(by) - cap} more by authors named {author.split()[-1]}")
+    return lines
+
+
 NO_PROPOSAL = "its first line is not BOOK: <title> | <author>"
 
 

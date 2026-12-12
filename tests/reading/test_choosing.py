@@ -464,3 +464,79 @@ def test_only_available_books_can_be_numbered():
 def test_a_book_with_nobody_proposing_it_is_refused():
     with pytest.raises(choosing.ChoosingError, match="proposed"):
         choosing.numbered([(("gutenberg", 84), GUT, [])])
+
+
+# The author's titles a second try shows (spec draft 3, step 2): rows by authors named like the proposal's, scored by
+# the distinct words their whole_title shares with the title given, then by ebook number; at most 20, then a count.
+
+O_UMLAUT = chr(0xF6)
+LAGERLOF = "Lagerl" + O_UMLAUT + "f, Selma, 1858-1940"
+AUTHOR_ROWS = [
+    (56158, "Text", "The Story of G" + O_UMLAUT + "sta Berling", "en", LAGERLOF + "; Flach, Pauline Bancroft"),
+    (5161, "Text", "The Treasure", "en", LAGERLOF),
+    (14273, "Text", "Invisible Links", "en", LAGERLOF),
+    (76681, "Text", "Liliecrona's home", "en", LAGERLOF + "; Barwell, Anna [Translator]"),
+    (300, "Text", "A Saga of Elsewhere", "en", "Lagerlofsson, Nils"),        # a longer name, not a whole word
+    (301, "Text", "Saga of the North\nA Tale", "en", "Other, Ann; Lagerlof, Erik"),
+    (1, "Text", "Alpha Beta", "en", "Rep, Ann"),
+    (2, "Text", "Alpha Alpha Alpha", "en", "Rep, Ann"),
+    (11, "Text", "A Thing the Sea", "en", "Art, Ann"),
+    (12, "Text", "Saga", "en", "Art, Ann"),
+    (31, "Text", "Tale", "en", "Bard, Ann"),
+    (32, "Text", "A Tale", "en", "Bard, Ann"),
+] + [(1000 + k, "Text", f"Book {k}", "en", "Dickens, Charles, 1812-1870") for k in range(25)]
+
+
+@pytest.fixture
+def author_rows(tmp_path):
+    return choosing.catalogue_rows(catalogue(tmp_path, AUTHOR_ROWS))
+
+
+def test_the_authors_titles_come_closest_to_the_title_given_first_then_by_number(author_rows):
+    lines = choosing.author_titles("G" + O_UMLAUT + "sta Berling's Saga", "Selma Lagerl" + O_UMLAUT + "f",
+                                   author_rows)
+    assert lines == [
+        "Gutenberg #56158, The Story of G" + O_UMLAUT + "sta Berling, " + LAGERLOF + "; Flach, Pauline Bancroft",
+        "Gutenberg #301, Saga of the North A Tale, Other, Ann; Lagerlof, Erik",              # saga: 1
+        "Gutenberg #76681, Liliecrona's home, " + LAGERLOF + "; Barwell, Anna [Translator]",  # s: 1
+        "Gutenberg #5161, The Treasure, " + LAGERLOF,
+        "Gutenberg #14273, Invisible Links, " + LAGERLOF,
+    ]
+
+
+def test_a_shared_word_counts_once_however_often_it_appears(author_rows):
+    assert choosing.author_titles("Alpha Alpha Delta", "Ann Rep", author_rows) == [
+        "Gutenberg #1, Alpha Beta, Rep, Ann", "Gutenberg #2, Alpha Alpha Alpha, Rep, Ann"]
+
+
+def test_the_title_given_loses_its_leading_article_before_words_are_shared(author_rows):
+    assert choosing.author_titles("The Saga", "Art", author_rows) == [
+        "Gutenberg #12, Saga, Art, Ann", "Gutenberg #11, A Thing the Sea, Art, Ann"]
+
+
+def test_a_catalogue_title_loses_its_leading_article_before_words_are_shared(author_rows):
+    assert choosing.author_titles("Once a King", "Bard", author_rows) == [
+        "Gutenberg #31, Tale, Bard, Ann", "Gutenberg #32, A Tale, Bard, Ann"]
+
+
+def test_at_most_twenty_titles_are_shown_then_how_many_more_by_the_name_as_given(author_rows):
+    lines = choosing.author_titles("Great Expectations", "Charles Dickens", author_rows)
+    assert lines[:20] == [f"Gutenberg #{1000 + k}, Book {k}, Dickens, Charles, 1812-1870" for k in range(20)]
+    assert lines[20:] == ["and 5 more by authors named Dickens"]
+    lines = choosing.author_titles("Great Expectations", "Charles Dickens", author_rows, cap=25)
+    assert len(lines) == 25 and not lines[-1].startswith("and ")
+
+
+def test_the_count_names_the_author_as_the_reader_gave_it(author_rows):
+    lines = choosing.author_titles("Nothing Like It", "Selma Lagerl" + O_UMLAUT + "f", author_rows, cap=2)
+    assert lines[-1] == "and 3 more by authors named Lagerl" + O_UMLAUT + "f"
+
+
+def test_an_author_with_no_titles_gives_an_empty_list(author_rows):
+    assert choosing.author_titles("Mistborn", "Brandon Sanderson", author_rows) == []
+
+
+def test_the_authors_titles_need_a_title_and_an_author(author_rows):
+    for title, author in [("", "Dickens"), ("Bleak House", ""), ("???", "Dickens")]:
+        with pytest.raises(choosing.ChoosingError, match="a title and an author"):
+            choosing.author_titles(title, author, author_rows)

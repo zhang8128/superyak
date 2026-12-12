@@ -287,6 +287,14 @@ after.
   title's names outranks one sharing only "of", and a list of words to leave out would be one more rule to fix and
   test (my judgement).
 
+**While building**
+
+- While building (12-12): `author_titles` in choosing.py builds the list (14 mutants, all killed). On the pinned
+  catalogue, Gosta Berling's Saga by Selma Lagerlof lists 14 titles, The Story of Gosta Berling (#56158) first; A
+  Tale of Two Cities by Charles Dickens lists #98 first, then 19 more and "and 123 more by authors named Dickens".
+  When the catalogue has no title by an author so named, the list is empty, and the prompt's list and the line before
+  it give way to "The catalogue has no titles by authors named {word}."
+
 **Review 2's changes, all taken**
 
 - Required 1: the list's score and order are fixed (distinct words of `whole_title`, set intersection, every word
