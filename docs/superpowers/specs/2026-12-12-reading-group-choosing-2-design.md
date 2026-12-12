@@ -230,7 +230,7 @@ the first choosing's draft 5 did for Equiano.
    real emigrants, it previews the plot of Book One and of several later chapters, and quotes the novel's last line
    word for word. Leaving it out stands, on stronger ground.
 
-## Building drafts 3 and 4 (12-12; sitting 1 not run yet)
+## Building drafts 3 and 4 (12-12)
 
 - Red first. tests/reading/test_books.py: Jerusalem's rule exactly and its labels exactly (2 new tests), and the
   never-Andy's-file test extended to Jerusalem; all 3 failed on KeyError 'jerusalem'. test_group.py: 5 new cases (the
@@ -253,3 +253,9 @@ the first choosing's draft 5 did for Equiano.
   passage 1 of 16, chapter I's opening; the letter prompt names the same label. The two quoted labels read aloud in
   both sentences: legible, the closing quote before the full stop, as the book prints them.
 - The private files after the build: group.py sha256 6725bad35680a486..., test_group.py c06021e92fafb655....
+- Review 4, of the build (APPROVE, no required changes; `2026-12-12-reading-group-choosing-2-review-4.md`): its three
+  mutants killed, the rule applied to the epub with the same numbers, the dry run rerun byte for byte. Its suggestion
+  2, taken here: the digests above are of the private files as they run; a review's copy, its local paths replaced by
+  placeholders, hashes differently (its group.py 2752a0dc...), while test_group.py, which has none, matches. Its
+  suggestion 1, for the next package: tests/reading/test_books.py imports tests/reading/epub_fixtures.py, which this
+  one left out.
