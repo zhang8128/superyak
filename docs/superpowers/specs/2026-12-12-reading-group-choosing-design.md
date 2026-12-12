@@ -147,5 +147,10 @@ posted: every proposal and whether it was available, the picks each book had, an
   `meeting()` never plays a reader's own entries back to it (`if who != r`), so a proposal given as its
   proposer's entry would hide that proposal's line from the one reader it most concerns. A reply that is no
   proposal is shown too, with why. The picks turn lists the available books numbered, each with its proposers.
+- While building (12-12): the system prompt has two passages that name the book, not one. Its last paragraph,
+  "Never mention anything beyond the passage you've reached, from this book or any other book in the series",
+  could be read at the choosing as "don't name the sequel". At a sitting both read as before (a test compares the
+  whole prompt byte for byte with the one before the change); at the choosing the second says "Whatever book the
+  group chooses, let the others meet it fresh: don't tell them what happens in it, even if you think you know it."
 - After approval, before any code (12-12): where the code lives, as above; draft 2's "existing fake turns" were not
   there. Nothing the readers see or the rules decide changed.
