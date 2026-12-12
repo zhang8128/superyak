@@ -147,3 +147,123 @@ def test_an_empty_title_or_author_is_no_match(rows):
     assert choosing.match("The Time Machine", "", rows) is None
     assert choosing.match("...", "!!", rows) is None
     assert choosing.match("???", "Wells", rows) is None   # an empty title matches no row
+
+
+# A proposal's first line: BOOK: <title> | <author>. Anything else is kept as no proposal.
+
+def test_a_book_line_gives_its_title_and_author():
+    assert choosing.read_book_line("BOOK: The Time Machine | H. G. Wells\nBecause it asks what lasts.") == \
+        ("The Time Machine", "H. G. Wells")
+
+
+def test_blank_lines_before_the_book_line_and_spaces_around_it_are_allowed():
+    assert choosing.read_book_line("\n\n  BOOK:Frankenstein|Mary Shelley  \n") == ("Frankenstein", "Mary Shelley")
+
+
+def test_a_title_holding_a_bar_is_cut_at_the_last_one():
+    assert choosing.read_book_line("BOOK: Either | Or | Kierkegaard") == ("Either | Or", "Kierkegaard")
+
+
+@pytest.mark.parametrize("reply", [
+    "",
+    "I'd like us to read The Time Machine, by Wells.",
+    "BOOK: The Time Machine",                      # no author
+    "BOOK: | H. G. Wells",                         # no title
+    "BOOK: The Time Machine |   ",                 # an empty author
+    "BOOK: ... | !!",                              # nothing left in normal form
+    "book: The Time Machine | H. G. Wells",        # the word is BOOK, as the prompt writes it
+    "**BOOK:** The Time Machine | H. G. Wells",
+    "Here is mine.\nBOOK: The Time Machine | H. G. Wells",  # not the first line
+])
+def test_a_reply_without_a_book_line_is_no_proposal(reply):
+    assert choosing.read_book_line(reply) is None
+
+
+# A pick's first line: PICK: <n>, one of the n available books. Anything else is kept as no pick.
+
+def test_a_pick_line_gives_its_number():
+    assert choosing.read_pick_line("PICK: 2\nThe second, for its ending.", available=3) == 2
+    assert choosing.read_pick_line("\n PICK:3 ", available=3) == 3
+    assert choosing.read_pick_line("PICK: 1   \nThe first.", available=3) == 1
+
+
+@pytest.mark.parametrize("reply", ["PICK: 0", "PICK: 4", "PICK: -1", "PICK: two", "PICK: 2.", "PICK: 2 or 3",
+                                   "pick: 2", "I pick 2.", "", "Mine.\nPICK: 2"])
+def test_a_reply_without_a_valid_pick_line_is_no_pick(reply):
+    assert choosing.read_pick_line(reply, available=3) is None
+
+
+def test_with_nothing_available_no_reply_is_a_pick():
+    assert choosing.read_pick_line("PICK: 1", available=0) is None
+
+
+# One key per book: a found book by its ebook number, any other by its normal title and author.
+
+def test_a_found_book_is_keyed_by_its_ebook_number(rows):
+    assert choosing.book_key("Frankenstein", "Mary Shelley", rows) == ("gutenberg", 84)
+    assert choosing.book_key("FRANKENSTEIN; or, The Modern Prometheus", "Shelley", rows) == ("gutenberg", 84)
+
+
+def test_a_book_not_found_is_keyed_by_its_normal_title_and_last_author_word(rows):
+    one = choosing.book_key("The Well of Ascension", "Brandon Sanderson", rows)
+    assert one == ("not found", "well of ascension", "sanderson")
+    assert choosing.book_key("well of ascension!", "Sanderson", rows) == one
+
+
+def test_books_are_listed_once_each_at_their_first_place():
+    a, b, c = ("gutenberg", 1), ("gutenberg", 2), ("not found", "x", "y")
+    assert choosing.in_order([a, b, a, None, c, b]) == [a, b, c]
+
+
+# The book: the most picks; a tie drawn by random.Random(20261212) over the tied books in proposal order.
+
+A, B, C = ("gutenberg", 84), ("gutenberg", 35), ("gutenberg", 135)
+
+
+def test_the_available_book_with_the_most_picks_is_the_book():
+    assert choosing.the_book([A, B, C], picks=[2, 2, 1, None, 3, 2], proposed=[A, B, C]) == B
+
+
+def test_a_tie_is_drawn_by_the_fixed_seed_over_the_tied_books_in_proposal_order():
+    # random.Random(20261212).choice draws index 1 of two or of three: read 12-12 and pinned here.
+    assert choosing.the_book([A, B, C], picks=[1, 2, 1, 2, 3, None], proposed=[A, B, C]) == B
+    assert choosing.the_book([B, A, C], picks=[1, 2, 1, 2, 3, None], proposed=[B, A, C]) == A
+    assert choosing.the_book([A, B, C], picks=[1, 2, 3], proposed=[A, B, C]) == B
+
+
+def test_the_seed_is_the_one_the_spec_fixed_before_any_run():
+    assert choosing.SEED == 20261212   # another seed can draw the same index for small ties, so it is pinned itself
+
+
+def test_the_same_tie_gives_the_same_book_every_time():
+    assert {choosing.the_book([A, B], picks=[1, 2], proposed=[A, B]) for _ in range(20)} == {B}
+
+
+def test_with_no_counted_pick_the_most_proposed_available_book_is_the_book():
+    missing = ("not found", "well of ascension", "sanderson")
+    proposed = [A, B, B, None, missing, missing, missing]
+    assert choosing.the_book([A, B], picks=[None] * 6, proposed=proposed) == B
+
+
+def test_with_no_counted_pick_the_count_of_proposals_decides_not_a_draw_among_all():
+    assert choosing.the_book([A, B], picks=[None, None, None], proposed=[A, A, B]) == A   # a draw would give B
+
+
+def test_with_no_counted_pick_a_tie_of_proposals_is_drawn_the_same_way():
+    assert choosing.the_book([A, B, C], picks=[None, None], proposed=[A, B, C]) == B
+
+
+def test_with_nothing_available_there_is_no_book():
+    assert choosing.the_book([], picks=[None, None], proposed=[("not found", "x", "y"), None]) is None
+
+
+def test_a_pick_outside_the_available_books_is_refused():
+    with pytest.raises(choosing.ChoosingError, match="pick"):
+        choosing.the_book([A, B], picks=[3], proposed=[A, B])
+    with pytest.raises(choosing.ChoosingError, match="pick"):
+        choosing.the_book([A, B], picks=[0], proposed=[A, B])
+
+
+def test_the_available_books_must_be_distinct():
+    with pytest.raises(choosing.ChoosingError, match="once"):
+        choosing.the_book([A, A], picks=[1], proposed=[A])
