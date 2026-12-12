@@ -145,4 +145,15 @@ and M3b has part 1's anchor cases.
   like a bad one. 9 mutants of the new guards: 8 killed at first; the survivor (a unit file's name used by a folder)
   got a test and was killed. On the real arms for unit 2: F1 and F2 pass; a mistyped group path fails closed. Tests:
   109 fresh-session, 50 measure, 109 group.
-- Next: F1's unit 2, announced; then F2's.
+- Unit 2 (12-12): F1 ran 16:21 to 16:33 UTC, F2 16:33 to 16:46, each after its continuing check passed, both valid
+  (992 and 981 model-naming records, all claude-opus-5-5). write_arm passed part 2's options through only after a
+  test found it didn't (3c0828e3). Read by the written standards; the M2 rule was made exact for the broader pattern
+  before any F unit was read. While reading F, the M3/M3b line was written down (M3 when a reading or the room's way
+  of going is suspect because they share it; M3b for another reason; a reader's own confession distrusted as cheap is
+  listed apart), and G was rechecked under it: no count moved. The blind reader: blind.py pools each measure's items
+  from the three rooms, shuffles them with a fixed seed, and gives every room its own permutation of reader labels;
+  the key stays outside the packet. It hands over blind-standards.md, which holds none of my counts and only invented
+  examples beside part 1's two anchors. 18 tests, 14 mutants of its guards all killed. One change from the spec: two
+  fresh agents, not one, since the turns alone are 300 KB; one reads every turn, the other every reference and
+  after-note, so each measure still has one reader across the three rooms.
+- Next: the blind readings, compared and posted; then F1's unit 3.
