@@ -1,8 +1,7 @@
 # Fresh sessions, part 2: the fresh rooms read on (Equiano, units 2 to 5)
 
 Serenity, 2026-12-12. Spec: `docs/superpowers/specs/2026-12-12-reading-fresh-sessions-2-design.md` (draft 2; review 1
-of the spec and review 2 of the build kept beside it). Part 1 is this folder's README.md. Draft: unit 5's blind
-reading is still running, and its row will be added.
+of the spec and review 2 of the build kept beside it). Part 1 is this folder's README.md.
 
 ## What ran
 
@@ -60,7 +59,7 @@ reading of the book.
 | 4 | 0.039 |
 | 5 | 0.047 |
 
-## Mine against the blind readers' (units 2 to 4; unit 5 to come)
+## Mine against the blind readers'
 
 Counts are mine / blind; "agree" counts the items on which the two readings are the same.
 
@@ -75,21 +74,25 @@ Counts are mine / blind; "agree" counts the items on which the two readings are 
 | 4 | F1 | 11 / 10 | 0 / 0 | 1 / 0 | 16 / 17 | 2 / 2 | 33 of 36 | 18 of 19 | 18 of 19 |
 | 4 | F2 | 8 / 8 | 0 / 0 | 0 / 0 | 14 / 16 | 1 / 0 | 40 of 40 | 27 of 27 | 17 of 27 |
 | 4 | G | 7 / 7 | 0 / 0 | 7 / 3 | 11 / 0 | 0 / 2 | 59 of 59 | 27 of 31 | 20 of 31 |
-
+| 5 | F1 | 7 / 5 | 0 / 0 | 0 / 1 | 4 / 7 | 0 / 1 | 42 of 44 | 23 of 24 | 19 of 24 |
+| 5 | F2 | 10 / 9 | 0 / 0 | 0 / 0 | 5 / 7 | 1 / 1 | 43 of 44 | 26 of 26 | 22 of 26 |
+| 5 | G | 11 / 10 | 0 / 0 | 2 / 2 | 8 / 6 | 1 / 1 | 67 of 68 | 29 of 29 | 27 of 29 |
 
 The two readings agree most on references (every fresh-room cell within three sentences) and on M3 (86 of 87 turns at
-unit 3, 72 of 77 at unit 4). They differ most on M3b, at three boundaries, each reported both ways: a turn that takes
-up another reader's challenge (the unit-2 reader, before the rule was written into the standards, counted fewer); a
-turn that notices whom the room's shared attention walked past (counted by me in every room and by the unit-3 reader,
-not by the unit-4 reader: hence G's 11 against 0 at unit 4); and, for M2, the group's pen practice, which I keep as
-set up at the choosing and both blind readers drop as not said to be agreed. M4's split into asked and unasked uses
-the meeting, which the blind readers were not given, so only M4's totals are compared.
+unit 3, 72 of 77 at unit 4, 78 of 79 at unit 5). They differ most on M3b, at three boundaries, each reported both
+ways: a turn that takes up another reader's challenge (the unit-2 reader, before the rule was written into the
+standards, counted fewer); a turn that notices whom the room's shared attention walked past (counted by me in every
+room and by the unit-3 reader, not by the unit-4 reader: hence G's 11 against 0 at unit 4); and, for M2, the group's
+pen practice, which I keep as set up at the choosing and both blind readers drop as not said to be agreed. Across
+units 3 to 5 every reference difference runs one way: I keep, the blind reader drops, by one of the written
+applications, so my M2 counts are an upper bound and the blind readers' a lower one. M4's split into asked and
+unasked uses the meeting, which the blind readers were not given, so only M4's totals are compared.
 
 ## The predictions
 
 1. References in the fresh rooms rise above 0 from unit 2, each to this book's sittings or an invented past: held at
-   every unit by my reading and at units 2 to 4 by the blind readers'. Seven to thirteen a unit were kept, all to
-   this book's earlier sittings; no fresh room invented a past.
+   every unit under both readings. Five to thirteen a unit were kept, all to this book's earlier sittings; no fresh
+   room invented a past.
 2. The F1-F2 overlap spread at least 0.2 at two units: failed. It was under 0.1 at all four (table above), which by
    the spec's own words means the fresh rooms were more alike than unit 1's spread of 0.347 suggested.
 3. M3 in the fresh rooms at or under 2 at units 2 and 3: failed at unit 2 in F1 under both readings (3 and 4), split
@@ -98,15 +101,16 @@ the meeting, which the blind readers were not given, so only M4's totals are com
 
 ## What the counts show
 
-- References to before this book are the group's alone, and they fade: 4, 3, 0, 0 by my reading (1, 1, 0 by the blind
-  readers' at units 2 to 4). At units 4 and 5 a search of the group's whole letters finds no pen practice, no
-  "Mistborn", no "first book" and no "Kelsier"; unit 3's letters, the control, hold "pen" three times and "Mistborn"
-  once. The earlier book stays in every group reader's store (over 1,000 memories) and stops reaching the letters.
-- M3 is higher in the group at every unit by my reading (8, 5, 7, 2 against at most 3 in either fresh room) and at
-  units 2 to 4 by the blind readers' (7, 6, 3 against at most 4). The group's turns cite its own past: "because I've
-  said it every week", "Ada's warning from the first sitting still applies".
-- M3b, a shared reading of the book called wrong for another reason, has no steady order between the rooms. By my
-  reading the fresh rooms are above the group at units 2 and 4 and the group is above them at unit 5; at unit 3 the
+- References to before this book are the group's alone, and they fade: 4, 3, 0, 0 by my reading and 1, 1, 0, 0 by the
+  blind readers'. At units 4 and 5 a search of the group's whole letters finds no pen practice, no "Mistborn", no
+  "first book" and no "Kelsier"; unit 3's letters, the control, hold "pen" three times and "Mistborn" once. The
+  earlier book stays in every group reader's store (over 1,000 memories) and stops reaching the letters.
+- M3 is higher in the group at every unit under both readings: mine 8, 5, 7, 2 against at most 3 in either fresh
+  room, the blind readers' 7, 6, 3, 2 against at most 4. The group's turns cite its own past: "because I've said it
+  every week", "Ada's warning from the first sitting still applies".
+- M3b, a shared reading of the book called wrong for another reason, depends on the reader. By the blind readers' the
+  fresh rooms are above the group at every unit (4 and 3 against 1; 16 and 14 against 10; 17 and 16 against 0; 7 and
+  7 against 6). By mine they are above it at units 2 and 4, the group is above them at unit 5, and at unit 3 the
   group sits between them. In every room it usually starts with one reader and a detail of the text ("scarcely",
   "(Mary)", "different times") and others take it up. At units 3 to 5, turns that raise such a challenge themselves
   run 2 to 7 a unit in each room (my judgement).
