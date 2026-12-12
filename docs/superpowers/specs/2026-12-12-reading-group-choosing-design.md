@@ -383,7 +383,7 @@ words), the verse he quotes in his chapters, and those headings. The readers wou
 - Suggestion 3, taken: decision 5 gives the parser's numbers. Suggestion 4, taken: two blank lines before each test I
   added.
 
-## Draft 5 (12-12): the second book's sittings (a design; nothing built yet)
+## Draft 5 (12-12): the second book's sittings (review 4 approved it with changes, all taken; not built yet)
 
 group.py runs a sitting for one book only: run_sitting splits The Final Empire's file by name, sittings live in
 units/NN and notes/NN, the system prompt names Sanderson's book and its series, label_of tells a reader "Chapter
@@ -392,28 +392,72 @@ sitting numbers skip 23 for a fault of its own. Measured on Equiano's units: the
 The Final Empire's), and 17 of its 168 passages run over 1,000 words, the largest 3,427, where no passage of The
 Final Empire's ran over 300.
 
-- Command: `group.py read <key> <n>` reads unit n of a book in reading.books other than The Final Empire, from the
-  file its choosing fetched (books/<file>, named in group.py beside its key; book_units refuses any other file).
-  `group.py <n>` stays The Final Empire's, with its numbering, so nothing it has written moves.
-- Folders: books/<key>/units/NN and books/<key>/notes/NN, so a new book's sitting 1 never meets The Final Empire's
-  units/01. Both readers of notes take the book's notes folder: read_chapter's note to one reader
-  (notes/NN/<reader>.md) and the meeting's host notes (notes/<unit folder's name>/), which today would give Equiano's
-  sitting 3 The Final Empire's notes for sitting 3.
-- The book in the system prompt, for Equiano: "Together you're reading The Interesting Narrative of the Life of
-  Olaudah Equiano, or Gustavus Vassa, the African, which he wrote himself and published in 1789, a chapter at a time,
-  one passage at a time, and talking about it after each chapter." What's ahead: "Meet the book where it is. Never
-  mention anything beyond the passage you've reached, even if you think you know it from history or from other
-  books." The rest of the system prompt is unchanged.
-- Labels: unit 1 is "the title page and the dedication"; units 2 to 13 are "Chapter I" to "Chapter XII". Where a
-  prompt says "this chapter", a new book's says what its label says.
-- Notes: the damage note belongs to The Final Empire. The weekly note stays from sitting 2; sitting 1 of a new book
-  says instead that the group chose this book at its last meeting and this is its first sitting.
+- Command: `group.py read <key> <n> [reader ...]` reads unit n of a book the group chose, with every reader or those
+  named, as `group.py <n> [reader ...]` does. `group.py <n>` stays The Final Empire's, with its numbering, so nothing
+  it has written moves. group.py names each chosen book's key beside the choosing that settled on it (CHOSEN =
+  {"equiano": 1}); the file is the one fetch-book fetched for that choosing, books/<its name>, and book_units refuses
+  any other file. A unit number that isn't a whole number gets the usage line and exit 2, as every command does.
+- Refusals: each is a SystemExit that names the cause and ends "Nothing read.", raised before any folder or file is
+  made:
+  1. a key not in reading.books: "no book <key> in reading.books. Nothing read."
+  2. final-empire: "The Final Empire's sittings run as group.py <n>. Nothing read."
+  3. a key not in CHOSEN: "the group has not chosen <key>. Nothing read."
+  4. its choosing not settled, or settled on Andy's file: "choosing NN has not settled on a book from Gutenberg.
+     Nothing read."
+  5. the file not fetched: "books/<name> is not here: run group.py fetch-book NN first. Nothing read."
+  6. book_units's own refusal (another file, or another count of dropped words): its message, then "Nothing read." A
+     key whose choosing settled on another book fails here, on the file's sha256.
+  7. a unit out of range: "<key> has units 1 to <count>. Nothing read."
+  8. labels that don't match the units one to one: "<key> has <count> units and <m> labels. Nothing read."
+  9. a reader not among the six: "no reader <name>; the readers are ada, basil, cora, dev, elin and felix. Nothing
+     read."
+- Folders: books/<key>/units/NN and books/<key>/notes/NN. read_chapter takes the sitting's folder and its notes
+  folder as parameters, as meeting already takes `where` (draft 2): its reader's folder (line 246 today,
+  unit_dir(unit)), its note to one reader (254, HERE/notes/NN/<reader>.md), the meeting's opening, host and runner
+  notes (290, 291, 294, HERE/notes/<where's name>/) and the turns' log, BLOCKS (604). meeting's notes folder defaults
+  to The Final Empire's, so repair.py's call (repair.py line 82) and The Final Empire's paths stay as they are. Today
+  a new book's sitting 3 would find The Final Empire's units/03/<reader>/letter.md, take that reader's turn as done,
+  reuse its old session, and read The Final Empire's notes for sitting 3 (review 4).
+- The book in the system prompt: read_chapter takes the book's pair (the book, what's ahead) and passes it to the
+  first turn, which today leaves book= to its default, SITTING (line 272), so a new book's readers would be told they
+  read Mistborn. For Equiano: "Together you're reading The Interesting Narrative of the Life of Olaudah Equiano, or
+  Gustavus Vassa, the African, which he wrote himself and published in 1789, a chapter at a time, one passage at a
+  time, and talking about it after each chapter." What's ahead: "Meet the book where it is. Never mention anything
+  beyond the passage you've reached, even if you think you know it from history or from other books." The rest of the
+  system prompt is unchanged; its "this conversation ends after each chapter" stays, as 12 of the 13 units are
+  chapters.
+- Labels: in reading.books, beside the rule they name, reviewed with it (review 4's suggestion 1): Book gains labels,
+  one per unit; Equiano's are "the title page and the dedication", then "Chapter I" to "Chapter XII". A test checks
+  one label per heading of the rule. The letter prompt's "First remember what you want to keep from this chapter"
+  says "from it" for a new book, after "That's the end of <label>." The Final Empire keeps label_of and every prompt
+  byte for byte.
+- Notes: the damage note is The Final Empire's alone. Its check stays in The Final Empire's sitting and a new book's
+  sitting has none, whatever its text holds: today it fires on the letter U+00E2 alone, which French names use. The
+  weekly note stays from sitting 2. Sitting 1 of a new book opens instead with, exactly: "This is the group's first
+  sitting with this book: you chose it together at your last meeting. "
 - The readers are the same six, with the same memories: what they kept of The Final Empire and of the choosing comes
-  with them, as the memory design means it to.
+  with them, as the memory design means it to. seed() skips a reader whose store holds memories, so it changes
+  nothing between books.
 - Long passages: draft 4's decision 5 stands (review 3 found it sound): paragraphs stay whole, so a turn can carry a
   passage of up to 3,427 words; nothing else in the sitting changes for it.
 - Later, not in this build: the next choosing's proposal prompt still says the group has finished The Final Empire,
-  and repair.py is The Final Empire's; both are changed when the group next chooses.
-- Test-first, with fake turns at the process as since 12-12: the command and its refusals, the folders, the prompt's
-  book, the labels, the first-sitting note, no damage note; then one dry run with the process faked, and a fresh
-  review of this draft before the first sitting.
+  and repair.py is The Final Empire's (it splits only that file and reads only its folders, so it can't reach a new
+  book's); both are changed when the group next chooses.
+- Test-first, with fake turns at the process as since 12-12: one test per refusal, each leaving no folder; the
+  regression review 4 asked for, a new book's sitting 3 beside The Final Empire's units/03 and notes/03 (letters,
+  sessions, a reader's note, host and runner notes): every reader is asked from passage 1, The Final Empire's files
+  keep their bytes, nothing is written outside books/<key>/, and no Final Empire note reaches a prompt; the faked
+  process's system prompt holds the new book's words and not Mistborn; the labels and the letter prompt; the
+  first-sitting note at sitting 1 only, the weekly note from sitting 2; a new book's passage holding U+00E2 and the
+  damage mark itself gets no damage note, while The Final Empire's sitting still does; The Final Empire's prompts
+  byte for byte as before; repair.py's meeting call unchanged. Then one dry run with the process faked, and a fresh
+  review of the build before the first sitting.
+
+### Review 4 (APPROVE WITH CHANGES; 2026-12-12-reading-group-choosing-review-4.md), and its changes
+
+- Required 1, taken: read_chapter takes the folders and the book's pair, meeting the notes folder, each place named
+  by line; the regression test beside The Final Empire's folders.
+- Required 2, taken: a new book's sitting has no damage check; the test holds the letter and the mark.
+- Required 3, taken: the first-sitting note's exact words. Required 4, taken: the nine refusals and their words.
+- Suggestion 1, taken: labels live in reading.books. Suggestion 2, taken: readers may be named. Suggestion 3, not
+  needed now: repair.py reaches only The Final Empire's file and folders; it changes at the next choosing.
