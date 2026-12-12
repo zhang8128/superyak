@@ -143,5 +143,9 @@ posted: every proposal and whether it was available, the picks each book had, an
   real work; the picks are a new turn after the after-meeting one; an unreachable Gutenberg stops the sitting.
 - While building (12-12): a file entry lists several titles, and Andy's files count before the catalogue (the
   spec left both open).
+- While building (12-12): the opening is one entry in the thread, from "the check", not one entry per proposer:
+  `meeting()` never plays a reader's own entries back to it (`if who != r`), so a proposal given as its
+  proposer's entry would hide that proposal's line from the one reader it most concerns. A reply that is no
+  proposal is shown too, with why. The picks turn lists the available books numbered, each with its proposers.
 - After approval, before any code (12-12): where the code lives, as above; draft 2's "existing fake turns" were not
   there. Nothing the readers see or the rules decide changed.

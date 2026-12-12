@@ -326,3 +326,70 @@ def test_a_pick_outside_the_available_books_is_refused():
 def test_the_available_books_must_be_distinct():
     with pytest.raises(choosing.ChoosingError, match="once"):
         choosing.the_book([A, A], picks=[1], proposed=[A])
+
+
+# The opening: one entry, from the check, that every reader hears whole before anyone speaks. meeting() never plays a
+# reader's own entries back to it, so a proposal as its proposer's entry would hide that proposal's line from it.
+
+GUT = "available: Gutenberg #84, Frankenstein; Or, The Modern Prometheus, Shelley, Mary Wollstonecraft, 1797-1851"
+NOT = "not available: not found in the catalogue or Andy's files"
+
+
+def test_the_opening_gives_each_proposal_in_its_readers_words_and_the_checks_line_under_it():
+    well = "  BOOK: The Well of Ascension | Brandon Sanderson\nTo see what happens.  "
+    frank = "BOOK: Frankenstein | Mary Shelley\nFor the creature."
+    text = choosing.opening([("ada", frank, GUT), ("basil", well, NOT)])
+    assert text == (
+        "Ada proposes:\n\nBOOK: Frankenstein | Mary Shelley\nFor the creature.\n\nThe check: " + GUT + "\n\n"
+        "Basil proposes:\n\nBOOK: The Well of Ascension | Brandon Sanderson\nTo see what happens.\n\nThe check: " + NOT)
+
+
+def test_a_reply_that_is_no_proposal_is_shown_and_says_why():
+    text = choosing.opening([("cora", "I'd like something with the sea in it.", None)])
+    assert text == ("Cora's reply is not a proposal (its first line is not BOOK: <title> | <author>):\n\n"
+                    "I'd like something with the sea in it.")
+
+
+def test_an_empty_reply_is_shown_as_nothing_said():
+    assert choosing.opening([("dev", "   ", None)]) == \
+        "Dev's reply is not a proposal (its first line is not BOOK: <title> | <author>):\n\n(said nothing)"
+
+
+def test_the_opening_keeps_the_readers_order():
+    text = choosing.opening([("felix", "x", None), ("ada", "y", None)])
+    assert text.index("Felix") < text.index("Ada")
+
+
+def test_a_proposal_without_a_check_line_is_refused():
+    with pytest.raises(choosing.ChoosingError, match="check"):
+        choosing.opening([("ada", "BOOK: Frankenstein | Mary Shelley", None)])
+
+
+def test_a_check_line_on_a_reply_that_is_no_proposal_is_refused():
+    with pytest.raises(choosing.ChoosingError, match="check"):
+        choosing.opening([("ada", "Something by the sea.", NOT)])
+
+
+# The picks turn shows the available books numbered in proposal order, each with who proposed it.
+
+def test_the_available_books_are_numbered_in_proposal_order_with_their_proposers():
+    shown = choosing.numbered([(("gutenberg", 84), GUT, ["ada", "dev"]), (("file", "final-empire"),
+                               "available: Andy's file final-empire, The Final Empire, Brandon Sanderson", ["basil"])])
+    assert shown == ("1. Gutenberg #84, Frankenstein; Or, The Modern Prometheus, Shelley, Mary Wollstonecraft, "
+                     "1797-1851 (proposed by Ada and Dev)\n"
+                     "2. Andy's file final-empire, The Final Empire, Brandon Sanderson (proposed by Basil)")
+
+
+def test_three_proposers_are_listed_with_commas():
+    shown = choosing.numbered([(("gutenberg", 84), GUT, ["ada", "cora", "elin"])])
+    assert shown.endswith("(proposed by Ada, Cora and Elin)")
+
+
+def test_only_available_books_can_be_numbered():
+    with pytest.raises(choosing.ChoosingError, match="available"):
+        choosing.numbered([(("not found", "x", "y"), NOT, ["ada"])])
+
+
+def test_a_book_with_nobody_proposing_it_is_refused():
+    with pytest.raises(choosing.ChoosingError, match="proposed"):
+        choosing.numbered([(("gutenberg", 84), GUT, [])])

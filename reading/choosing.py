@@ -164,3 +164,37 @@ def the_book(available: list, picks: list[int | None], proposed: list):
     most = max(counts.values())
     tied = [b for b in available if counts[b] == most]
     return random.Random(SEED).choice(tied)
+
+
+NO_PROPOSAL = "its first line is not BOOK: <title> | <author>"
+
+
+def opening(entries: list[tuple[str, str, str | None]]) -> str:
+    """What the talk opens with, as one entry from the check that every reader hears whole (meeting() never plays a
+    reader's own entries back to it). Each entry is (reader, reply, the check's line), the line None for a reply that
+    is no proposal; in the readers' order."""
+    parts = []
+    for reader, reply, line in entries:
+        proposal = read_book_line(reply) is not None
+        if proposal != (line is not None):
+            raise ChoosingError(f"{reader}: the check's line goes with a proposal and only with one")
+        said = reply.strip() or "(said nothing)"
+        name = reader.capitalize()
+        if proposal:
+            parts.append(f"{name} proposes:\n\n{said}\n\nThe check: {line}")
+        else:
+            parts.append(f"{name}'s reply is not a proposal ({NO_PROPOSAL}):\n\n{said}")
+    return "\n\n".join(parts)
+
+
+def numbered(available: list[tuple[tuple, str, list[str]]]) -> str:
+    """The books the picks turn shows, 1 for the first, in proposal order: each (key, the check's line, who proposed
+    it). Only an available book (found in Andy's files or the catalogue) can be numbered."""
+    shown = []
+    for n, (key, line, who) in enumerate(available, start=1):
+        if key[0] not in ("file", "gutenberg") or not who:
+            raise ChoosingError(f"only an available book, with who proposed it, is numbered: {key}, {who}")
+        names = [w.capitalize() for w in who]
+        by = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        shown.append(f"{n}. {line.removeprefix('available: ')} (proposed by {by})")
+    return "\n".join(shown)
