@@ -241,7 +241,14 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   kept, 10 of 223 sentences; M3 11 of 33 turns, from all six readers, with two borderline turns not counted; M4 3
   after-notes, all asked by another reader (each answers the first-round warning), none unasked; the name order
   remarked on by 4 of 6. F's readings will follow the same notes' standards.
-- Next: F1's run (built from the named files, checked, announced), then F2's.
+- F1 ran 14:06:32 to 14:12:51 UTC 12-12 (built from the named files, all five checks passing, announced 14976ff5),
+  seeded 4 memories each. Valid: every record naming a model, in each of its six sessions, names claude-opus-5-5
+  (287). The same count on G's six sessions gives the 377 stated above (227 messages, 144 API requests, 6 request
+  shapes); one attachment line per transcript holds the word model with no model in it. Measured with the committed
+  script and read by G's written standards (my judgement): letters 153 sentences; 5 distinct sentences cited, mean
+  overlap 0.320; G's items 5, 2, 0; the name order 2; M2 0; M3 1 of 20 turns; M4 0; 5 rounds, 20 turns. Counts posted
+  (5374e5c7), as no finding before F2.
+- Next: F2 (running since 14:14:42 UTC, announced 786d9f4b), then F1 against F2, then each against G.
 
 ## Review 3: what it changed
 
