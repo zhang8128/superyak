@@ -396,7 +396,9 @@ Final Empire's ran over 300.
   file its choosing fetched (books/<file>, named in group.py beside its key; book_units refuses any other file).
   `group.py <n>` stays The Final Empire's, with its numbering, so nothing it has written moves.
 - Folders: books/<key>/units/NN and books/<key>/notes/NN, so a new book's sitting 1 never meets The Final Empire's
-  units/01.
+  units/01. Both readers of notes take the book's notes folder: read_chapter's note to one reader
+  (notes/NN/<reader>.md) and the meeting's host notes (notes/<unit folder's name>/), which today would give Equiano's
+  sitting 3 The Final Empire's notes for sitting 3.
 - The book in the system prompt, for Equiano: "Together you're reading The Interesting Narrative of the Life of
   Olaudah Equiano, or Gustavus Vassa, the African, which he wrote himself and published in 1789, a chapter at a time,
   one passage at a time, and talking about it after each chapter." What's ahead: "Meet the book where it is. Never
@@ -410,6 +412,8 @@ Final Empire's ran over 300.
   with them, as the memory design means it to.
 - Long passages: draft 4's decision 5 stands (review 3 found it sound): paragraphs stay whole, so a turn can carry a
   passage of up to 3,427 words; nothing else in the sitting changes for it.
+- Later, not in this build: the next choosing's proposal prompt still says the group has finished The Final Empire,
+  and repair.py is The Final Empire's; both are changed when the group next chooses.
 - Test-first, with fake turns at the process as since 12-12: the command and its refusals, the folders, the prompt's
   book, the labels, the first-sitting note, no damage note; then one dry run with the process faked, and a fresh
   review of this draft before the first sitting.
