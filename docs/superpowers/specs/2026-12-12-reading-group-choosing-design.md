@@ -95,7 +95,11 @@ book's passages may be published once the sitting that read them is done.
 
 ## Build, test-first
 
-Tests use stand-in readers (the existing fake turns) and a small fixture catalogue; no test touches the network.
+The rules that decide anything (reading a `BOOK` or `PICK` line, the catalogue's rows, the normal form, the match,
+one key per book, the tally and its draw) live in the repository as `reading/choosing.py`, tested in `tests/reading/`
+on a small fixture catalogue, with no book text and no network. group.py, in the private folder, only runs the
+turns and calls them. It has no tests today (draft 2 said it had fake turns; it doesn't), so its own changes get a
+test file beside it, with a fake `turn()` the tests install.
 
 - `main()`: `choose` runs the choosing; a number runs a sitting as now; anything else is refused with a usage line and
   exit status 2.
@@ -134,3 +138,5 @@ posted: every proposal and whether it was available, the picks each book had, an
 - Required 6: a pick must be one of the available proposals, as `PICK: <n>`; anything else is kept and not counted.
 - Suggestions: the real bounds named; the checkpoint rule carried over on purpose; the next book's rule flagged as
   real work; the picks are a new turn after the after-meeting one; an unreachable Gutenberg stops the sitting.
+- After approval, before any code (12-12): where the code lives, as above; draft 2's "existing fake turns" were not
+  there. Nothing the readers see or the rules decide changed.
