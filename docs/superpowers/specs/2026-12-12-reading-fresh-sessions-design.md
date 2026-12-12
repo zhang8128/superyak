@@ -204,4 +204,17 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   two mkdir calls on cache folders already there, which change nothing and are recorded as such). Control by the
   sandbox's method: with the reader's folder refused too, the server's reads there were reported (2) and it stopped.
   70 tests, and the group's 109. The scratch folders, which held Ada's seeds, were deleted.
-- Next: step 3's mutants; then the measure script, whose fresh review also reads this change of method.
+- Step 3's mutants (12-12): 44, each against the unit suite, the real check and its control. Before them, the verdict
+  left the command line for a tested function, and a test runs the witness on a small program whose every act is
+  known. Two faults in the runner were caught by its own baseline before any mutant counted: a control on a reused
+  path (the kernel folds a repeated denial, so it could see nothing), and the check's own read of the store, which
+  Apple's command-line Python (sqlite 3.54.0) can't open read-only just after the server closes it; it now uses a
+  plain connection (not immutable=1, which could miss a WAL not yet checkpointed) and records how the server ended.
+  38 killed, 6 survived. Four got tests (the reader inside G's folder keeps its home; a path with a quote or
+  backslash is refused; a record of the wrong shape is left; a write to /dev is no fault). The check's layout now
+  comes from what group.py really does (reader_layout, tested against a turn and mcp.json). The last, the witness
+  forgetting G, can't be shown by a server that never reads G, so a planted control was added: the reader's
+  config.toml is a link to a copy in a decoy folder that only the witness treats as unreadable, and the witness must
+  name that read (it did: one fault, the decoy; the server ran as usual). Rerun with the planted control as a fourth
+  condition: all 6 killed, 0 survivors. 86 tests, and the group's 109.
+- Next: the measure script (M1 to M4) and its fresh review, which also reads steps 2 and 3's changes of method.
