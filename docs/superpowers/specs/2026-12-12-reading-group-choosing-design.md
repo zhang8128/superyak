@@ -479,3 +479,11 @@ Final Empire's ran over 300.
   books/equiano/. The Final Empire's prompts are compared byte for byte with group.py as it was before draft 5's
   build, loaded from its backup. 16 mutants, all killed. Next: a dry run on the real folder with the processes faked,
   then a fresh review of the build.
+- Step 4, the dry run (12-12): Equiano's sitting 1 on a copy of the whole folder, only claude faked, sqlite3 reading
+  the readers' real stores (1,096 to 1,142 memories each, so seed() left them as they are): 30 turns (6 readers, 2
+  passages, a letter, one meeting round, an after-note), every system prompt naming Equiano and none Mistborn, no
+  weekly or damage note, and nothing written outside books/equiano/units/01 (no file changed in place). Read, the
+  first line said "The title page and the dedication begins.": The Final Empire's "<Label> begins." with a label of
+  two things. A new book's first passage now opens "You're starting <label>.", which reads for both kinds of label;
+  The Final Empire's stays byte for byte. Two tests changed first and failed; two mutants, both killed. A wording
+  change after review 4, so the build's review sees it.
