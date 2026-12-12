@@ -176,4 +176,12 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   control showed check() let a notes folder through, which would change the meeting's prompts; it now refuses one
   (test first, red, then green). Each reader's first four stored memories in G are, word for word, the four seeds in
   backgrounds.py today. 35 tests, and the group's 109. The scratch clones were deleted after.
-- Next: mutants of step 2's guards; then the sandbox check of a reader's Engram server, with its control.
+- Step 2's mutants (12-12): 28, each run against the unit suite, the faked check and its controls. 12 survived at
+  first; four were the check's own bookkeeping, out of any unit test's reach, so it moved into compare() and
+  sandbox(), each tested, and a third control, drift (the clone's group.py changed before the arm is built), was
+  added; the check must now refuse it. The sandbox now refuses a write anywhere outside the scratch folder, not only
+  under the home folder, and a test shows a write beside it refused. The test of a group module from elsewhere uses a
+  stub, so even its mutant can't run G's own sitting code. Rerun: 26 killed; 2 equivalent in effect, written down: a
+  scratch folder already there is still refused, by mkdir; a failed run never writes its output, which is written
+  last, so reading it fails loudly. 45 tests, and the group's 109; G had no arm folder after any run.
+- Next: the sandbox check of a reader's Engram server (reads and writes), with its control.
