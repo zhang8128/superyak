@@ -367,3 +367,34 @@ words), the verse he quotes in his chapters, and those headings. The readers wou
   83f6c2db7112; VI 7,400 aafdada94356; VII 5,507 5365f542d330; VIII 5,774 24def821718b; IX 6,793 4c587d70e7f7; X
   7,184 bc92a3ce03dc; XI 8,831 ea9fa03b3e79; XII 5,621 c4c090e2eab6. 2 new tests, 196 in tests/reading.
 - Next: this draft (the parser and the rule) goes to a fresh reviewer, before any sitting.
+
+## Draft 5 (12-12): the second book's sittings (a design; nothing built yet)
+
+group.py runs a sitting for one book only: run_sitting splits The Final Empire's file by name, sittings live in
+units/NN and notes/NN, the system prompt names Sanderson's book and its series, label_of tells a reader "Chapter
+{title}" (for Equiano that reads "Chapter CHAPTER I.", measured), the damage note fires on a mark in that file, and
+sitting numbers skip 23 for a fault of its own. Measured on Equiano's units: the damage mark occurs in none (in 9 of
+The Final Empire's), and 17 of its 168 passages run over 1,000 words, the largest 3,427, where no passage of The
+Final Empire's ran over 300.
+
+- Command: `group.py read <key> <n>` reads unit n of a book in reading.books other than The Final Empire, from the
+  file its choosing fetched (books/<file>, named in group.py beside its key; book_units refuses any other file).
+  `group.py <n>` stays The Final Empire's, with its numbering, so nothing it has written moves.
+- Folders: books/<key>/units/NN and books/<key>/notes/NN, so a new book's sitting 1 never meets The Final Empire's
+  units/01.
+- The book in the system prompt, for Equiano: "Together you're reading The Interesting Narrative of the Life of
+  Olaudah Equiano, or Gustavus Vassa, the African, which he wrote himself and published in 1789, a chapter at a time,
+  one passage at a time, and talking about it after each chapter." What's ahead: "Meet the book where it is. Never
+  mention anything beyond the passage you've reached, even if you think you know it from history or from other
+  books." The rest of the system prompt is unchanged.
+- Labels: unit 1 is "the title page and the dedication"; units 2 to 13 are "Chapter I" to "Chapter XII". Where a
+  prompt says "this chapter", a new book's says what its label says.
+- Notes: the damage note belongs to The Final Empire. The weekly note stays from sitting 2; sitting 1 of a new book
+  says instead that the group chose this book at its last meeting and this is its first sitting.
+- The readers are the same six, with the same memories: what they kept of The Final Empire and of the choosing comes
+  with them, as the memory design means it to.
+- Long passages: as draft 4's decision 5 and its review settle. If paragraphs stay whole, a turn can carry a passage
+  of 3,427 words; nothing else in the sitting changes for it.
+- Test-first, with fake turns at the process as since 12-12: the command and its refusals, the folders, the prompt's
+  book, the labels, the first-sitting note, no damage note; then one dry run with the process faked, and a fresh
+  review of this draft before the first sitting.
