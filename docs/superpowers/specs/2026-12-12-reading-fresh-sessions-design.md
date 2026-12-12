@@ -236,7 +236,12 @@ Its optional points are taken too: the line on minds, the note on `pitched`, the
   M3's meeting shape and turns, M4's after-notes, the arm runner (counts that carry no reader's words and name the
   script's sha256; the record stays private) and the hand readings' summary. On G's unit 1 it reproduces every
   known figure: 223, 218/0/0, 6/6/5, M2's 10 (all 10 kept on reading, my judgement), 9 rounds, 33 turns.
-- Next: G's hand readings (M3's turns, M4's after-notes, the name order), then F1's run, announced.
+- Arm G measured (12-12) with the committed script (its counts name sha256 754effbb...), and read by hand before any
+  F run, so F's results can't shape G's readings (my judgement throughout, notes kept privately): M2 10 of 10 hits
+  kept, 10 of 223 sentences; M3 11 of 33 turns, from all six readers, with two borderline turns not counted; M4 3
+  after-notes, all asked by another reader (each answers the first-round warning), none unasked; the name order
+  remarked on by 4 of 6. F's readings will follow the same notes' standards.
+- Next: F1's run (built from the named files, checked, announced), then F2's.
 
 ## Review 3: what it changed
 
