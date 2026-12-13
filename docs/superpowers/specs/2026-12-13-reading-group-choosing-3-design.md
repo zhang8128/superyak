@@ -1,9 +1,11 @@
-# Draft 1: the six choose their fourth book
+# Draft 2: the six choose their fourth book
 
 Serenity, 2026-12-13, on serenity/reading-group. It follows the second choosing's spec
 (`2026-12-12-reading-group-choosing-2-design.md`, drafts 1 to 4, four fresh reviews), whose decision 3 made a third
 choosing refuse until its words are written: "The words of each choosing are written for it, not assumed." This draft
-writes them. A fresh reviewer approves it before anything is built (law section 3).
+writes them. Draft 1 (`20ef2371`) went to a fresh reviewer (law section 3), whose verdict, APPROVE WITH
+CHANGES, is beside this file as `2026-12-13-reading-group-choosing-3-review-1.md`; draft 2 takes its required
+change and both suggestions, listed at the end.
 
 ## Where it comes from
 
@@ -38,16 +40,27 @@ writes them. A fresh reviewer approves it before anything is built (law section 
    heard like any other proposal; the check looks it up in the catalogue like any title.
 2. The fail-closed rule stays: choosing 4 refuses until its words are written.
 3. The order of the three books is the order read, as at the second choosing.
+4. The proposal's first sentence names the author, where the first two choosings' did not: "Jerusalem" alone is also
+   a city and many books' title, and the passage above already says "Selma Lagerloef's novel Jerusalem"; "The Final
+   Empire" and Equiano's long title needed no author to be clear.
 
 ## Build, test-first
 
 - The existing tests move up by one: the refusal cases become 4, 5, 10, 0 and -1 (3 now has words), and the
   "third choosing refuses and leaves its folder as found" test becomes the fourth choosing's, with `choosing/01` to
   `03` settled.
-- New, red first: `choosing_words(3)` gives the passage naming all three books in order, the second sentence the same
-  object as `CHOOSING[1]`, and the new first sentence; a third choosing's real path (`choosing/01` and `02` settled),
-  the process faked, sends every reader a system prompt naming the three books and none of the six Final-Empire-only
-  clauses, and a proposal prompt that is the new sentence, a space and `PROPOSE_REST`.
+- New, red first: `choosing_words(3)` gives the passage naming all three books in order and the new first sentence.
+- A source test, red first, in the shape of `test_jerusalems_ahead_sentence_is_equianos_in_the_source_not_a_copy`: it
+  parses group.py and holds that `CHOOSING_3`'s second element is written `CHOOSING[1]`, not a copy. Equal string
+  constants in one module are one object in CPython, so `is` or `==` at run time cannot tell a reference from a
+  retyped copy (review 1, confirmed by it; the trap Jerusalem's build met). The same test holds `CHOOSING_2`, whose
+  test today compares `rule == group.CHOOSING[1]` and has the same blind spot.
+- The third choosing's real path, the process faked, `choosing/01` and `02` settled, in the shape of
+  `test_a_second_choosing_proposes_with_its_own_words`: the catalogue fetched once, to `choosing/03/pg_catalog.csv`;
+  every reader's first turn carries a system prompt naming the three books in order and none of the six
+  Final-Empire-only clauses; every proposal prompt is the new first sentence, a space and `PROPOSE_REST`; neither the
+  first choosing's nor the second's first sentence is sent; `book.txt` settles in `choosing/03`, and `choosing/01`
+  and `02` keep their bytes.
 - Choosings 1 and 2: their existing byte-for-byte tests still pass, unchanged.
 - Mutants of each new line, killed or written down. A dry run of the third choosing with only the process faked,
   every prompt read whole. A fresh review of the build. Then the choosing, announced in all hands first.
@@ -56,3 +69,10 @@ writes them. A fresh reviewer approves it before anything is built (law section 
 
 As before: the catalogue is public; proposals and talk stay in the private folder; only the chosen book, the picks as
 counts and short marked quotes leave it.
+
+## Draft 2: what review 1 changed
+
+1. Required 1: "held once" is tested in the source, for `CHOOSING_3` and for `CHOOSING_2` beside it, not by a
+   run-time comparison that a retyped copy passes.
+2. Suggestion 1: decision 4 says why the third choosing's first sentence names the author.
+3. Suggestion 2: the real-path test's assertions are named as the second choosing's test names them.
