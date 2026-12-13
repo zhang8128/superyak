@@ -504,7 +504,9 @@ def test_without_notes_a_mark_is_ordinary_text():
     assert texts.units(["ONE", "a[1]."], Rule(headings=("ONE",)))[0].text == "a[1]."
 
 
-@pytest.mark.parametrize("rule", [Rule(headings=("A",), notes=""), Rule(headings=("A",), notes="A")])
-def test_a_malformed_notes_marker_is_refused(rule):
-    with pytest.raises(TextError, match="notes"):
+@pytest.mark.parametrize("rule, words", [(Rule(headings=("A",), notes=""), "notes must be a non-empty string"),
+                                         (Rule(headings=("A",), notes="A"), "must not be one of its headings")])
+def test_a_malformed_notes_marker_is_refused_for_what_it_is(rule, words):
+    # Each its own refusal: otherwise a later "marker was not found" would pass for both (build mutants, 12-13).
+    with pytest.raises(TextError, match=words):
         texts.units(["A", "a."], rule)
