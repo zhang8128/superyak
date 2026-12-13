@@ -220,3 +220,9 @@ In the private folder: `group.py` (sha256 70fb55f712ffbaa8, was 5f7be1a2212aaf66
   chapter I, part 1 of 3"; all 19 later passage prompts carry exactly the book's passage; the letter, meeting and
   close prompts name "chapter I, part 1 of 3". Decision 9's line was heard: "this conversation ends after each
   chapter" two paragraphs below "talking about it after each part", as at all nine Mary Prince sittings; unchanged.
+- Review 4 (the build, APPROVE WITH CHANGES, kept whole beside this spec): Jerusalem's test says the whole of
+  `CHOSEN` is held by the newest book's test, and no test held it after the narrowing above. Heart of Darkness's
+  words test now asserts the whole dict, and the two older comments name it; `test_group.py` a70765578cc8dbc0. A changed
+  value and an extra key are both caught by that test by name (each mutant confined to `CHOSEN`); private 319.
+  Its suggestion to write the system template's "after each chapter" spec next, before a fifth book is chosen, is
+  taken: four of these seven sittings end mid-chapter.
