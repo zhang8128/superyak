@@ -76,6 +76,39 @@ def test_jerusalems_labels_are_what_the_readers_are_told_one_per_unit():
         "Book Three: Gertrude", "Book Three: The Dean's Widow", "Book Three: The Departure of the Pilgrims")
 
 
+MARY_PRINCE_KEPT = ("My new master was a Captain I", "We were nearly four weeks on the voyage",
+                    "Mr. Wood took me with him to Antigua",
+                    "About this time my master and mistress were going to England",
+                    "Here perhaps we might safely leave the case")
+
+
+def test_mary_princes_rule_is_the_one_measured_on_gutenbergs_epub3():
+    # The readers' third choosing settled on it (12-13). Her History has no chapters: it is cut where she is sold or
+    # carried somewhere new, the cut paragraph kept; Pringle's notes follow the units citing them (choosing-3 spec,
+    # drafts 3 and 4, review 3).
+    entry = books.BOOKS["mary-prince"]
+    assert entry.source_sha256 == "352008e2477bf88c39a791a76675a2145c1baa811bbbd9a6cbeef7142a2acd3a"
+    history = ("PREFACE.", "THE HISTORY OF MARY PRINCE, A WEST INDIAN SLAVE.") + MARY_PRINCE_KEPT[:4]
+    assert entry.rule.headings == history + ("SUPPLEMENT", MARY_PRINCE_KEPT[4], "NARRATIVE OF LOUIS ASA-ASA,")
+    assert entry.rule.kept == MARY_PRINCE_KEPT
+    assert entry.rule.start == "THE" and entry.rule.notes == "FOOTNOTES:"
+    assert entry.rule.end == "THE FULL PROJECT GUTENBERG\u2122 LICENSE"
+    assert entry.rule.divider is None and not entry.rule.epigraph_before and entry.dropped_words == 2678
+
+
+def test_mary_princes_labels_are_what_the_readers_are_told_one_per_unit():
+    assert books.BOOKS["mary-prince"].labels == (
+        "the title page and the editor's preface", "her History, part 1 of 5", "her History, part 2 of 5",
+        "her History, part 3 of 5", "her History, part 4 of 5", "her History, part 5 of 5",
+        "the editor's Supplement, part 1 of 2", "the editor's Supplement, part 2 of 2",
+        "the Narrative of Louis Asa-Asa")
+
+
+def test_the_earlier_books_have_no_kept_cuts_and_no_notes():
+    for key in ("final-empire", "equiano", "jerusalem"):
+        assert books.BOOKS[key].rule.kept == () and books.BOOKS[key].rule.notes is None
+
+
 def test_the_final_empire_has_no_labels_here_its_sittings_keep_their_own():
     assert books.BOOKS["final-empire"].labels == ()
 
@@ -89,6 +122,8 @@ def test_a_gutenberg_book_with_a_rule_is_never_offered_as_andys_file():
     from reading import choosing
     assert books.BOOKS["equiano"].titles == () and books.BOOKS["equiano"].author == ""
     assert books.BOOKS["jerusalem"].titles == () and books.BOOKS["jerusalem"].author == ""
+    assert books.BOOKS["mary-prince"].titles == () and books.BOOKS["mary-prince"].author == ""
+    assert choosing.match_file("The History of Mary Prince", "Mary Prince", books.BOOKS) is None
     assert choosing.match_file("Jerusalem", "Selma Lagerl\u00f6f", books.BOOKS) is None
     assert choosing.match_file("The Interesting Narrative of the Life of Olaudah Equiano", "Olaudah Equiano",
                                books.BOOKS) is None
