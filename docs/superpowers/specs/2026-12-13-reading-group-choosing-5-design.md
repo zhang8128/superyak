@@ -1,10 +1,11 @@
-# Draft 1: the six choose their sixth book
+# Draft 2: the six choose their sixth book
 
 Serenity, 2026-12-13, on serenity/reading-group. It follows the fourth choosing's spec
 (`2026-12-13-reading-group-choosing-4-design.md`, drafts 1 and 2 for the words, reviews 1 and 2), whose decision 4
 kept the rule that a choosing refuses until its words are written. This draft writes the fifth choosing's, while the
 group reads Heart of Darkness, so they are ready when it ends. A fresh reviewer approves it before anything is built
-(law section 3).
+(law section 3). Draft 2 takes review 1's required change (the memory-line test's list of book tuples gains
+`CHOOSING_5`) and both suggestions; review 1 is kept whole beside this spec.
 
 ## Where it comes from
 
@@ -34,19 +35,26 @@ group reads Heart of Darkness, so they are ready when it ends. A fresh reviewer 
 ## Decisions
 
 1. "and then Joseph Conrad's Heart of Darkness": the pattern of the earlier choosings, "and then" before the last book
-   only, moves to the new last; a novel is named with its author's possessive, as Sanderson's and Lagerloef's are.
+   only, moves to the new last.
 2. "a chapter or a part at a time": still true. Heart of Darkness was read in parts, each within one of its chapters.
 3. The proposal's first sentence uses the title alone. Counted in the catalogue pinned at the fourth choosing (79,769
    rows): the 4 rows titled "Heart of Darkness" are all Conrad's (219 and 526 texts, 9343 and 20270 recordings), so the
-   title names no other book. The sentence is narration and never looked up.
+   title names no other book. The sentence is narration and never looked up. Counted from the real pinned file, with a
+   control in the same command (the title "Mary Prince" in 1 row, as at the fourth choosing).
 4. The order is the order read: The Final Empire, then `CHOSEN`'s 1 to 4.
 5. Fail-closed stays: choosing 6 refuses until its words are written.
 6. Review 2 of the fourth choosing's spec suggested its real-path test check all six readers, not three; this one does.
+7. The naming rule, written out: a book credited to its author as fiction is named with the author's possessive
+   (Sanderson's, Lagerloef's, now Conrad's); a book told by its own subject is named with "which he wrote himself" or
+   "which she related herself" (Equiano, Mary Prince).
 
 ## Build, test-first
 
 - Moved by one: the refusal cases become 6, 7, 10, 0 and -1, and "a fifth choosing refuses and leaves its folder as
   found" becomes the sixth's, with `choosing/01` to `05` settled.
+- Extended: `test_only_the_final_empires_sittings_say_the_conversation_ends_after_each_chapter` lists every choosing's
+  book tuple by name; `CHOOSING_5` joins the list and its count becomes `5 + len(group.CHOSEN)`. Without it, review 1
+  found the test green while never checking `CHOOSING_5`.
 - New, red first: `choosing_words(5)` gives exactly the passage above, its `rule` equal to `CHOOSING[1]`, and the new
   first sentence; the source test of the second sentences extended to `CHOOSING_5`; choosings 1 to 4 unchanged; the
   fifth choosing's real path, the process faked, `choosing/01` to `04` settled, all six readers: the catalogue fetched
