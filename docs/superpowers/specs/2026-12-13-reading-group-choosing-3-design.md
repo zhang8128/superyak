@@ -1,4 +1,4 @@
-# Draft 2: the six choose their fourth book
+# Draft 3: the six choose their fourth book, and read it
 
 Serenity, 2026-12-13, on serenity/reading-group. It follows the second choosing's spec
 (`2026-12-12-reading-group-choosing-2-design.md`, drafts 1 to 4, four fresh reviews), whose decision 3 made a third
@@ -102,3 +102,91 @@ counts and short marked quotes leave it.
   mutants killed, choosings 1 and 2 hashed the same before and after, the dry run's prompts read. Its suggestions
   need no change. The non-ASCII bytes it found at group.py lines 291-292 and 318, which it called mojibake, are the
   damage mark The Final Empire's sittings detect, kept on purpose and older than this change.
+
+## Draft 3 (12-13): The History of Mary Prince's sittings (for a fresh review; not built)
+
+The third choosing ran from 05:45 to 05:54 UTC and settled on Gutenberg #17851, The History of Mary Prince, a West
+Indian Slave, Related by Herself (1831), 6 of 6 (all hands 627e2238). `fetch-book 3` fetched it once: 149,763 bytes,
+sha256 352008e2477bf88c39a791a76675a2145c1baa811bbbd9a6cbeef7142a2acd3a, logged in the choosing's record; the epub's
+rights field reads "Public domain in the USA."
+
+### Measured on the file (2026-12-13, with `read_epub`)
+
+- 267 paragraphs; 2,678 words dropped outside any paragraph. In order: Gutenberg's header (0 to 6); the title page (7
+  to 21), which names the History, "With a Supplement by the Editor" and "the Narrative of Asa-Asa", with an epigraph
+  and the imprint; the editor Thomas Pringle's Preface (22 to 32), on how the History was taken down "from Mary's own
+  lips" and "pruned", naming two of the men she will describe and saying she is in England; her History (33 to 117:
+  its heading, "(Related by herself.)", then 83 paragraphs, 13,818 words in all, with no chapters or breaks);
+  Pringle's Supplement (118 to 204, 8,697 words), with Mr. Wood's letter about her, Pringle's answer point by point,
+  and from paragraph 172 the witnesses he brings; "FOOTNOTES:" (205 to 242), the 28 notes, 1 to 18 cited from the
+  History and 19 to 28 from the Supplement, two of them whole documents; the Narrative of Louis Asa-Asa (243 to 260,
+  1,788 words), which cites none; then the licence's heading.
+- Her History turns where she is sold or carried somewhere new, at paragraphs 49 ("My new master was a Captain I"),
+  65 ("We were nearly four weeks on the voyage", to Turk's Island), 85 ("Mr. Wood took me with him to Antigua") and
+  100 ("About this time my master and mistress were going to England").
+
+### What the rule needs that it does not have
+
+- The rule cuts at headings, and a heading paragraph becomes the unit's title, not its text. Her History has no
+  headings; a cut at one of her own paragraphs would drop it. So `Rule` gains `kept`: headings that are a paragraph's
+  opening words; such a heading matches the first paragraph, in order, that starts with it, and that paragraph stays
+  as the first of its unit's text. Every `kept` entry is one of the headings; nothing else changes for a heading not
+  in `kept`.
+- The notes stand together after the Supplement, where Gutenberg gathered them; in 1831 they stood at the foot of the
+  page they belong to. So `Rule` gains `notes`: the paragraph that opens the notes block (here "FOOTNOTES:"). The
+  block runs to the next heading; its paragraphs group by their leading mark `[n]`, a paragraph without one belonging
+  to the note before; the block leaves the reading order, and each unit is followed by the notes its text cites, in
+  number order, the marks staying in the text. A mark with no note, a note no unit cites, or a note cited from two
+  units is refused, so no note is lost or read twice. Equiano's and Jerusalem's rules have no `notes` and no `kept`
+  and must split exactly as now.
+
+### The rule, in reading.books, pinned to that sha256
+
+- start "THE" (the title page's first line opens unit 1); headings, in order: "PREFACE.", "THE HISTORY OF MARY
+  PRINCE, A WEST INDIAN SLAVE.", the four `kept` openings above, "SUPPLEMENT", `kept` "Here perhaps we might safely
+  leave the case", "NARRATIVE OF LOUIS ASA-ASA,"; notes "FOOTNOTES:"; end the licence's heading (the trade mark an
+  escape); dropped_words 2678; no titles, no author.
+- Simulated on the file, notes placed after the unit citing them (the build measures it again with the real rule): 9
+  units, 27,244 words. Unit 1, the title page and the preface, 562 words, 2 passages; the History's five parts 2,598,
+  2,767, 2,907, 2,881 and 3,438 words, 11 to 14 passages each, with notes 1-2, 3-6, 7-8, 9-12 and 13-18; the
+  Supplement's two parts 4,171 and 6,136 words, 18 and 24 passages, with notes 19 and 20-28; Asa-Asa's narrative
+  1,784 words, 10 passages. Every note is cited from exactly one unit. The longest passage, 600 words, is one of her
+  own paragraphs.
+
+### What the sittings say
+
+- CHOSEN gains `"mary-prince": 3`. READING's pair: "Together you're reading The History of Mary Prince, a West Indian
+  Slave, which she related herself and which was published in London in 1831, with its editor's preface, supplement
+  and notes and a second narrative, a part at a time, one passage at a time, and talking about it after each part."
+  What's ahead: Equiano's sentence, `READING["equiano"][1]`, held once.
+- Labels: "the title page and the editor's preface"; "her History, part 1 of 5" to "part 5 of 5"; "the editor's
+  Supplement, part 1 of 2" and "part 2 of 2"; "the Narrative of Louis Asa-Asa". `group.py read mary-prince <n>` for n
+  from 1 to 9; everything else as Equiano's and Jerusalem's sittings.
+
+### Decisions
+
+1. The whole volume is read, in its published order. Unlike Leach's Introduction to Jerusalem, written for a later
+   edition and telling the plot ahead, the Preface, the Supplement, the notes and Asa-Asa's narrative are the 1831
+   book the readers chose; its title page names the Supplement and Asa-Asa. The Preface names two men and says she is
+   in England: that is what the book's first readers met first, and it tells no event of her History.
+2. Her History is cut only where she herself turns to a new owner or place, so each part is hers end to end; the cut
+   paragraph opens its part. The labels are numbered, not named for places, so no label says where she goes next.
+3. Each note follows the unit that cites it, as a footnote follows its page; the marks stay where she and Pringle put
+   them. The alternative, all 28 notes as one sitting after the Supplement, would separate each note from what it
+   explains.
+4. The Supplement is cut where Pringle turns from answering Mr. Wood to his witnesses (paragraph 172).
+5. "a part at a time" and "after each part" replace "a chapter at a time": this book has no chapters. The system
+   prompt's shared "this conversation ends after each chapter" stays, as at every book so far.
+
+### Build, test-first
+
+- tests/reading/test_texts.py, red first, on small made-up paragraphs: `kept` keeps its paragraph as the first of its
+  unit and matches by opening words in order; a `kept` entry that is not a heading is refused; notes follow the units
+  that cite them, continuations included, in number order; a missing note, an uncited note, and a note cited from two
+  units are each refused; a rule without `kept` or `notes` splits as before.
+- tests/reading/test_books.py: Mary Prince's rule and labels exactly; never Andy's file; Equiano's and Jerusalem's
+  rules unchanged. test_group.py: the first and last units on the real file with their labels, chapter openings and
+  notes in place; 0 and 10 refused; READING's pair, its second element `READING['equiano'][1]` in the source; a
+  sitting touching no other book's files; `set(READING) == set(CHOSEN)`.
+- The real file split by the real rule, every unit's first and last paragraph read, every note found once. Mutants of
+  each new line; a dry run of sitting 1; a fresh review of the build; then sitting 1, announced first.
