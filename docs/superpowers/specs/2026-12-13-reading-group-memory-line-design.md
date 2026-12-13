@@ -72,3 +72,21 @@ each part-read book adds to it.
 ## Privacy
 
 Nothing leaves the private folder but this spec, its reviews and counts.
+
+## Build notes
+
+Built test-first on 2026-12-13, between Heart of Darkness's sittings 1 and 2, nothing running: `group.py` (sha256
+d5ecd79e197a76c6, was 70fb55f712ffbaa8) and `test_group.py` (35f83a5013efe1c3, was a70765578cc8dbc0).
+
+- Red first: the moved `test_only_the_two_book_passages_differ` (the first choosing's prompt held no new line), the
+  new test of every book tuple (the old line everywhere), the source test (no `{ends}`).
+- Green: `SYSTEM`'s phrase became `{ends}`; `system_prompt` fills "after each chapter" when `book is SITTING`, "with
+  each sitting" otherwise. Private suites 321 (319 before); The Final Empire's byte-for-byte test passes unchanged.
+- Mutants, 6, each killed and each confined by AST to `SYSTEM` or `system_prompt`: draft 1's rule `book in
+  (SITTING, CHOOSING)`; `is not`; "after each part" for the others; "after each sitting" for The Final Empire; the
+  template's literal restored; `ends` a constant.
+- Dry run of Heart of Darkness's sitting 2, the real `read_book` and `turn()` with only the process faked, sitting
+  1's faked unit in place: 108 turns (6 readers x 18), every file under `books/heart-of-darkness`. Each of the six
+  system prompts holds "this conversation ends with each sitting" once and is otherwise as at sitting 1; the first
+  prompt opens "It has been a week since the group last met..." and "You're starting chapter I, part 2 of 3", and
+  passage 1 of 15 opens "I left in a French steamer".
