@@ -194,3 +194,29 @@ Seven units, each a paragraph-opening cut at a turn in Marlow's tale, using the 
 - Mutants of each new line, killed or written down, each checked by AST to change only what it names; a dry run of
   sitting 1 with only the process faked, every prompt read whole, listening for decision 9's "after each chapter"
   beside a label that ends mid-chapter; a fresh build review; each sitting announced.
+
+### Build notes for drafts 3 and 4
+
+Built test-first on 2026-12-13. In the repo, `reading/books.py`'s `"heart-of-darkness"` and its tests (8be63853).
+In the private folder: `group.py` (sha256 70fb55f712ffbaa8, was 5f7be1a2212aaf66), `test_group.py`
+(529078508233ef85, was a1d963a50dc38c11) and `reach_check.py` (5f6c9335816bec6b, was 4fd17d7b1ff999b3).
+
+- Red first: in the repo, three tests on a `KeyError` (no such book); in the private folder, six cases on "the group
+  has not chosen heart-of-darkness" or a `KeyError` for its words or its reach-check file.
+- Green: the book entry; `CHOSEN["heart-of-darkness"] = 4`; its `READING` words, the second element written
+  `READING["equiano"][1]`; its file in the reach check's `FILES`. tests/reading 252 (249 before); the private suites
+  319 (313 before). Built through `book_units` on the real file: 20, 15, 15, 15, 17, 20 and 17 passages, as measured,
+  the pinned 2673 passing.
+- One test narrowed: Mary Prince's words test asserted the whole `CHOSEN`, which grows with each choosing; it now
+  asserts `CHOSEN["mary-prince"] == 3`, as Jerusalem's test was narrowed before it.
+- Mutants, 14, each killed by the test meant for it: in the entry, the dropped count (408), a hash digit, the end
+  note, a cut left out of `kept`, II and III swapped, a label, an author given; in the private folder, `CHOSEN` 4 to
+  5 and removed (the second also caught by `set(READING) == set(CHOSEN)`), the second sentence retyped and taken
+  from Jerusalem's, "three parts", the reach check's file wrong and removed. Each was confined to the new entry or
+  checked by AST to change only its own assignment.
+- Dry run of sitting 1, the real `read_book` and `turn()` with only the process faked, choosings 01 to 04 copied
+  from the real ones: 138 turns (6 readers x 23), 140 files, all under `books/heart-of-darkness`. Every prompt
+  read: the system prompt names Heart of Darkness and no earlier book; the first prompt opens "You're starting
+  chapter I, part 1 of 3"; all 19 later passage prompts carry exactly the book's passage; the letter, meeting and
+  close prompts name "chapter I, part 1 of 3". Decision 9's line was heard: "this conversation ends after each
+  chapter" two paragraphs below "talking about it after each part", as at all nine Mary Prince sittings; unchanged.
