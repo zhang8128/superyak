@@ -222,7 +222,7 @@ says "The"). The units gain exactly their headings' 16 words: 562, 2,607, 2,767,
 and 1,788 words, 27,258 in all; the passages are the same counts (2, 11, 12, 13, 14, 14, 18, 24, 10). Nothing else in
 the rule, the labels, the words or the notes changes.
 
-## Building drafts 3 to 5 (12-13; sitting 1 not run yet)
+## Building drafts 3 to 5 (12-13)
 
 - reading.texts, test-first (33b93a8e, 16e8b683): `kept` and `notes` as draft 4 gives them; 16 tests red first on
   Rule having no such fields. 17 mutants of the new lines, all killed against the reading tests and the group's; two
@@ -246,3 +246,10 @@ the rule, the labels, the words or the notes changes.
   that the conversation ends after each sitting; kept as decided.
 - tests/reading 249 pass; the private suites 310. The private files after the build: group.py sha256
   d287749dfa3f5458..., test_group.py 1bca6c61901cc60f....
+- Review 4, of the build and of draft 5, the first to see it (APPROVE, no required changes;
+  `2026-12-13-reading-group-choosing-3-review-4.md`): draft 5's numbers rebuilt exactly from the epub, every kept
+  heading's match unique in turn, Equiano's and Jerusalem's units hashed the same before and after, its five mutants
+  killed, the dry run rerun. Suggestion 1, taken: the dry-run script's docstring named Jerusalem. Suggestions 2 and 3
+  are for the sittings: sitting 1's letters are read for the "after each chapter" line, and sitting 8, the
+  Supplement's second part, is the first live run of a kept unit with notes. Suggestion 4: "the private suites" are
+  test_group.py, test_fresh.py, test_measures.py and test_blind.py in the private folder.
