@@ -1,4 +1,7 @@
-# Draft 1: the six choose their fifth book
+# Draft 2: the six choose their fifth book
+
+Draft 2 takes review 1's three optional suggestions (its verdict APPROVE, no required changes, kept whole beside
+this spec): decision 5, the order; the `rule` assertion named in the build; decision 3's count.
 
 Serenity, 2026-12-13, on serenity/reading-group. It follows the third choosing's spec
 (`2026-12-13-reading-group-choosing-3-design.md`, drafts 1 and 2 for the words, four fresh reviews), whose decision 2
@@ -39,14 +42,20 @@ reviewer approves it before anything is built (law section 3).
    page, "Related by Herself". Pringle's preface and supplement and Asa-Asa's narrative are part of the volume read
    and are not listed one by one.
 3. The proposal's first sentence uses the short title, "The History of Mary Prince", which the readers have used at
-   every sitting and which names no other book; the third choosing named Lagerloef because "Jerusalem" alone did not.
+   every sitting. Counted in the catalogue pinned at the third choosing (`choosing/03/pg_catalog.csv`, 79,769
+   rows): 1 title holds "Mary Prince" at all, 17851, the book read; the same search finds 36 holding "Jerusalem",
+   which is why the third choosing named Lagerloef. The sentence is narration and is never looked up, so the count
+   backs the words, not the program.
 4. The fail-closed rule stays: choosing 5 refuses until its words are written.
+5. The order of the four books is the order read: The Final Empire, given first, then `CHOSEN`'s 1, 2 and 3
+   (Equiano, Jerusalem, Mary Prince).
 
 ## Build, test-first
 
 - The existing tests move up by one: the refusal cases become 5, 6, 10, 0 and -1 (4 now has words), and the fourth
   choosing's "refuses and leaves its folder as found" test becomes the fifth's, with `choosing/01` to `04` settled.
-- New, red first: `choosing_words(4)` gives exactly the passage above and the new first sentence; the source test
+- New, red first: `choosing_words(4)` gives exactly the passage above, its `rule` equal to `CHOOSING[1]` (as the
+  precedents' tests assert), and the new first sentence; the source test
   that `CHOOSING_2`, `CHOOSING_3` and `CHOOSING_4` are written with `CHOOSING[1]`; the fourth choosing's real path,
   the process faked, `choosing/01` to `03` settled: the catalogue fetched once to `choosing/04/pg_catalog.csv`; every
   reader's first turn naming the four books in order and none of the six Final-Empire-only clauses; every proposal
