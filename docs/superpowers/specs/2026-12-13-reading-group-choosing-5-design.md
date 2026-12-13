@@ -1,4 +1,4 @@
-# Draft 2: the six choose their sixth book
+# Draft 3: the six choose their sixth book, and read it
 
 Serenity, 2026-12-13, on serenity/reading-group. It follows the fourth choosing's spec
 (`2026-12-13-reading-group-choosing-4-design.md`, drafts 1 and 2 for the words, reviews 1 and 2), whose decision 4
@@ -89,3 +89,68 @@ d2d90d6672615da7, was d5ecd79e197a76c6) and `test_group.py` (dece9c6e73b3a512, w
   turns and 18 later ones (3 distinct texts). Each of the six system prompts names the five books in order, holds
   none of the six Final-Empire-only clauses and "ends with each sitting"; each proposal prompt is the new first
   sentence, a space and `PROPOSE_REST`; nothing settled outside `choosing/05`.
+
+## Draft 3: The Princess and the Goblin's sittings
+
+The choosing (2026-12-13, 16:35 to 16:43 UTC, all hands 06f8ef2c) settled on The Princess and the Goblin by George
+MacDonald, Gutenberg 708, 6 of 6 picks, 5 of 6 proposing it; no second look (the one other proposal, Tolstoy's The
+Death of Ivan Ilych, has no title in the catalogue under any spelling). `fetch-book 5` fetched `pg708-images-3.epub`,
+187,763 bytes, sha256 ad1f1187678d1fd875a746c2935241ccad8accbb72e7af29da3042b691ab57fe, as the record logs. A fresh
+reviewer approves this section before anything is built.
+
+### Measured
+
+1,291 paragraphs, 51,205 words; the parser drops 2,838 words outside any paragraph (`parsed.dropped_words`, the
+pinned field). Paragraphs 0 to 10 are Gutenberg's header, the title, "by", the author and "CONTENTS" (the contents list
+is not a paragraph). Thirty-two headings, "CHAPTER 1" to "CHAPTER 32", each a paragraph of its own and each found
+once; each is followed by a short title paragraph ("Why the Princess Has a Story About Her"). The licence's heading,
+"THE FULL PROJECT GUTENBERG\u2122 LICENSE", follows the last chapter's last paragraph. At 300 words a passage the
+chapters run 336 to 3,386 words and 2 to 13 passages, 201 in all; the largest are chapter 21 (13) and chapter 6 (13).
+
+The ceiling of Heart of Darkness's spec does not bind here: 13 passages project, at the worst first turn and meeting
+ever measured, to 78,501 + 12 x 1,770 + 40,000 = 139,741, under the highest peak ever measured (144,202). What binds
+is pace. Fitted on the last 16 sittings (Mary Prince's and Heart of Darkness's, 2 to 24 passages): minutes = 10.0 +
+0.59 x passages (r = 0.83). Read by chapter, 32 sittings take 438 minutes by the fit (not measured); grouped to about
+15 passages, about 14 sittings would take about 260.
+
+### The rule
+
+- `Rule(headings=("CHAPTER 1", ..., "CHAPTER 32"), end="THE FULL PROJECT GUTENBERG\u2122 LICENSE")`, the headings
+  written as `tuple(f"CHAPTER {n}" for n in range(1, 33))`; the bare headings dropped, as Equiano's were; no `kept`, no
+  `notes`, no `start`. Each unit opens on its chapter's title paragraph, as the page does.
+- Pinned: the sha256 above and `dropped_words=2838`, checked through `book_units` (the check, not the parse beneath
+  it). Labels "chapter 1" to "chapter 32". No titles and no author: a Gutenberg book, never Andy's file.
+
+### Changes
+
+1. `reading/books.py`: `"princess-and-the-goblin"` with that rule and those labels.
+2. `group.py`: `CHOSEN["princess-and-the-goblin"] = 5`; `READING["princess-and-the-goblin"]` = ("Together you're
+   reading George MacDonald's The Princess and the Goblin, a chapter at a time, one passage at a time, and talking about
+   it after each chapter.", `READING["equiano"][1]`), the second element written as that reference.
+3. `reach_check.py` (private): the book's file in `FILES`.
+4. Nothing else; `read_book`, `chosen_unit`, the meeting and the template (its line "ends with each sitting") are as
+   they are.
+
+### Decisions
+
+8. One chapter a sitting, 32 sittings: the readers were told they read "a chapter or a part at a time"; every book with
+   chapters went by chapter; the book's chapters are its own pauses, and a short chapter is a short sitting, not a
+   fault. Grouping short neighbours would save about 180 minutes of runs on a Mac that is otherwise idle, and would put
+   our cuts where the author put none. My judgement; a reviewer may weigh it the other way. Whether a meeting after 2
+   or 3 passages is thinner is unmeasured; each sitting's meeting size is posted with its result.
+9. The title paragraph stays as each unit's first paragraph, the label naming only the number: the title is the book's
+   own text, met where the book puts it, and a label like "chapter 21, The Escape" would print it a second time.
+10. The whole of `CHOSEN` moves to the newest book's test, this one's; Heart of Darkness's words test asserts only its
+   own key, and the older comments name the new test (review 4 of the fourth choosing's spec).
+
+### Build, test-first
+
+- New, red first, in the repo: the rule's fields, the hash and `dropped_words`, the labels, no titles or author.
+- New, red first, private: the 32 units through `chosen_unit` with choosing 05 settled on 708 and the file in place
+  (each unit's passages as measured, each opening on its title paragraph, none holding a bare "CHAPTER n"); units 1 to
+  32 only; the words, their second element `READING["equiano"][1]` in the source; the first sitting touching no other
+  book's files, its system prompt naming only this book, its first prompt "You're starting chapter 1."; the reach
+  check's `FILES`, read by AST; the whole of `CHOSEN` in this book's test.
+- Mutants of each new line, AST-scoped; a dry run of sitting 1, every prompt read whole; a fresh build review, its brief
+  giving the copies' own hashes beside the private files'; then each sitting announced.
+
