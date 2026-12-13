@@ -1,4 +1,4 @@
-# Draft 2: the six choose their fifth book
+# Draft 3: the six choose their fifth book, and read it
 
 Draft 2 takes review 1's three optional suggestions (its verdict APPROVE, no required changes, kept whole beside
 this spec): decision 5, the order; the `rule` assertion named in the build; decision 3's count.
@@ -95,3 +95,93 @@ Built test-first on 2026-12-13 in the private folder: `group.py` (sha256 5f7be1a
   prompt is the new first sentence, a space and `PROPOSE_REST`; the choosing settled in `choosing/04`.
 - Kept in view, not changed: the system prompt's memory paragraph says "this conversation ends after each chapter",
   as it did at every Mary Prince sitting, which went by part. Item 4 leaves it; the build reviewer may weigh it.
+
+## Draft 3: Heart of Darkness's sittings
+
+The choosing (2026-12-13, 11:30 to 11:40 UTC, all hands df3cd86b) settled on Heart of Darkness by Joseph Conrad,
+Gutenberg 219, 6 of 6 picks; no second look (one reader proposed into her memory, not to the group, and her book was
+on the list through another's; the other's is in no catalogue title). `fetch-book 4` fetched `pg219-images-3.epub`,
+362,125 bytes, sha256 a84116057e8194246e5121c7fa7b4c87d67deab11e08d4058f0f618fe8352d7e, as the record logs. This
+draft is its unit rule and sittings; a fresh reviewer approves it before anything is built.
+
+### The ceiling, measured first
+
+The book is 218 paragraphs, 38,312 words, in three chapters headed I, II and III (paragraphs 10, 85, 123). At 300
+words a passage the chapters are 50, 32 and 37 passages (14,258, 12,053 and 11,593 words). The largest units read so
+far were 24 passages (Equiano), 30 (Jerusalem) and 24 (Mary Prince).
+
+The program bounds a turn (600 s) and a meeting (20 rounds), not a sitting. What grows is each reader's context:
+`read_book` hands every reading session to the meeting, so one context holds the passages, the letter and the whole
+meeting. Read from all 540 reader sessions run (claude-opus-5-5): the peak is 144,202 tokens; none passed 150,000;
+none compacted. A session's first call holds 5,618 to 6,044 tokens; the first turn's own recalls take it to 46,674 to
+78,501; each passage then adds 1,770 (two sessions, 17 and 29 passages, the same rate); the letter and meeting add
+34,000 to 40,000. The rule checks against Jerusalem 13: 78,501 + 17 x 1,770 + 34,000 = 142,591, measured 144,202.
+Chapter I whole projects (arithmetic, not measured) to 78,501 + 49 x 1,770 + 40,000 = 205,231, far past anything run.
+The context window is unmeasured, and what Claude Code does near it (compaction would summarise a reader's own
+reading mid-sitting) is untested. So the chapters are cut.
+
+### The rule
+
+Seven units, each a paragraph-opening cut at a turn in Marlow's tale, using the reviewed `kept` feature:
+
+| unit | label | opens | words | passages | worst-case peak |
+|---|---|---|---|---|---|
+| 1 | chapter I, part 1 of 3 | The Nellie, a cruising yawl | 4,948 | 20 | 152,131 |
+| 2 | chapter I, part 2 of 3 | "I left in a French steamer | 4,259 | 15 | 143,281 |
+| 3 | chapter I, part 3 of 3 | "My first interview with the manager was curious. | 5,051 | 15 | 143,281 |
+| 4 | chapter II, part 1 of 2 | "One evening as I was lying flat | 6,325 | 15 | 143,281 |
+| 5 | chapter II, part 2 of 2 | "It developed itself, I should say, | 5,728 | 17 | 146,821 |
+| 6 | chapter III, part 1 of 2 | "I looked at him, lost in astonishment. | 6,319 | 20 | 152,131 |
+| 7 | chapter III, part 2 of 2 | "When next day we left at noon | 5,274 | 17 | 146,821 |
+
+- `Rule(headings=("I", <cut 2>, <cut 3>, "II", <cut 5>, "III", <cut 7>), kept=(<the four cuts>), end=<paragraph
+  211>)`. Each cut is its paragraph's opening words with the opening quotation mark (U+201C, written as an escape);
+  each occurs once in the book as a paragraph's opening. The bare headings I, II and III are dropped, as Equiano's
+  and Jerusalem's were.
+- `end` is paragraph 211 whole, "New original cover art included with this eBook is granted to the public domain.",
+  Gutenberg's note, not Conrad's; unit 7 ends on the novel's last words, "...into the heart of an immense darkness."
+- Pinned: the sha256 above and `dropped_words=408` (the front matter's 48 words, which hold no preface, the three
+  headings, the note and the license).
+- Worst case, per unit: the largest first turn measured (78,501), 1,770 a passage, the largest letter and meeting
+  (40,000), stacked. The two 20-passage units come to 152,131, 7,929 above the highest peak measured. Six units of
+  24 to 30 passages have run, with peaks of 124,813 to 140,932 (Equiano 5 and 6, Jerusalem 7, 10 and 11, Mary
+  Prince 8), because the worst first turn and the worst meeting have not come together. Cutting to 15 passages each
+  would hold every projection under 144,202, at the cost of ten sittings with the chapters kept; the decisions weigh
+  it.
+
+### Changes
+
+1. `reading/books.py`: `"heart-of-darkness"` with the rule above and labels "chapter I, part 1 of 3" to "chapter
+   III, part 2 of 2".
+2. `group.py`: `CHOSEN["heart-of-darkness"] = 4`; `READING["heart-of-darkness"]` = ("Together you're reading Joseph
+   Conrad's Heart of Darkness, its three chapters in seven parts, a part at a time, one passage at a time, and talking
+   about it after each part.", `READING["equiano"][1]`), the second element written as that reference.
+3. `reach_check.py` (private): the book's file added to `FILES`.
+4. Nothing else: `read_book`, `chosen_unit`, the meeting, the letters and the system template are as they are.
+
+### Decisions
+
+6. Cut at paragraph openings where Marlow's tale turns (the voyage out, the manager, the reach where the attack
+   comes after the fog lifts, the leaving), not at even word counts. The frame narrator's interludes after the
+   opening on the Nellie (paragraphs 21, 23, 72, 74, 76, 111 and 113) fall too early or late in their chapters to
+   balance the parts, so they stay inside units.
+7. At most 20 passages a unit: every unit is smaller than the six units of 24 to 30 passages already run, whose
+   peaks were 124,813 to 140,932; ten sittings of 15 would add three more breaks in a 38,000-word story for a margin
+   on a window nobody has measured. My judgement; a reviewer may weigh it the other way.
+8. The labels name the chapter and the part, so a reader knows where the book's own divisions fall.
+9. The system template's "this conversation ends after each chapter" stays, as the build review of drafts 1 and 2
+   agreed; four of these seven sittings end mid-chapter, which makes its own spec more pressing, not this one larger.
+10. The peak of each sitting is read from the sessions after it and posted with the sitting's result, so the
+   projection is checked against the real thing, part by part.
+
+### Build, test-first
+
+- New, red first: `book_units("heart-of-darkness", ...)` gives 7 units with the words, passages, opening and closing
+  words in the table; the labels; the hash and `dropped_words` pinned (a changed file refuses); each kept cut found
+  once; `CHOSEN` and `READING` as above, `READING`'s second element `READING["equiano"][1]` in the source (read by
+  AST, as for the choosings); `chosen_unit("heart-of-darkness", n, ...)` with choosing 04 settled on 219 and the
+  file in place; a real-path test of sitting 1 with only the process faked: every reader's system prompt names
+  Heart of Darkness and no earlier book, and the first prompt names "chapter I, part 1 of 3".
+- Earlier books byte for byte: every unit of Equiano, Jerusalem and Mary Prince by sha256, as for the kept feature.
+- Mutants of each new line, killed or written down, each checked by AST to change only what it names; a dry run of
+  sitting 1 with only the process faked, every prompt read whole; a fresh build review; each sitting announced.
