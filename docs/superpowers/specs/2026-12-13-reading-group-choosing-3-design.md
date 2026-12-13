@@ -76,3 +76,25 @@ counts and short marked quotes leave it.
    run-time comparison that a retyped copy passes.
 2. Suggestion 1: decision 4 says why the third choosing's first sentence names the author.
 3. Suggestion 2: the real-path test's assertions are named as the second choosing's test names them.
+
+## Building draft 2 (12-13; not run yet)
+
+- Tests moved: the refusal cases are 4, 5, 10, 0 and -1; the fourth choosing refuses and leaves its folder as found
+  (`choosing/01` to `03` settled). Both passed before the change, as choosing 4 always refused.
+- Red first, 3 tests: the third choosing's words (refused: no words for 3); the source test that `CHOOSING_2` and
+  `CHOOSING_3` are written with `CHOOSING[1]` (no `CHOOSING_3`); the third choosing's real path, with the catalogue
+  fetched once to `choosing/03`, each prompt and system prompt, neither earlier first sentence sent, and
+  `choosing/01` and `02` keeping their bytes (refused).
+- Green: `CHOOSING_3` (its second element `CHOOSING[1]`, the o-umlaut an escape so the source stays ASCII) and an `n
+  == 3` branch in `choosing_words`. The private suites: 305 pass; tests/reading: 229.
+- Mutants, 9, each parse-checked, controls passing before and after, the file restored by copy and compared: choosing
+  3 given the second's words; a later choosing given the third's; the third's first sentence naming Equiano; the
+  third and the second passage each retyped instead of referenced; the third passage without Jerusalem; Equiano and
+  Jerusalem swapped; an extra book named first. The last survived the first run, because the test held only the order
+  of three names; the test now holds the passage's exact words, and it is killed. All 9 killed.
+- The dry run: the real `choose()` and `turn()` in a scratch folder with copies of `choosing/01` and `02`'s
+  `book.txt`, only the process replaced. 6 first turns and 18 resumed, `book.txt` in the scratch `choosing/03`; the
+  real `choosing/` holds `01` and `02` only. Each reader's system prompt differs from the second choosing's, read
+  whole then, in one line, the passage, which names the three books in order; the six proposal prompts are the same
+  and open "The group has finished Selma Lagerl\u00f6f's Jerusalem.", the rest `PROPOSE_REST`.
+- The private files after the build: group.py sha256 e1ad4eb2101c1afa..., test_group.py 6ff240b8f5d24972....
