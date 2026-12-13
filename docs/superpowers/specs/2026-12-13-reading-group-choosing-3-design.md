@@ -1,4 +1,4 @@
-# Draft 3: the six choose their fourth book, and read it
+# Draft 4: the six choose their fourth book, and read it
 
 Serenity, 2026-12-13, on serenity/reading-group. It follows the second choosing's spec
 (`2026-12-12-reading-group-choosing-2-design.md`, drafts 1 to 4, four fresh reviews), whose decision 3 made a third
@@ -103,7 +103,7 @@ counts and short marked quotes leave it.
   need no change. The non-ASCII bytes it found at group.py lines 291-292 and 318, which it called mojibake, are the
   damage mark The Final Empire's sittings detect, kept on purpose and older than this change.
 
-## Draft 3 (12-13): The History of Mary Prince's sittings (for a fresh review; not built)
+## Draft 3 (12-13): The History of Mary Prince's sittings (review 3 approved it with changes; taken in draft 4)
 
 The third choosing ran from 05:45 to 05:54 UTC and settled on Gutenberg #17851, The History of Mary Prince, a West
 Indian Slave, Related by Herself (1831), 6 of 6 (all hands 627e2238). `fetch-book 3` fetched it once: 149,763 bytes,
@@ -130,15 +130,15 @@ rights field reads "Public domain in the USA."
 - The rule cuts at headings, and a heading paragraph becomes the unit's title, not its text. Her History has no
   headings; a cut at one of her own paragraphs would drop it. So `Rule` gains `kept`: headings that are a paragraph's
   opening words; such a heading matches the first paragraph, in order, that starts with it, and that paragraph stays
-  as the first of its unit's text. Every `kept` entry is one of the headings; nothing else changes for a heading not
-  in `kept`.
+  as the first of its unit's text. A kept unit's title is its entry, the opening words, as an ordinary unit's title
+  is its heading. Every `kept` entry is one of the headings; nothing else changes for a heading not in `kept`.
 - The notes stand together after the Supplement, where Gutenberg gathered them; in 1831 they stood at the foot of the
   page they belong to. So `Rule` gains `notes`: the paragraph that opens the notes block (here "FOOTNOTES:"). The
   block runs to the next heading; its paragraphs group by their leading mark `[n]`, a paragraph without one belonging
   to the note before; the block leaves the reading order, and each unit is followed by the notes its text cites, in
-  number order, the marks staying in the text. A mark with no note, a note no unit cites, or a note cited from two
-  units is refused, so no note is lost or read twice. Equiano's and Jerusalem's rules have no `notes` and no `kept`
-  and must split exactly as now.
+  number order, the marks staying in the text. Citations are read from the unit's own text only, before any note is
+  added to it. A mark with no note, a note no unit cites, or a note cited from two units is refused, so no note is
+  lost or read twice. Equiano's and Jerusalem's rules have no `notes` and no `kept` and must split exactly as now.
 
 ### The rule, in reading.books, pinned to that sha256
 
@@ -146,12 +146,13 @@ rights field reads "Public domain in the USA."
   PRINCE, A WEST INDIAN SLAVE.", the four `kept` openings above, "SUPPLEMENT", `kept` "Here perhaps we might safely
   leave the case", "NARRATIVE OF LOUIS ASA-ASA,"; notes "FOOTNOTES:"; end the licence's heading (the trade mark an
   escape); dropped_words 2678; no titles, no author.
-- Simulated on the file, notes placed after the unit citing them (the build measures it again with the real rule): 9
-  units, 27,244 words. Unit 1, the title page and the preface, 562 words, 2 passages; the History's five parts 2,598,
-  2,767, 2,907, 2,881 and 3,438 words, 11 to 14 passages each, with notes 1-2, 3-6, 7-8, 9-12 and 13-18; the
-  Supplement's two parts 4,171 and 6,136 words, 18 and 24 passages, with notes 19 and 20-28; Asa-Asa's narrative
-  1,784 words, 10 passages. Every note is cited from exactly one unit. The longest passage, 600 words, is one of her
-  own paragraphs.
+- Simulated on the file, notes placed after the unit citing them, and the start marker and each heading paragraph
+  left out of the text as `units()` leaves them out (the build measures it again with the real rule): 9 units, 27,242
+  words. Unit 1, the title page and the preface, 560 words, 2 passages; the History's five parts 2,598, 2,767, 2,907,
+  2,881 and 3,438 words, 11 to 14 passages each, with notes 1-2, 3-6, 7-8, 9-12 and 13-18; the Supplement's two parts
+  4,171 and 6,136 words, 18 and 24 passages, with notes 19 and 20-28; Asa-Asa's narrative 1,784 words, 10 passages.
+  Every note is cited from exactly one unit. The longest passage, 600 words, is one of her own paragraphs. (Draft 3
+  said 562 and 27,244: it had counted "THE" and "PREFACE."; review 3.)
 
 ### What the sittings say
 
@@ -167,8 +168,9 @@ rights field reads "Public domain in the USA."
 
 1. The whole volume is read, in its published order. Unlike Leach's Introduction to Jerusalem, written for a later
    edition and telling the plot ahead, the Preface, the Supplement, the notes and Asa-Asa's narrative are the 1831
-   book the readers chose; its title page names the Supplement and Asa-Asa. The Preface names two men and says she is
-   in England: that is what the book's first readers met first, and it tells no event of her History.
+   book the readers chose; its title page names the Supplement and Asa-Asa. The Preface tells how her History was
+   taken down, names by initials two men she will describe, and implies she lives in England; it is what the book's
+   first readers met first, and it tells no event of her History (review 3 read it whole and agreed).
 2. Her History is cut only where she herself turns to a new owner or place, so each part is hers end to end; the cut
    paragraph opens its part. The labels are numbered, not named for places, so no label says where she goes next.
 3. Each note follows the unit that cites it, as a footnote follows its page; the marks stay where she and Pringle put
@@ -181,12 +183,24 @@ rights field reads "Public domain in the USA."
 ### Build, test-first
 
 - tests/reading/test_texts.py, red first, on small made-up paragraphs: `kept` keeps its paragraph as the first of its
-  unit and matches by opening words in order; a `kept` entry that is not a heading is refused; notes follow the units
-  that cite them, continuations included, in number order; a missing note, an uncited note, and a note cited from two
-  units are each refused; a rule without `kept` or `notes` splits as before.
+  unit and matches by opening words in order, and gives the unit its entry as title; a `kept` entry that is not a
+  heading is refused; notes follow the units that cite them, continuations included, in number order, citations read
+  from the unit's own text only; a missing note, an uncited note, and a note cited from two units are each refused; a
+  unit opened by a `kept` paragraph and citing a note ends [kept paragraph] + [its own paragraphs] + [its notes],
+  nothing dropped or doubled, as the Supplement's second part does; a rule without `kept` or `notes` splits as
+  before.
 - tests/reading/test_books.py: Mary Prince's rule and labels exactly; never Andy's file; Equiano's and Jerusalem's
   rules unchanged. test_group.py: the first and last units on the real file with their labels, chapter openings and
   notes in place; 0 and 10 refused; READING's pair, its second element `READING['equiano'][1]` in the source; a
   sitting touching no other book's files; `set(READING) == set(CHOSEN)`.
 - The real file split by the real rule, every unit's first and last paragraph read, every note found once. Mutants of
-  each new line; a dry run of sitting 1; a fresh review of the build; then sitting 1, announced first.
+  each new line; a dry run of sitting 1, its words read aloud, among them "a part at a time" beside the shared "this
+  conversation ends after each chapter"; a fresh review of the build; then sitting 1, announced first.
+
+## Draft 4 (12-13): review 3's changes taken (`2026-12-13-reading-group-choosing-3-review-3.md`)
+
+1. Required 1: unit 1 is 560 words and the total 27,242; draft 3 had counted the start marker and the heading.
+2. Required 2: a kept unit's title is its entry, the opening words.
+3. Required 3: a test of one unit opened by a kept paragraph and followed by its notes.
+The suggestions are taken: decision 1 says what the Preface names and implies; citations are read from a unit's own
+text only; the dry run reads "a part at a time" beside "after each chapter" aloud.
