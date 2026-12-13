@@ -69,3 +69,29 @@ reviewer approves it before anything is built (law section 3).
 
 As before: the catalogue is public; proposals and talk stay in the private folder; only the chosen book, the picks as
 counts and short marked quotes leave it.
+
+## Build notes
+
+Built test-first on 2026-12-13 in the private folder: `group.py` (sha256 5f7be1a2212aaf66, was d287749dfa3f5458) and
+`test_group.py` (a1d963a50dc38c11, was 1bca6c61901cc60f).
+
+- Red first: the fourth choosing's words test and its real path stopped at "choosing 04 has no words written for it";
+  the source test failed for want of `CHOOSING_4`. The two moved tests passed before the change, as they must: a
+  fifth choosing refused already.
+- Green: `CHOOSING_4`, its second element written `CHOOSING[1]`, and an `n == 4` branch; nothing else changed. A
+  new test holds choosings 1 to 3 to their constants and first sentences. Private suites 313 pass (310 before);
+  tests/reading 249.
+- The real-path test checks all six Final-Empire-only clauses against each reader's system prompt, not only that
+  reader's own, and that none of the three earlier first sentences was sent.
+- Mutants, 10, each killed by the test meant for it: the second sentence retyped as an equal literal, and written
+  `CHOOSING_3[1]` (both the source test); the branch removed; choosing 4 returning `CHOOSING_3`; the third
+  choosing's first sentence; "after every chapter"; "a chapter at a time"; "which she related herself" dropped (the
+  words test); `n >= 4` and `n == 5` (the refusals). The first anchor for the two second-sentence mutants matched
+  the end of `CHOOSING_3`, unique but the wrong constant (one showed as an import error); both were rerun with
+  anchors inside `CHOOSING_4`, an AST diff confirming each changes only `CHOOSING_4`.
+- Dry run, the real `choose()` and `turn()` with only the process and the catalogue fetch faked, choosings 01 to 03
+  copied from the real ones: 6 first turns and 18 later ones (3 distinct texts), every prompt read whole. Each
+  system prompt names the four books in order, holds none of the six clauses and none of "this book"; each proposal
+  prompt is the new first sentence, a space and `PROPOSE_REST`; the choosing settled in `choosing/04`.
+- Kept in view, not changed: the system prompt's memory paragraph says "this conversation ends after each chapter",
+  as it did at every Mary Prince sitting, which went by part. Item 4 leaves it; the build reviewer may weigh it.
