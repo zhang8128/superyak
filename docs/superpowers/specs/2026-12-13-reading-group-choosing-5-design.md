@@ -70,3 +70,22 @@ group reads Heart of Darkness, so they are ready when it ends. A fresh reviewer 
 
 As before: the catalogue is public; proposals and talk stay in the private folder; only the chosen book, the picks as
 counts and short marked quotes leave it.
+
+## Build notes
+
+Built test-first on 2026-12-13, after Heart of Darkness's sitting 7, nothing running: `group.py` (sha256
+d2d90d6672615da7, was d5ecd79e197a76c6) and `test_group.py` (dece9c6e73b3a512, was 35f83a5013efe1c3).
+
+- Staged first as two scripts and applied to throwaway copies: the trial caught two strings that would have written a
+  literal backslash-n at the end of the test file; fixed before anything was applied.
+- Red first: the memory-line test (no `CHOOSING_5`), the source test, the words test and the six-reader real path
+  ("choosing 05 has no words written for it"). The guard for choosings 1 to 4 and the moved refusals passed, as they
+  must.
+- Green: `CHOOSING_5`, its second element written `CHOOSING[1]`, and an `n == 5` branch. Private suites 324 (321).
+- Mutants, 8, each killed and each confined by AST to `CHOOSING_5` or `choosing_words`: the second sentence retyped
+  and written `CHOOSING_4[1]` (the source test only); the branch removed; `CHOOSING_4` returned; the fourth's first
+  sentence; "and then" dropped; `n >= 5`; Conrad before Mary Prince (the words test and the six-reader path both).
+- Dry run, only the process and the catalogue fetch faked, choosings 01 to 04 copied from the real ones: 6 first
+  turns and 18 later ones (3 distinct texts). Each of the six system prompts names the five books in order, holds
+  none of the six Final-Empire-only clauses and "ends with each sitting"; each proposal prompt is the new first
+  sentence, a space and `PROPOSE_REST`; nothing settled outside `choosing/05`.
