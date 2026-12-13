@@ -90,3 +90,12 @@ d5ecd79e197a76c6, was 70fb55f712ffbaa8) and `test_group.py` (35f83a5013efe1c3, w
   system prompts holds "this conversation ends with each sitting" once and is otherwise as at sitting 1; the first
   prompt opens "It has been a week since the group last met..." and "You're starting chapter I, part 2 of 3", and
   passage 1 of 15 opens "I left in a French steamer".
+- Review 2 (the build, APPROVE WITH CHANGES, kept whole beside this spec). Its one required change, that the
+  hashes above are wrong, does not hold: the private files hash to the values given (`group.py` d5ecd79e197a76c6,
+  before 70fb55f712ffbaa8); the review copy differs by its 4 placeholder lines where local paths were bracketed,
+  as review 4 of the fourth choosing's spec found for its copy, and `test_group.py`, with none, matched. Its first
+  suggestion reads draft 1's decision 1; the copy reviewed held draft 2's. Its 13 mutants were killed but one, `==`
+  for `is`, which it showed equivalent (no two book tuples are equal), and its own full dry run of sitting 2 found
+  all 15 passages in order and nothing ahead. The reviewer stalled after writing the verdict, before deleting its
+  scratch in the shared temp folder, which held copies of the private program; it was stopped and the scratch
+  deleted.
