@@ -129,8 +129,25 @@ def test_heart_of_darknesss_labels_name_the_chapter_and_the_part():
         "chapter II, part 2 of 2", "chapter III, part 1 of 2", "chapter III, part 2 of 2")
 
 
+def test_the_princess_and_the_goblins_rule_is_the_one_measured_on_gutenbergs_epub3():
+    # The readers' fifth choosing settled on it (12-13). Thirty-two chapters headed "CHAPTER 1" to "CHAPTER 32", each
+    # followed by its title paragraph, which opens the unit as the page does; read one chapter a sitting: the largest
+    # is 14 passages, under the measured ceiling (choosing-5 spec, drafts 3 and 4). Dropped: 2,838 words outside any
+    # paragraph.
+    entry = books.BOOKS["princess-and-the-goblin"]
+    assert entry.source_sha256 == "ad1f1187678d1fd875a746c2935241ccad8accbb72e7af29da3042b691ab57fe"
+    assert entry.rule.headings == tuple(f"CHAPTER {n}" for n in range(1, 33))
+    assert entry.rule.kept == () and entry.rule.notes is None and entry.rule.start is None
+    assert entry.rule.end == "THE FULL PROJECT GUTENBERG\u2122 LICENSE"
+    assert entry.rule.divider is None and not entry.rule.epigraph_before and entry.dropped_words == 2838
+
+
+def test_the_princess_and_the_goblins_labels_name_each_chapter_by_number():
+    assert books.BOOKS["princess-and-the-goblin"].labels == tuple(f"chapter {n}" for n in range(1, 33))
+
+
 def test_the_earlier_books_have_no_kept_cuts_and_no_notes():
-    for key in ("final-empire", "equiano", "jerusalem"):
+    for key in ("final-empire", "equiano", "jerusalem", "princess-and-the-goblin"):
         assert books.BOOKS[key].rule.kept == () and books.BOOKS[key].rule.notes is None
 
 
@@ -150,6 +167,8 @@ def test_a_gutenberg_book_with_a_rule_is_never_offered_as_andys_file():
     assert books.BOOKS["mary-prince"].titles == () and books.BOOKS["mary-prince"].author == ""
     assert books.BOOKS["heart-of-darkness"].titles == () and books.BOOKS["heart-of-darkness"].author == ""
     assert choosing.match_file("Heart of Darkness", "Joseph Conrad", books.BOOKS) is None
+    assert books.BOOKS["princess-and-the-goblin"].titles == () and books.BOOKS["princess-and-the-goblin"].author == ""
+    assert choosing.match_file("The Princess and the Goblin", "George MacDonald", books.BOOKS) is None
     assert choosing.match_file("The History of Mary Prince", "Mary Prince", books.BOOKS) is None
     assert choosing.match_file("Jerusalem", "Selma Lagerl\u00f6f", books.BOOKS) is None
     assert choosing.match_file("The Interesting Narrative of the Life of Olaudah Equiano", "Olaudah Equiano",

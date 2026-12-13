@@ -125,6 +125,18 @@ BOOKS: dict[str, Book] = {
         + tuple(f"chapter II, part {n} of 2" for n in range(1, 3))
         + tuple(f"chapter III, part {n} of 2" for n in range(1, 3)),
     ),
+    # George MacDonald, The Princess and the Goblin (1872); Gutenberg #708's EPUB3, chosen by the readers on 2026-12-13
+    # at their fifth choosing. Measured 2026-12-13: Gutenberg's header, the title page and "CONTENTS" are dropped up to
+    # "CHAPTER 1"; thirty-two chapters headed "CHAPTER 1" to "CHAPTER 32", each followed by its title paragraph, which
+    # opens the unit as the page does; read one chapter a sitting, 2 to 14 passages, under the measured ceiling
+    # (choosing-5 spec, drafts 3 and 4); the end is the licence's heading. Dropped: 2,838 words outside any paragraph.
+    # No titles or author: it is a Gutenberg book, never Andy's file.
+    "princess-and-the-goblin": Book(
+        "ad1f1187678d1fd875a746c2935241ccad8accbb72e7af29da3042b691ab57fe",
+        Rule(headings=tuple(f"CHAPTER {n}" for n in range(1, 33)), end="THE FULL PROJECT GUTENBERG\u2122 LICENSE"),
+        dropped_words=2838,
+        labels=tuple(f"chapter {n}" for n in range(1, 33)),
+    ),
 }
 
 
