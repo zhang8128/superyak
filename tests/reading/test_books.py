@@ -76,22 +76,21 @@ def test_jerusalems_labels_are_what_the_readers_are_told_one_per_unit():
         "Book Three: Gertrude", "Book Three: The Dean's Widow", "Book Three: The Departure of the Pilgrims")
 
 
-MARY_PRINCE_KEPT = ("My new master was a Captain I", "We were nearly four weeks on the voyage",
-                    "Mr. Wood took me with him to Antigua",
-                    "About this time my master and mistress were going to England",
-                    "Here perhaps we might safely leave the case")
+MARY_PRINCE_HEADINGS = ("THE", "THE HISTORY OF MARY PRINCE, A WEST INDIAN SLAVE.", "My new master was a Captain I",
+                        "We were nearly four weeks on the voyage", "Mr. Wood took me with him to Antigua",
+                        "About this time my master and mistress were going to England", "SUPPLEMENT",
+                        "Here perhaps we might safely leave the case", "NARRATIVE OF LOUIS ASA-ASA,")
 
 
 def test_mary_princes_rule_is_the_one_measured_on_gutenbergs_epub3():
     # The readers' third choosing settled on it (12-13). Her History has no chapters: it is cut where she is sold or
-    # carried somewhere new, the cut paragraph kept; Pringle's notes follow the units citing them (choosing-3 spec,
-    # drafts 3 and 4, review 3).
+    # carried somewhere new; Pringle's notes follow the units that cite them (choosing-3 spec, drafts 3 to 5). Every
+    # heading is kept, the book's own line opening its unit, with no start marker: the dry run showed a dropped
+    # heading taking "THE" from the title page and "SUPPLEMENT" from its own heading (draft 5).
     entry = books.BOOKS["mary-prince"]
     assert entry.source_sha256 == "352008e2477bf88c39a791a76675a2145c1baa811bbbd9a6cbeef7142a2acd3a"
-    history = ("PREFACE.", "THE HISTORY OF MARY PRINCE, A WEST INDIAN SLAVE.") + MARY_PRINCE_KEPT[:4]
-    assert entry.rule.headings == history + ("SUPPLEMENT", MARY_PRINCE_KEPT[4], "NARRATIVE OF LOUIS ASA-ASA,")
-    assert entry.rule.kept == MARY_PRINCE_KEPT
-    assert entry.rule.start == "THE" and entry.rule.notes == "FOOTNOTES:"
+    assert entry.rule.headings == MARY_PRINCE_HEADINGS and entry.rule.kept == MARY_PRINCE_HEADINGS
+    assert entry.rule.start is None and entry.rule.notes == "FOOTNOTES:"
     assert entry.rule.end == "THE FULL PROJECT GUTENBERG\u2122 LICENSE"
     assert entry.rule.divider is None and not entry.rule.epigraph_before and entry.dropped_words == 2678
 

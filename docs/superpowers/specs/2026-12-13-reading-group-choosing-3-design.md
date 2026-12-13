@@ -1,4 +1,4 @@
-# Draft 4: the six choose their fourth book, and read it
+# Draft 5: the six choose their fourth book, and read it
 
 Serenity, 2026-12-13, on serenity/reading-group. It follows the second choosing's spec
 (`2026-12-12-reading-group-choosing-2-design.md`, drafts 1 to 4, four fresh reviews), whose decision 3 made a third
@@ -204,3 +204,45 @@ rights field reads "Public domain in the USA."
 3. Required 3: a test of one unit opened by a kept paragraph and followed by its notes.
 The suggestions are taken: decision 1 says what the Preface names and implies; citations are read from a unit's own
 text only; the dry run reads "a part at a time" beside "after each chapter" aloud.
+
+## Draft 5 (12-13): every heading kept, from the dry run (for the build's fresh review)
+
+The dry run of sitting 1 on draft 4's rule showed the title page opening "HISTORY OF MARY PRINCE,": the start marker
+"THE" is left out of the text, as every start marker is, and so is every heading that is not kept. In Equiano and
+Jerusalem the dropped headings were chapter numbers the labels replace; here they are lines of the 1831 page. Kept as
+drafted, unit 1 would also lose "PREFACE.", her History its own heading "THE HISTORY OF MARY PRINCE, A WEST INDIAN
+SLAVE.", the Supplement "SUPPLEMENT" (it would open "TO THE"), and Asa-Asa's narrative "NARRATIVE OF LOUIS ASA-ASA,"
+(it would open "A CAPTURED AFRICAN.").
+
+So every heading is kept and there is no start marker: headings "THE" (the title page's first line), the History's
+heading, the four cuts in her History, "SUPPLEMENT", the Supplement's cut and Asa-Asa's heading, all nine in `kept`;
+"PREFACE." is ordinary text in unit 1. Matched by opening words in turn on the file, they fall at paragraphs 7, 33,
+49, 65, 85, 100, 118, 172 and 243, the intended ones; no paragraph before 7 starts with "THE" (Gutenberg's header
+says "The"). The units gain exactly their headings' 16 words: 562, 2,607, 2,767, 2,907, 2,881, 3,438, 4,172, 6,136
+and 1,788 words, 27,258 in all; the passages are the same counts (2, 11, 12, 13, 14, 14, 18, 24, 10). Nothing else in
+the rule, the labels, the words or the notes changes.
+
+## Building drafts 3 to 5 (12-13; sitting 1 not run yet)
+
+- reading.texts, test-first (33b93a8e, 16e8b683): `kept` and `notes` as draft 4 gives them; 16 tests red first on
+  Rule having no such fields. 17 mutants of the new lines, all killed against the reading tests and the group's; two
+  had first survived, an empty notes marker and one that is a heading, because a later "not found" refusal also
+  matched "notes"; each case now matches its own words. The Final Empire's 40 units, Equiano's 13 and Jerusalem's 20
+  split byte for byte as before, each unit's sha256 compared under the old and the new code.
+- The book, test-first (84934252, then draft 5): its rule, labels and never-Andy's-file test in tests/reading; in
+  test_group.py, its nine units on the real file with their labels, each opening line, the History's and the
+  Supplement's notes in place and all 28 placed once; 0 and 10 refused; READING's words and its second element
+  `READING['equiano'][1]` in the source; a first sitting touching no other book's files. Jerusalem's test had held
+  the whole of CHOSEN; it now holds Jerusalem's own entry, the newest book's test holding the whole.
+- Mutants of the book's entries, 15, all killed: a cut moved, a kept entry dropped, no notes marker, the Supplement
+  uncut, no start marker (draft 4), dropped words one off, a label changed, four History labels, Mary Prince at
+  choosing 2, the ahead sentence retyped, "a chapter at a time", Jerusalem's words; and for draft 5, "THE" not kept,
+  "SUPPLEMENT" not kept, a return to the start marker.
+- The dry run of sitting 1 (the real read_book and turn, only the process replaced, copies of the three choosings'
+  book.txt and the epub): 30 turns, 6 first turns and 6 letters, every file under books/mary-prince. Each system
+  prompt differs from Jerusalem's dry run in one line, the book's sentence; the six first prompts are the same, the
+  title page opening "THE" then "HISTORY OF MARY PRINCE," with "PREFACE." before the preface. Read aloud, "a part at
+  a time ... after each part" beside the shared "this conversation ends after each chapter" reads as the plain fact
+  that the conversation ends after each sitting; kept as decided.
+- tests/reading 249 pass; the private suites 310. The private files after the build: group.py sha256
+  d287749dfa3f5458..., test_group.py 1bca6c61901cc60f....

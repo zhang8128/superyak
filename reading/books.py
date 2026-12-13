@@ -84,21 +84,21 @@ BOOKS: dict[str, Book] = {
     # Mary Prince, The History of Mary Prince, a West Indian Slave, Related by Herself (1831), with Thomas Pringle's
     # preface, supplement and notes and the narrative of Louis Asa-Asa; Gutenberg #17851's EPUB3, chosen by the readers
     # on 2026-12-13 at their third choosing. Measured 2026-12-13: the title page opens unit 1 with the preface; her
-    # History has no chapters and is cut where she is sold or carried somewhere new, each cut paragraph kept as its
-    # part's first; the Supplement is cut where Pringle turns to his witnesses; the 28 notes, gathered under
-    # "FOOTNOTES:", follow the units that cite them (choosing-3 spec, drafts 3 and 4, review 3). Dropped: 2,678 words
-    # outside any paragraph. No titles or author: it is a Gutenberg book, never Andy's file.
+    # History has no chapters and is cut where she is sold or carried somewhere new; the Supplement is cut where
+    # Pringle turns to his witnesses; the 28 notes, gathered under "FOOTNOTES:", follow the units that cite them.
+    # Every heading is kept, the book's own line opening its unit (choosing-3 spec, drafts 3 to 5). Dropped: 2,678
+    # words outside any paragraph. No titles or author: it is a Gutenberg book, never Andy's file.
     "mary-prince": Book(
         "352008e2477bf88c39a791a76675a2145c1baa811bbbd9a6cbeef7142a2acd3a",
-        Rule(headings=("PREFACE.", "THE HISTORY OF MARY PRINCE, A WEST INDIAN SLAVE.", "My new master was a Captain I",
+        Rule(headings=("THE", "THE HISTORY OF MARY PRINCE, A WEST INDIAN SLAVE.", "My new master was a Captain I",
                        "We were nearly four weeks on the voyage", "Mr. Wood took me with him to Antigua",
                        "About this time my master and mistress were going to England", "SUPPLEMENT",
                        "Here perhaps we might safely leave the case", "NARRATIVE OF LOUIS ASA-ASA,"),
-             kept=("My new master was a Captain I", "We were nearly four weeks on the voyage",
-                   "Mr. Wood took me with him to Antigua",
-                   "About this time my master and mistress were going to England",
-                   "Here perhaps we might safely leave the case"),
-             start="THE", notes="FOOTNOTES:", end="THE FULL PROJECT GUTENBERG\u2122 LICENSE"),
+             kept=("THE", "THE HISTORY OF MARY PRINCE, A WEST INDIAN SLAVE.", "My new master was a Captain I",
+                   "We were nearly four weeks on the voyage", "Mr. Wood took me with him to Antigua",
+                   "About this time my master and mistress were going to England", "SUPPLEMENT",
+                   "Here perhaps we might safely leave the case", "NARRATIVE OF LOUIS ASA-ASA,"),
+             notes="FOOTNOTES:", end="THE FULL PROJECT GUTENBERG\u2122 LICENSE"),
         dropped_words=2678,
         labels=("the title page and the editor's preface",)
         + tuple(f"her History, part {n} of 5" for n in range(1, 6))
