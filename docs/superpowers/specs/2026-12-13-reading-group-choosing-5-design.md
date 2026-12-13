@@ -161,3 +161,28 @@ to about 15 passages, 14 sittings would take 262.
 - Mutants of each new line, AST-scoped; a dry run of sitting 1, every prompt read whole; a fresh build review, its brief
   giving the copies' own hashes beside the private files'; then each sitting announced.
 
+
+### Build notes for drafts 3 and 4
+
+Built test-first on 2026-12-13, nothing running. In the repo, `reading/books.py`'s `"princess-and-the-goblin"` and its
+tests (07ea5857). In the private folder: `group.py` (sha256 1addf7a8aef62c91, was d2d90d6672615da7), `test_group.py`
+(10ee6c18e0acf91a, was dece9c6e73b3a512) and `reach_check.py` (f98319bdc6cc8663, was 5f6c9335816bec6b).
+
+- Red first: in the repo, four tests on a `KeyError`; in the private folder, six cases on "the group has not chosen
+  princess-and-the-goblin", a `KeyError` and the whole-`CHOSEN` assertion. A placeholder in the test script was
+  replaced only in the last of a `+` chain of literals, leaving three lines with it; it showed after green, was fixed,
+  and the six cases were rerun against the pre-build program: they fail only for the book's absence.
+- Green: the entry; `CHOSEN["princess-and-the-goblin"] = 5`; its `READING`, second element `READING["equiano"][1]`;
+  its file in the reach check. tests/reading 255 (252); private suites 330 (324). Through `book_units` on the real
+  file: 32 units, 207 passages, 2 to 14 each, as draft 4 measured. Heart of Darkness's words test asserts only its key;
+  Jerusalem's and Mary Prince's comments name the new holder of the whole `CHOSEN`.
+- Mutants, 14, each killed by its own test: in the entry, `dropped_words` 2837, a hash digit, the end without its
+  trade mark, 31 headings, "Chapter" labels, an author, a kept heading; in the private folder, `CHOSEN` 6 and removed
+  (the second also caught by the memory-line and `set(READING) == set(CHOSEN)` tests), the second sentence retyped
+  and taken from Jerusalem's, "a part at a time", the reach check's file wrong and removed. Each confined to the new
+  entry or checked by AST to change only its own assignment.
+- Dry run of sitting 1, the real `read_book` and `turn()` with only the process faked, choosings 01 to 05 copied from
+  the real ones, every turn saved: 36 turns (6 readers x 6), 38 files, all under `books/princess-and-the-goblin`. The
+  system prompt names only this book and "ends with each sitting"; the first prompt "You're starting chapter 1.",
+  passage 1 opening on the title "Why the Princess Has a Story About Her"; passages 2 and 3 the book's text exactly;
+  the letter, meeting and close prompts name "chapter 1".
