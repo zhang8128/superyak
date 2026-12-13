@@ -77,7 +77,7 @@ counts and short marked quotes leave it.
 2. Suggestion 1: decision 4 says why the third choosing's first sentence names the author.
 3. Suggestion 2: the real-path test's assertions are named as the second choosing's test names them.
 
-## Building draft 2 (12-13; not run yet)
+## Building draft 2 (12-13)
 
 - Tests moved: the refusal cases are 4, 5, 10, 0 and -1; the fourth choosing refuses and leaves its folder as found
   (`choosing/01` to `03` settled). Both passed before the change, as choosing 4 always refused.
@@ -98,3 +98,7 @@ counts and short marked quotes leave it.
   whole then, in one line, the passage, which names the three books in order; the six proposal prompts are the same
   and open "The group has finished Selma Lagerl\u00f6f's Jerusalem.", the rest `PROPOSE_REST`.
 - The private files after the build: group.py sha256 e1ad4eb2101c1afa..., test_group.py 6ff240b8f5d24972....
+- Review 2, of the build (APPROVE, no required changes; `2026-12-13-reading-group-choosing-3-review-2.md`): its four
+  mutants killed, choosings 1 and 2 hashed the same before and after, the dry run's prompts read. Its suggestions
+  need no change. The non-ASCII bytes it found at group.py lines 291-292 and 318, which it called mojibake, are the
+  damage mark The Final Empire's sittings detect, kept on purpose and older than this change.
