@@ -105,6 +105,26 @@ BOOKS: dict[str, Book] = {
         + ("the editor's Supplement, part 1 of 2", "the editor's Supplement, part 2 of 2",
            "the Narrative of Louis Asa-Asa"),
     ),
+    # Joseph Conrad, Heart of Darkness; Gutenberg #219's EPUB3, chosen by the readers on 2026-12-13 at their fourth
+    # choosing. Measured 2026-12-13: three chapters headed I, II and III, of 50, 32 and 37 passages, cut into seven
+    # parts where Marlow's tale turns, each at most 20 passages: a reader's context grows 1,770 tokens a passage and
+    # the whole first chapter projects past anything run (choosing-4 spec, drafts 3 and 4). The bare chapter
+    # headings are dropped; the four cuts are kept, their paragraphs opening their units. The end is Gutenberg's
+    # cover-art note. Dropped: 2,673 words outside any paragraph. No titles or author: it is a Gutenberg book, never
+    # Andy's file.
+    "heart-of-darkness": Book(
+        "a84116057e8194246e5121c7fa7b4c87d67deab11e08d4058f0f618fe8352d7e",
+        Rule(headings=("I", "\u201cI left in a French steamer",
+                       "\u201cMy first interview with the manager was curious.", "II",
+                       "\u201cIt developed itself, I should say,", "III", "\u201cWhen next day we left at noon"),
+             kept=("\u201cI left in a French steamer", "\u201cMy first interview with the manager was curious.",
+                   "\u201cIt developed itself, I should say,", "\u201cWhen next day we left at noon"),
+             end="New original cover art included with this eBook is granted to the public domain."),
+        dropped_words=2673,
+        labels=tuple(f"chapter I, part {n} of 3" for n in range(1, 4))
+        + tuple(f"chapter II, part {n} of 2" for n in range(1, 3))
+        + tuple(f"chapter III, part {n} of 2" for n in range(1, 3)),
+    ),
 }
 
 

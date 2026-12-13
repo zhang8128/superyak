@@ -103,6 +103,32 @@ def test_mary_princes_labels_are_what_the_readers_are_told_one_per_unit():
         "the Narrative of Louis Asa-Asa")
 
 
+HEART_OF_DARKNESS_HEADINGS = ("I", "\u201cI left in a French steamer",
+                              "\u201cMy first interview with the manager was curious.", "II",
+                              "\u201cIt developed itself, I should say,", "III", "\u201cWhen next day we left at noon")
+
+
+def test_heart_of_darknesss_rule_is_the_one_measured_on_gutenbergs_epub3():
+    # The readers' fourth choosing settled on it (12-13). Its three chapters are cut into seven parts where Marlow's
+    # tale turns, each at most 20 passages, because a reader's context grows 1,770 tokens a passage and the whole
+    # first chapter projects past anything run (choosing-4 spec, drafts 3 and 4). The bare chapter headings are
+    # dropped; the four cuts are kept, their paragraphs opening their units. Dropped: 2,673 words outside any
+    # paragraph (draft 3 pinned 408, the words the rule leaves outside the units; review 3).
+    entry = books.BOOKS["heart-of-darkness"]
+    assert entry.source_sha256 == "a84116057e8194246e5121c7fa7b4c87d67deab11e08d4058f0f618fe8352d7e"
+    assert entry.rule.headings == HEART_OF_DARKNESS_HEADINGS
+    assert entry.rule.kept == tuple(h for h in HEART_OF_DARKNESS_HEADINGS if h not in ("I", "II", "III"))
+    assert entry.rule.start is None and entry.rule.notes is None
+    assert entry.rule.end == "New original cover art included with this eBook is granted to the public domain."
+    assert entry.rule.divider is None and not entry.rule.epigraph_before and entry.dropped_words == 2673
+
+
+def test_heart_of_darknesss_labels_name_the_chapter_and_the_part():
+    assert books.BOOKS["heart-of-darkness"].labels == (
+        "chapter I, part 1 of 3", "chapter I, part 2 of 3", "chapter I, part 3 of 3", "chapter II, part 1 of 2",
+        "chapter II, part 2 of 2", "chapter III, part 1 of 2", "chapter III, part 2 of 2")
+
+
 def test_the_earlier_books_have_no_kept_cuts_and_no_notes():
     for key in ("final-empire", "equiano", "jerusalem"):
         assert books.BOOKS[key].rule.kept == () and books.BOOKS[key].rule.notes is None
@@ -122,6 +148,8 @@ def test_a_gutenberg_book_with_a_rule_is_never_offered_as_andys_file():
     assert books.BOOKS["equiano"].titles == () and books.BOOKS["equiano"].author == ""
     assert books.BOOKS["jerusalem"].titles == () and books.BOOKS["jerusalem"].author == ""
     assert books.BOOKS["mary-prince"].titles == () and books.BOOKS["mary-prince"].author == ""
+    assert books.BOOKS["heart-of-darkness"].titles == () and books.BOOKS["heart-of-darkness"].author == ""
+    assert choosing.match_file("Heart of Darkness", "Joseph Conrad", books.BOOKS) is None
     assert choosing.match_file("The History of Mary Prince", "Mary Prince", books.BOOKS) is None
     assert choosing.match_file("Jerusalem", "Selma Lagerl\u00f6f", books.BOOKS) is None
     assert choosing.match_file("The Interesting Narrative of the Life of Olaudah Equiano", "Olaudah Equiano",
