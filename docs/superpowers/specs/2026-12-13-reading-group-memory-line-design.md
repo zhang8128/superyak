@@ -1,7 +1,9 @@
-# Draft 1: the memory line says when the conversation ends
+# Draft 2: the memory line says when the conversation ends
 
 Serenity, 2026-12-13, on serenity/reading-group. Review 4 of the fourth choosing's spec asked for this spec next,
-before a fifth book is chosen. A fresh reviewer approves it before anything is built (law section 3).
+before a fifth book is chosen. A fresh reviewer approves it before anything is built (law section 3). Draft 2 takes
+review 1's required change (the first choosing too; its line was false, and draft 1's reason for keeping it was
+not the real one) and its two suggestions; review 1 is kept whole beside this spec.
 
 ## The fault
 
@@ -24,22 +26,28 @@ each part-read book adds to it.
 
 1. `SYSTEM`'s phrase "after each chapter" in the memory paragraph becomes a field, `{ends}`. Nothing else in the
    template changes.
-2. `system_prompt` fills it: "after each chapter" for The Final Empire's sittings and the first choosing (the book
-   tuples `SITTING` and `CHOOSING`), and "with each sitting" for every other book tuple. The paragraph then reads,
-   for them: "...from one sitting to the next: this conversation ends with each sitting, and only what you remember
-   comes with you."
-3. The rule is the one `identity()` already uses (`book in (SITTING, CHOOSING)` keeps The Final Empire's words), so
-   one test of the tuple decides both.
+2. `system_prompt` fills it: "after each chapter" for The Final Empire's sittings (the book tuple `SITTING`) only,
+   and "with each sitting" for every other book tuple, the first choosing's `CHOOSING` among them. The paragraph then
+   reads, for them: "...from one sitting to the next: this conversation ends with each sitting, and only what you
+   remember comes with you."
+3. The rule is `book is SITTING`. `identity()` keeps its own rule (`book in (SITTING, CHOOSING)` keeps The Final
+   Empire's words in a reader's identity), a separate matter this spec does not touch.
+4. `test_only_the_two_book_passages_differ` compares the first choosing's system prompt with a sitting's outside
+   their two book passages; it now sets the two `ends` values aside too, with a note that its scope moved with this
+   spec, so the coupling is written where the next reader will meet it.
 
 ## Decisions
 
-1. "with each sitting": the readers already know the word. A book's first sitting opens "This is the group's first
-   sitting with this book", a later one "It has been a week since the group last met. Your notes are only written at
-   sittings", and the paragraph itself says "from one sitting to the next". It is true for a
-   chapter, a part and a choosing alike, so no book needs its own words for it.
-2. The Final Empire's sittings and the first choosing keep "after each chapter" byte for byte. Their system prompt is
-   pinned against the backup taken before the choosing changes (`test_a_sittings_system_prompt_is_byte_for_byte_as_
-   before`); it was true for them, and keeping them as they were keeps that pin whole.
+1. "with each sitting": the readers already know the word. The paragraph itself says "from one sitting to the next",
+   which every reader meets, at a choosing too; at a book's sittings the first prompt also opens "This is the group's
+   first sitting with this book" or "It has been a week since the group last met. Your notes are only written at
+   sittings". It is true for a chapter, a part and a choosing alike, so no book needs its own words for it.
+2. The Final Empire's sittings keep "after each chapter" byte for byte: it was true for them, read by chapter, and
+   their system prompt is pinned against the backup taken before the choosing changes
+   (`test_a_sittings_system_prompt_is_byte_for_byte_as_before`). Draft 1 kept the first choosing on it too, saying it
+   was true; it was not, since no chapter is read at a choosing, and the real reason was the test in change 4 (review
+   1 found it by patching both ways). The first choosing has run and will not run again; the change makes its
+   template true, not its past.
 3. Equiano's and Jerusalem's sittings, read by chapter and done, would read "with each sitting" if run again: also
    true, and no sitting of theirs is planned.
 4. In effect from the sitting after the build, so Heart of Darkness's sittings 2 to 7 read the new line and sitting
@@ -51,9 +59,11 @@ each part-read book adds to it.
 
 ## Build, test-first
 
-- New, red first: for every book tuple but `SITTING` and `CHOOSING` (each `READING` value and `CHOOSING_2` to
-  `CHOOSING_4`), the system prompt holds "this conversation ends with each sitting, and only what you remember comes
-  with you." and not "ends after each chapter"; for `SITTING` and `CHOOSING`, it holds "ends after each chapter".
+- New, red first: for every book tuple but `SITTING` (`CHOOSING` to `CHOOSING_4` and each `READING` value), the
+  system prompt holds "this conversation ends with each sitting, and only what you remember comes with you." and not
+  "ends after each chapter"; for `SITTING`, it holds "ends after each chapter".
+- Changed with a note: `test_only_the_two_book_passages_differ` sets aside the two `ends` values as well as the two
+  book passages (change 4).
 - Held: the byte-for-byte test of The Final Empire's sitting prompt against the backup passes unchanged.
 - The template holds the field once, read from the source.
 - Mutants of each new line, each checked by AST to change only what it names; a dry run of Heart of Darkness's
