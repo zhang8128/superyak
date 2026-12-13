@@ -1,4 +1,4 @@
-# Draft 3: the six choose their sixth book, and read it
+# Draft 4: the six choose their sixth book, and read it
 
 Serenity, 2026-12-13, on serenity/reading-group. It follows the fourth choosing's spec
 (`2026-12-13-reading-group-choosing-4-design.md`, drafts 1 and 2 for the words, reviews 1 and 2), whose decision 4
@@ -96,7 +96,9 @@ The choosing (2026-12-13, 16:35 to 16:43 UTC, all hands 06f8ef2c) settled on The
 MacDonald, Gutenberg 708, 6 of 6 picks, 5 of 6 proposing it; no second look (the one other proposal, Tolstoy's The
 Death of Ivan Ilych, has no title in the catalogue under any spelling). `fetch-book 5` fetched `pg708-images-3.epub`,
 187,763 bytes, sha256 ad1f1187678d1fd875a746c2935241ccad8accbb72e7af29da3042b691ab57fe, as the record logs. A fresh
-reviewer approves this section before anything is built.
+reviewer approves this section before anything is built. Draft 4 takes review 3's three required changes (the
+units' sizes as `book_units` gives them, the projections that follow, decision 8's precedent stated truly) and its
+two suggestions; review 3 is kept whole beside this spec.
 
 ### Measured
 
@@ -105,13 +107,15 @@ pinned field). Paragraphs 0 to 10 are Gutenberg's header, the title, "by", the a
 is not a paragraph). Thirty-two headings, "CHAPTER 1" to "CHAPTER 32", each a paragraph of its own and each found
 once; each is followed by a short title paragraph ("Why the Princess Has a Story About Her"). The licence's heading,
 "THE FULL PROJECT GUTENBERG\u2122 LICENSE", follows the last chapter's last paragraph. At 300 words a passage the
-chapters run 336 to 3,386 words and 2 to 13 passages, 201 in all; the largest are chapter 21 (13) and chapter 6 (13).
+units, each with its title paragraph, run 339 to 3,388 words and 2 to 14 passages, 207 in all; the largest are chapter
+21 (14) and chapter 6 (13). Measured through `book_units` with the candidate entry; draft 3 sliced each chapter after
+its title and so counted 336 to 3,386 words and 201 passages (review 3).
 
-The ceiling of Heart of Darkness's spec does not bind here: 13 passages project, at the worst first turn and meeting
-ever measured, to 78,501 + 12 x 1,770 + 40,000 = 139,741, under the highest peak ever measured (144,202). What binds
-is pace. Fitted on the last 16 sittings (Mary Prince's and Heart of Darkness's, 2 to 24 passages): minutes = 10.0 +
-0.59 x passages (r = 0.83). Read by chapter, 32 sittings take 438 minutes by the fit (not measured); grouped to about
-15 passages, about 14 sittings would take about 260.
+The ceiling of Heart of Darkness's spec does not bind here: 14 passages project, at the worst first turn and meeting
+ever measured, to 78,501 + 13 x 1,770 + 40,000 = 141,511, under the highest peak ever measured (144,202) by 2,691.
+What binds is pace. Fitted on the last 16 sittings (Mary Prince's and Heart of Darkness's, 2 to 24 passages): minutes
+= 10.0 + 0.59 x passages (r = 0.83). Read by chapter, 32 sittings take 442 minutes by the fit (not measured); grouped
+to about 15 passages, 14 sittings would take 262.
 
 ### The rule
 
@@ -133,11 +137,13 @@ is pace. Fitted on the last 16 sittings (Mary Prince's and Heart of Darkness's, 
 
 ### Decisions
 
-8. One chapter a sitting, 32 sittings: the readers were told they read "a chapter or a part at a time"; every book with
-   chapters went by chapter; the book's chapters are its own pauses, and a short chapter is a short sitting, not a
-   fault. Grouping short neighbours would save about 180 minutes of runs on a Mac that is otherwise idle, and would put
-   our cuts where the author put none. My judgement; a reviewer may weigh it the other way. Whether a meeting after 2
-   or 3 passages is thinner is unmeasured; each sitting's meeting size is posted with its result.
+8. One chapter a sitting, 32 sittings: the readers were told they read "a chapter or a part at a time"; the books with
+   chapters went by chapter (The Final Empire, Equiano, Jerusalem) except Heart of Darkness, cut into parts only
+   because its chapters passed the measured ceiling, and this book's largest chapter (14 passages, 141,511 at worst)
+   stays under it; the book's chapters are its own pauses, and a short chapter is a short sitting, not a fault.
+   Grouping short neighbours would save about 180 minutes of runs on a Mac that is otherwise idle, and would put our
+   cuts where the author put none. My judgement; a reviewer may weigh it the other way. Whether a meeting after 2 or 3
+   passages is thinner is unmeasured; each sitting's meeting size is posted with its result.
 9. The title paragraph stays as each unit's first paragraph, the label naming only the number: the title is the book's
    own text, met where the book puts it, and a label like "chapter 21, The Escape" would print it a second time.
 10. The whole of `CHOSEN` moves to the newest book's test, this one's; Heart of Darkness's words test asserts only its
@@ -150,7 +156,8 @@ is pace. Fitted on the last 16 sittings (Mary Prince's and Heart of Darkness's, 
   (each unit's passages as measured, each opening on its title paragraph, none holding a bare "CHAPTER n"); units 1 to
   32 only; the words, their second element `READING["equiano"][1]` in the source; the first sitting touching no other
   book's files, its system prompt naming only this book, its first prompt "You're starting chapter 1."; the reach
-  check's `FILES`, read by AST; the whole of `CHOSEN` in this book's test.
+  check's `FILES`, read by AST; the whole of `CHOSEN` in this book's test. Held with the new key, unchanged: the
+  existing `set(READING) == set(CHOSEN)` test and the memory-line test, both generic over `READING`.
 - Mutants of each new line, AST-scoped; a dry run of sitting 1, every prompt read whole; a fresh build review, its brief
   giving the copies' own hashes beside the private files'; then each sitting announced.
 
