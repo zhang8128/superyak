@@ -1,4 +1,4 @@
-# Draft 3: the six choose their fifth book, and read it
+# Draft 4: the six choose their fifth book, and read it
 
 Draft 2 takes review 1's three optional suggestions (its verdict APPROVE, no required changes, kept whole beside
 this spec): decision 5, the order; the `rule` assertion named in the build; decision 3's count.
@@ -102,7 +102,9 @@ The choosing (2026-12-13, 11:30 to 11:40 UTC, all hands df3cd86b) settled on Hea
 Gutenberg 219, 6 of 6 picks; no second look (one reader proposed into her memory, not to the group, and her book was
 on the list through another's; the other's is in no catalogue title). `fetch-book 4` fetched `pg219-images-3.epub`,
 362,125 bytes, sha256 a84116057e8194246e5121c7fa7b4c87d67deab11e08d4058f0f618fe8352d7e, as the record logs. This
-draft is its unit rule and sittings; a fresh reviewer approves it before anything is built.
+draft is its unit rule and sittings; a fresh reviewer approves it before anything is built. Draft 4 takes review 3's
+three required changes (`dropped_words`, a test for the reach check's file, the two precedent tests) and its three
+suggestions; review 3 is kept whole beside this spec.
 
 ### The ceiling, measured first
 
@@ -140,19 +142,22 @@ Seven units, each a paragraph-opening cut at a turn in Marlow's tale, using the 
   and Jerusalem's were.
 - `end` is paragraph 211 whole, "New original cover art included with this eBook is granted to the public domain.",
   Gutenberg's note, not Conrad's; unit 7 ends on the novel's last words, "...into the heart of an immense darkness."
-- Pinned: the sha256 above and `dropped_words=408` (the front matter's 48 words, which hold no preface, the three
-  headings, the note and the license).
+- Pinned: the sha256 above and `dropped_words=2673`, the words the parser itself leaves outside any paragraph
+  (`parsed.dropped_words`, a property of the file and parser, not of the rule; Mary Prince's is 2678). Draft 3 pinned
+  408, which is a different number: the paragraph words the rule leaves outside the seven units (the front matter's
+  48, which hold no preface, the three headings, the note's 14 and the license's 343). As pinned, every sitting
+  would have refused (review 3).
 - Worst case, per unit: the largest first turn measured (78,501), 1,770 a passage, the largest letter and meeting
-  (40,000), stacked. The two 20-passage units come to 152,131, 7,929 above the highest peak measured. Six units of
-  24 to 30 passages have run, with peaks of 124,813 to 140,932 (Equiano 5 and 6, Jerusalem 7, 10 and 11, Mary
-  Prince 8), because the worst first turn and the worst meeting have not come together. Cutting to 15 passages each
-  would hold every projection under 144,202, at the cost of ten sittings with the chapters kept; the decisions weigh
-  it.
+  (40,000), stacked. The two 20-passage units come to 152,131, 7,929 above the highest peak measured and above the
+  150,000 no session has passed. Six units of 24 to 30 passages have run, with peaks of 124,813 to 140,932 (Equiano 5
+  and 6, Jerusalem 7, 10 and 11, Mary Prince 8), because the worst first turn and the worst meeting have not come
+  together. Cutting to 15 passages each would hold every projection under 144,202, at the cost of ten sittings with
+  the chapters kept; the decisions weigh it.
 
 ### Changes
 
 1. `reading/books.py`: `"heart-of-darkness"` with the rule above and labels "chapter I, part 1 of 3" to "chapter
-   III, part 2 of 2".
+   III, part 2 of 2"; no titles and no author, as for the other Gutenberg books: it is never Andy's file.
 2. `group.py`: `CHOSEN["heart-of-darkness"] = 4`; `READING["heart-of-darkness"]` = ("Together you're reading Joseph
    Conrad's Heart of Darkness, its three chapters in seven parts, a part at a time, one passage at a time, and talking
    about it after each part.", `READING["equiano"][1]`), the second element written as that reference.
@@ -181,7 +186,11 @@ Seven units, each a paragraph-opening cut at a turn in Marlow's tale, using the 
   once; `CHOSEN` and `READING` as above, `READING`'s second element `READING["equiano"][1]` in the source (read by
   AST, as for the choosings); `chosen_unit("heart-of-darkness", n, ...)` with choosing 04 settled on 219 and the
   file in place; a real-path test of sitting 1 with only the process faked: every reader's system prompt names
-  Heart of Darkness and no earlier book, and the first prompt names "chapter I, part 1 of 3".
+  Heart of Darkness and no earlier book, and the first prompt names "chapter I, part 1 of 3"; Heart of Darkness's
+  first sitting touching no other book's files, as for Jerusalem and Mary Prince; the existing `set(READING) ==
+  set(CHOSEN)` test holding with the new key; and a test that reads `reach_check.py`'s `FILES` by AST (the script
+  runs on import): it maps `heart-of-darkness` to `pg219-images-3.epub`, and every file it names is in `books/`.
 - Earlier books byte for byte: every unit of Equiano, Jerusalem and Mary Prince by sha256, as for the kept feature.
 - Mutants of each new line, killed or written down, each checked by AST to change only what it names; a dry run of
-  sitting 1 with only the process faked, every prompt read whole; a fresh build review; each sitting announced.
+  sitting 1 with only the process faked, every prompt read whole, listening for decision 9's "after each chapter"
+  beside a label that ends mid-chapter; a fresh build review; each sitting announced.
