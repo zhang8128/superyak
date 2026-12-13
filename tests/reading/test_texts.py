@@ -427,3 +427,84 @@ def test_a_container_without_a_package_and_a_package_without_a_spine_are_refused
 def test_a_rule_that_is_not_a_rule_is_refused():
     with pytest.raises(TextError):
         texts.units(["A", "x"], ("A",))  # type: ignore[arg-type]
+
+
+# kept and notes (choosing-3 spec, draft 4, for The History of Mary Prince): a cut at a book's own paragraph keeps it
+# as its unit's first; notes gathered at the end follow the units that cite them, as footnotes follow their page.
+
+def test_a_kept_heading_opens_its_unit_and_stays_in_its_text():
+    paragraphs = ["TITLE", "Born.", "Sold to a captain, who was hard.", "Hard years.", "Taken to Antigua by him.",
+                  "There."]
+    rule = Rule(headings=("TITLE", "Sold to a captain", "Taken to Antigua"),
+                kept=("Sold to a captain", "Taken to Antigua"))
+    assert [(u.title, u.text) for u in texts.units(paragraphs, rule)] == [
+        ("TITLE", "Born."), ("Sold to a captain", "Sold to a captain, who was hard.\n\nHard years."),
+        ("Taken to Antigua", "Taken to Antigua by him.\n\nThere.")]
+
+
+def test_a_kept_heading_matches_by_opening_words_in_turn_and_an_ordinary_one_still_exactly():
+    paragraphs = ["TITLE page", "TITLE", "Taken to Antigua, she said later.", "Sold to x.", "Taken to Antigua.",
+                  "There."]
+    rule = Rule(headings=("TITLE", "Sold to", "Taken to Antigua"), kept=("Sold to", "Taken to Antigua"))
+    assert [(u.title, u.text) for u in texts.units(paragraphs, rule)] == [
+        ("TITLE", "Taken to Antigua, she said later."), ("Sold to", "Sold to x."),
+        ("Taken to Antigua", "Taken to Antigua.\n\nThere.")]
+
+
+def test_a_kept_entry_that_is_not_a_heading_is_refused():
+    with pytest.raises(TextError, match="kept"):
+        texts.units(["A", "a."], Rule(headings=("A",), kept=("B",)))
+
+
+def test_notes_follow_the_units_that_cite_them_in_number_order_with_their_continuations():
+    paragraphs = ["ONE", "A[2] and b[1].", "TWO", "C[3].", "NOTES:", "[1] First.", "[2] Second.", "More of two.",
+                  "[3] Third.", "END", "[4] after the end."]
+    units = texts.units(paragraphs, Rule(headings=("ONE", "TWO"), notes="NOTES:", end="END"))
+    assert [u.text for u in units] == ["A[2] and b[1].\n\n[1] First.\n\n[2] Second.\n\nMore of two.",
+                                       "C[3].\n\n[3] Third."]
+
+
+def test_a_notes_block_between_headings_runs_to_the_next_heading():
+    units = texts.units(["ONE", "a[1].", "NOTES:", "[1] n.", "TWO", "b."],
+                        Rule(headings=("ONE", "TWO"), notes="NOTES:"))
+    assert [u.text for u in units] == ["a[1].\n\n[1] n.", "b."]
+
+
+def test_citations_are_read_from_a_units_own_text_not_from_its_notes():
+    units = texts.units(["ONE", "a[1].", "TWO", "b[2].", "NOTES:", "[1] See [2].", "[2] m."],
+                        Rule(headings=("ONE", "TWO"), notes="NOTES:"))
+    assert [u.text for u in units] == ["a[1].\n\n[1] See [2].", "b[2].\n\n[2] m."]
+
+
+@pytest.mark.parametrize("paragraphs, words", [
+    (["ONE", "a[1] b[2].", "NOTES:", "[1] n."], "\\[2\\]"),
+    (["ONE", "a[1].", "NOTES:", "[1] n.", "[2] m."], "cited from no unit"),
+    (["ONE", "a[1].", "TWO", "b[1].", "NOTES:", "[1] n."], "two units"),
+    (["ONE", "a[1].", "NOTES:", "stray.", "[1] n."], "before any note"),
+    (["ONE", "a[1].", "NOTES:", "[1] n.", "[1] again."], "twice"),
+    (["ONE", "a."], "NOTES:"),
+])
+def test_a_note_lost_doubled_or_unplaced_is_refused(paragraphs, words):
+    two = ("ONE", "TWO") if "TWO" in paragraphs else ("ONE",)
+    with pytest.raises(TextError, match=words):
+        texts.units(paragraphs, Rule(headings=two, notes="NOTES:"))
+
+
+def test_a_kept_unit_with_notes_ends_with_its_kept_paragraph_its_own_and_its_notes_in_that_order():
+    # The Supplement's second part: opened by a kept paragraph, followed by the notes it cites.
+    paragraphs = ["TITLE", "x.", "Here perhaps we leave it[1].", "More[2].", "NOTES:", "[1] n1.", "[2] n2.",
+                  "n2 goes on."]
+    rule = Rule(headings=("TITLE", "Here perhaps"), kept=("Here perhaps",), notes="NOTES:")
+    assert [(u.title, u.text) for u in texts.units(paragraphs, rule)] == [
+        ("TITLE", "x."),
+        ("Here perhaps", "Here perhaps we leave it[1].\n\nMore[2].\n\n[1] n1.\n\n[2] n2.\n\nn2 goes on.")]
+
+
+def test_without_notes_a_mark_is_ordinary_text():
+    assert texts.units(["ONE", "a[1]."], Rule(headings=("ONE",)))[0].text == "a[1]."
+
+
+@pytest.mark.parametrize("rule", [Rule(headings=("A",), notes=""), Rule(headings=("A",), notes="A")])
+def test_a_malformed_notes_marker_is_refused(rule):
+    with pytest.raises(TextError, match="notes"):
+        texts.units(["A", "a."], rule)

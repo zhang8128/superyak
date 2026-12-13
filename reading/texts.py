@@ -53,6 +53,8 @@ class Rule:
     end: str | None = None
     start: str | None = None
     epigraph_before: bool = False
+    kept: tuple[str, ...] = ()   # headings that are a paragraph's opening words; the paragraph stays in its unit's text
+    notes: str | None = None     # the paragraph opening a block of "[n] ..." notes, each placed after its unit
 
 
 @dataclass(frozen=True)
@@ -233,10 +235,14 @@ def _check_rule(rule: Rule) -> re.Pattern[str] | None:
         raise TextError("a rule needs at least one heading")
     if any(not isinstance(h, str) or not h for h in rule.headings) or len(set(rule.headings)) != len(rule.headings):
         raise TextError("a rule's headings must be distinct, non-empty strings")
-    for name in ("start", "end", "divider"):
+    for name in ("start", "end", "divider", "notes"):
         value = getattr(rule, name)
         if value is not None and (not isinstance(value, str) or not value):
             raise TextError(f"a rule's {name} must be a non-empty string or None, not {value!r}")
+    if not isinstance(rule.kept, tuple) or any(k not in rule.headings for k in rule.kept):
+        raise TextError(f"a rule's kept entries must be among its headings, not {rule.kept!r}")
+    if rule.notes is not None and rule.notes in rule.headings:
+        raise TextError(f"a rule's notes marker must not be one of its headings: {rule.notes!r}")
     return re.compile(rule.divider) if rule.divider else None
 
 
@@ -252,6 +258,7 @@ def units(paragraphs: Sequence[str], rule: Rule, quotes: Sequence[bool] | None =
     run: list[str] = []                       # quotes since the last other paragraph: an epigraph if a heading follows
     taken = 0                                 # how many of them went into `current`
     want, dropping, ended, started = 0, False, False, rule.start is None
+    in_notes, seen_notes, note_paragraphs = False, False, []
     for k, text in enumerate(paragraphs):
         if not started:
             if text == rule.start:
@@ -260,14 +267,24 @@ def units(paragraphs: Sequence[str], rule: Rule, quotes: Sequence[bool] | None =
         if rule.end is not None and want == len(rule.headings) and text == rule.end:
             ended = True
             break
-        if want < len(rule.headings) and text == rule.headings[want]:
+        heading = rule.headings[want] if want < len(rule.headings) else None
+        kept = heading in rule.kept
+        if heading is not None and (text.startswith(heading) if kept else text == heading):
             if taken:
                 del current[-taken:]          # the epigraph leaves the unit before
             current = current if want == 0 and current is not None else []
             current.extend(run)               # and opens this one (run is empty without epigraph_before)
-            found.append((text, current))
+            if kept:
+                current.append(text)          # a kept heading's paragraph is the book's own text: it opens its unit
+            found.append((heading, current))
             want += 1
-            dropping, run, taken = False, [], 0
+            dropping, run, taken, in_notes = False, [], 0, False
+            continue
+        if rule.notes is not None and text == rule.notes:
+            in_notes, seen_notes = True, True # the notes block runs to the next heading
+            continue
+        if in_notes:
+            note_paragraphs.append(text)
             continue
         is_quote = rule.epigraph_before and bool(quotes[k])  # type: ignore[index]
         if not is_quote:
@@ -288,12 +305,47 @@ def units(paragraphs: Sequence[str], rule: Rule, quotes: Sequence[bool] | None =
                         if want else f"the heading {rule.headings[0]!r} was not found")
     if rule.end is not None and not ended:
         raise TextError(f"the end marker {rule.end!r} was not found after the last heading")
+    if rule.notes is not None:
+        _place_notes(found, note_paragraphs, rule.notes, seen_notes)
     result = []
     for k, (title, body) in enumerate(found, start=1):
         if not body:
             raise TextError(f"the unit {title!r} has no text")
         result.append(_unit(k, title, "\n\n".join(body)))
     return result
+
+
+def _place_notes(found: list[tuple[str, list[str]]], note_paragraphs: list[str], marker: str, seen: bool) -> None:
+    """Each unit followed by the notes its own text cites, in number order, a note's paragraphs together; refused if a
+    cited note is missing, a note is given twice, cited from two units or from none, or text comes before any note."""
+    if not seen:
+        raise TextError(f"the notes marker {marker!r} was not found")
+    groups: dict[int, list[str]] = {}
+    number = None
+    for paragraph in note_paragraphs:
+        mark = re.match(r"\[(\d+)\]", paragraph)
+        if mark:
+            number = int(mark.group(1))
+            if number in groups:
+                raise TextError(f"the note [{number}] is given twice")
+            groups[number] = [paragraph]
+        elif number is None:
+            raise TextError(f"a notes paragraph comes before any note: {paragraph[:40]!r}")
+        else:
+            groups[number].append(paragraph)
+    cited_by: dict[int, str] = {}
+    for title, body in found:
+        cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", "\n\n".join(body))})   # its own text only
+        for n in cited:
+            if n not in groups:
+                raise TextError(f"the unit {title!r} cites [{n}], which the notes do not hold")
+            if n in cited_by:
+                raise TextError(f"the note [{n}] is cited from two units, {cited_by[n]!r} and {title!r}")
+            cited_by[n] = title
+        body.extend(p for n in cited for p in groups[n])
+    uncited = sorted(set(groups) - set(cited_by))
+    if uncited:
+        raise TextError(f"the notes {uncited} are cited from no unit")
 
 
 def _target(target: Any) -> int:
